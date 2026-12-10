@@ -69,9 +69,20 @@ export const GRAY_HEX: Record<number, string> = {
 };
 
 // Section 1.1.9: a tinted neutral keeps Gray's lightness and gets this chroma at the neutral color's hue,
-// faded toward the lightest and darkest steps (tokens.json primitives.neutralTint).
-export const NEUTRAL_CHROMA = 0.015;
-export const NEUTRAL_FADE: Record<number, number> = { 50: 0.55, 100: 0.75, 150: 0.9, 850: 0.9, 900: 0.75, 950: 0.55 };
+// times its step's share (a bell that peaks at 500 and 600) and the green factor (tokens.json primitives.neutralTint).
+export const NEUTRAL_CHROMA = 0.0155;
+export const NEUTRAL_FADE: Record<number, number> = {
+  50: 0.06, 100: 0.13, 150: 0.26, 200: 0.5, 300: 0.75, 400: 0.92, 500: 1, 600: 1, 700: 0.78, 800: 0.45, 850: 0.35, 900: 0.27, 950: 0.2,
+};
+// Green hues get less tint: a greenish gray looks more colorful than other grays at the same chroma.
+export const NEUTRAL_GREEN_DIP = { center: 150, halfWidth: 55, depth: 0.35 };
+
+// Section 1.1.9: the green factor for an OKLCH hue. 1 - depth at the center, rising smoothly to 1 at halfWidth away.
+export function neutralGreenFactor(H: number): number {
+  const g = NEUTRAL_GREEN_DIP;
+  const d = Math.abs(((H - g.center + 540) % 360) - 180); // distance around the circle, 0 to 180
+  return d >= g.halfWidth ? 1 : 1 - (g.depth * (1 + Math.cos((Math.PI * d) / g.halfWidth))) / 2;
+}
 
 // A neutral palette, step -> HEX: Color/Gray (GRAY_HEX) or a tinted neutral.
 export type Neutral = Record<number, string>;
@@ -100,8 +111,8 @@ export type Palette = {
   anchor: number; // -1 for status and custom palettes, which have no anchor (section 5.3)
   // Steps re-spaced around a brand that moved one step (section 5.2 step 3). They do not chase targets.
   respaced?: number[];
-  // Status and custom palettes: the highest chroma each step may reach in the contrast adjustment, which is
-  // its chroma from the table (section 5.5). Brand palettes do not have it and use CHROMA_CEILING instead.
+  // The highest chroma each step may reach in the contrast adjustment (section 5.5): for status and custom palettes
+  // its chroma from the table, for brand palettes the ceiling times the saturation level's factor.
   chromaLimit?: Record<number, number>;
   // The neutral palettes the "neutral" pairings are measured against: one per theme that uses this palette.
   neutrals: Neutral[];
@@ -300,24 +311,35 @@ function calibrate(p: Palette): void {
 
 // Section 5.2. Builds a brand palette: the brand HEX stays exactly at its anchor step.
 // neutrals: the neutral palette of every theme that uses this palette (Color/Gray when not given).
-export function buildPalette(name: string, hex: string, neutrals: Neutral[] = [GRAY_HEX]): Palette {
+// saturation: the theme's slider level (section 5.5): every step but the anchor gets its chroma times the level's factor.
+export function buildPalette(name: string, hex: string, neutrals: Neutral[] = [GRAY_HEX], saturation = DEFAULT_SATURATION): Palette {
   const src = hexToOklch(hex);
   const { closest, anchor } = placeAnchor(hex, neutrals);
   const C400 = src.C / (ANCHOR_CHROMA_REFERENCE[anchor] ?? CHROMA_MULT[anchor]);
   const H = r1(src.H);
   const respacedL = anchor === closest ? {} : respacedLightness(closest, anchor, src.L);
+  const factor = SATURATION_FACTORS[saturation] ?? 1;
 
-  const p: Palette = { name, anchor, steps: {}, warnings: [], errors: [], adjustments: 0, neutrals };
+  // The highest chroma the contrast adjustment may reach: the ceiling, times the level's factor.
+  const chromaLimit = Object.fromEntries(STEPS.map((s) => [s, (CHROMA_CEILING[s] ?? Infinity) * factor]));
+  const p: Palette = { name, anchor, chromaLimit, steps: {}, warnings: [], errors: [], adjustments: 0, neutrals };
   if (anchor !== closest) p.respaced = Object.keys(respacedL).map(Number);
+  // A step's chroma at level 5, times the level's factor. What the level adds never goes past sRGB, by rule, so it
+  // gives no clamp warning; a step that is already past sRGB at level 5 is clamped and reported as before.
+  const saturated = (L: number, C5: number): number => {
+    const C = C5 * factor;
+    const max = maxChroma(L, H);
+    return C > max && C5 <= max ? max : C;
+  };
   for (const s of STEPS) {
     // The anchor is the brand color itself, with its exact HEX: converting it would round it by a digit.
     if (s === anchor) {
       p.steps[s] = { lch: { L: src.L, C: src.C, H }, hex: hex.toUpperCase() };
     } else if (s in respacedL) {
       // A re-spaced step follows the curve at its new L, with no ceiling (section 5.2 step 3).
-      commit(p, s, { L: respacedL[s], C: Math.max(C400 * CHROMA_MULT[s], MIN_CHROMA), H });
+      commit(p, s, { L: respacedL[s], C: Math.max(saturated(respacedL[s], C400 * CHROMA_MULT[s]), MIN_CHROMA), H });
     } else {
-      commit(p, s, { L: TARGET_L[s], C: curveChroma(C400, s), H });
+      commit(p, s, { L: TARGET_L[s], C: Math.max(saturated(TARGET_L[s], curveChroma(C400, s)), MIN_CHROMA), H });
     }
   }
 
@@ -393,13 +415,14 @@ export function buildHuePalette(name: string, hex: string, neutrals: Neutral[] =
 }
 
 // Section 1.1.9. A tinted neutral: Gray's lightness at every step, the neutral color's hue, and a small
-// fixed chroma that fades toward the lightest and darkest steps. Only the hue of the HEX is used.
+// chroma shaped by the step's share and the green factor. Only the hue of the HEX is used.
 // It has no contrast pairings of its own: other palettes are measured against it.
 export function buildNeutralPalette(name: string, hex: string): Palette {
   const H = r1(hexToOklch(hex).H);
   const p: Palette = { name, anchor: -1, steps: {}, warnings: [], errors: [], adjustments: 0, neutrals: [] };
+  const green = neutralGreenFactor(H);
   for (const s of STEPS) {
-    commit(p, s, { L: hexToOklch(GRAY_HEX[s]).L, C: NEUTRAL_CHROMA * (NEUTRAL_FADE[s] ?? 1), H });
+    commit(p, s, { L: hexToOklch(GRAY_HEX[s]).L, C: NEUTRAL_CHROMA * NEUTRAL_FADE[s] * green, H });
   }
   return p;
 }

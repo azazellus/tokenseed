@@ -7,7 +7,7 @@ import { DEFAULT_SATURATION } from "./palette.ts";
 
 // One color the user picked. source identifies it across runs (theme key + role), label is for messages.
 // exact is true for a brand color: its HEX must stay in its palette, so it never joins another color's palette.
-// saturation is the slider level of a status or custom color (5 when left out).
+// saturation is the slider level of the color's theme (5 when left out).
 export type NamedColorInput = { source: string; hex: string; label: string; exact?: boolean; saturation?: number };
 
 // What a color ends up using. palette is "Gray" for a color with no hue.
@@ -78,12 +78,12 @@ export function assignPaletteNames(naming: any, achromaticPalette: string, color
     }
     // 2. Same hue (within 1°) as a palette already named: share it. The closest one wins.
     // A brand color only shares a palette made by a brand color with the same HEX. Colors at different saturation
-    // levels look different, so they do not share, and a brand palette is shared only at the usual level.
+    // levels look different, so they share only at the same level, brand palettes included.
     const level = c.saturation ?? DEFAULT_SATURATION;
     const same = c.exact
-      ? palettes.find((p) => p.exact && p.hex === hex)
+      ? palettes.find((p) => p.exact && p.hex === hex && p.saturation === level)
       : palettes
-        .filter((p) => hueDistance(p.hue, hue) <= shareWithin && (p.exact ? level === DEFAULT_SATURATION : p.saturation === level))
+        .filter((p) => hueDistance(p.hue, hue) <= shareWithin && p.saturation === level)
         .sort((a, b) => hueDistance(a.hue, hue) - hueDistance(b.hue, hue))[0];
     if (same) {
       same.sources.push(c.source);

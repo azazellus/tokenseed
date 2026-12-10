@@ -22,7 +22,7 @@
 
   // spec/tokens.json
   var tokens_default = {
-    version: "1.39.0",
+    version: "1.41.0",
     description: "Source of truth for the design foundations specification (foundations-spec.md). Palette HEX values are user inputs and palette names come from primitives.paletteNaming; this file defines the rules, inputs, Theme mappings, alpha tokens, Appearance mappings, and ColorScheme mappings.",
     collections: {
       Primitives: { modes: ["Default"] },
@@ -89,18 +89,31 @@
       minChroma: 0.01,
       hueRounding: 1,
       neutralTint: {
-        description: "A theme's neutral palette tinted with the hue of its neutral color (inputs.neutralColor). Each step keeps the OKLCH L of the same Color/Gray step and takes the neutral color's OKLCH hue, rounded to one decimal, with the chroma below. Only the hue matters: every tinted neutral has the same chroma. Each step is gamut-clamped like other palettes.",
-        chroma: 0.015,
+        description: "A theme's neutral palette tinted with the hue of its neutral color (inputs.neutralColor). Each step keeps the OKLCH L of the same Color/Gray step and takes the neutral color's OKLCH hue, rounded to one decimal, with the chroma chroma \xD7 fade[step] \xD7 the green factor. Only the hue matters: the saturation of the neutral color is not used. Each step is gamut-clamped like other palettes.",
+        chroma: 0.0155,
         fade: {
-          description: "Share of chroma at each step. Steps not listed use the full chroma. The tint fades toward the lightest and darkest steps.",
+          description: "Share of chroma at each step: a bell that peaks at 500 and 600, with almost no tint near white and little near black.",
           steps: {
-            "50": 0.55,
-            "100": 0.75,
-            "150": 0.9,
-            "850": 0.9,
-            "900": 0.75,
-            "950": 0.55
+            "50": 0.06,
+            "100": 0.13,
+            "150": 0.26,
+            "200": 0.5,
+            "300": 0.75,
+            "400": 0.92,
+            "500": 1,
+            "600": 1,
+            "700": 0.78,
+            "800": 0.45,
+            "850": 0.35,
+            "900": 0.27,
+            "950": 0.2
           }
+        },
+        greenDip: {
+          description: "At the same chroma a greenish gray looks more colorful than other grays, so green hues get less tint. With d the distance in degrees between the neutral's OKLCH hue and center (around the circle), the green factor is 1 - depth \xD7 (1 + cos(\u03C0 \xD7 d / halfWidth)) / 2 when d is below halfWidth, and 1 otherwise.",
+          center: 150,
+          halfWidth: 55,
+          depth: 0.35
         },
         naming: {
           description: "Names for tinted neutral palettes: Color/{Name}/{step}. Single words only. Like primitives.paletteNaming, but with 24 names, one every 15 degrees of HSL hue, starting at 0 degrees.",
@@ -329,7 +342,7 @@
         type: "level",
         allowed: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
         default: 5,
-        rule: "Sets the chroma of the theme's status and custom palettes (primitives.hueOnlyPalette.saturationFactors). Brand and neutral palettes do not change."
+        rule: "Sets the chroma of the theme's brand, status and custom palettes (primitives.hueOnlyPalette.saturationFactors). The brand color itself (the anchor step) and the neutral palettes do not change."
       },
       neutralColor: {
         scope: "theme",
@@ -1297,8 +1310,28 @@
     100: "#F1F1F1",
     50: "#F9F9F9"
   };
-  var NEUTRAL_CHROMA = 0.015;
-  var NEUTRAL_FADE = { 50: 0.55, 100: 0.75, 150: 0.9, 850: 0.9, 900: 0.75, 950: 0.55 };
+  var NEUTRAL_CHROMA = 0.0155;
+  var NEUTRAL_FADE = {
+    50: 0.06,
+    100: 0.13,
+    150: 0.26,
+    200: 0.5,
+    300: 0.75,
+    400: 0.92,
+    500: 1,
+    600: 1,
+    700: 0.78,
+    800: 0.45,
+    850: 0.35,
+    900: 0.27,
+    950: 0.2
+  };
+  var NEUTRAL_GREEN_DIP = { center: 150, halfWidth: 55, depth: 0.35 };
+  function neutralGreenFactor(H) {
+    const g = NEUTRAL_GREEN_DIP;
+    const d = Math.abs((H - g.center + 540) % 360 - 180);
+    return d >= g.halfWidth ? 1 : 1 - g.depth * (1 + Math.cos(Math.PI * d / g.halfWidth)) / 2;
+  }
   var CONTRAST_PAIRS = [
     { text: 500, bg: 100, bgPalette: "neutral", min: 4.5, target: 4.7 },
     { text: 700, bg: 200, bgPalette: "neutral", min: 7, target: 8 },
@@ -1457,22 +1490,32 @@
       }
     }
   }
-  function buildPalette(name, hex, neutrals = [GRAY_HEX]) {
-    var _a;
+  function buildPalette(name, hex, neutrals = [GRAY_HEX], saturation = DEFAULT_SATURATION) {
+    var _a, _b;
     const src = hexToOklch(hex);
     const { closest, anchor } = placeAnchor(hex, neutrals);
     const C400 = src.C / ((_a = ANCHOR_CHROMA_REFERENCE[anchor]) != null ? _a : CHROMA_MULT[anchor]);
     const H = r1(src.H);
     const respacedL = anchor === closest ? {} : respacedLightness(closest, anchor, src.L);
-    const p = { name, anchor, steps: {}, warnings: [], errors: [], adjustments: 0, neutrals };
+    const factor = (_b = SATURATION_FACTORS[saturation]) != null ? _b : 1;
+    const chromaLimit = Object.fromEntries(STEPS.map((s) => {
+      var _a2;
+      return [s, ((_a2 = CHROMA_CEILING[s]) != null ? _a2 : Infinity) * factor];
+    }));
+    const p = { name, anchor, chromaLimit, steps: {}, warnings: [], errors: [], adjustments: 0, neutrals };
     if (anchor !== closest) p.respaced = Object.keys(respacedL).map(Number);
+    const saturated = (L, C5) => {
+      const C2 = C5 * factor;
+      const max = maxChroma(L, H);
+      return C2 > max && C5 <= max ? max : C2;
+    };
     for (const s of STEPS) {
       if (s === anchor) {
         p.steps[s] = { lch: { L: src.L, C: src.C, H }, hex: hex.toUpperCase() };
       } else if (s in respacedL) {
-        commit(p, s, { L: respacedL[s], C: Math.max(C400 * CHROMA_MULT[s], MIN_CHROMA), H });
+        commit(p, s, { L: respacedL[s], C: Math.max(saturated(respacedL[s], C400 * CHROMA_MULT[s]), MIN_CHROMA), H });
       } else {
-        commit(p, s, { L: TARGET_L[s], C: curveChroma(C400, s), H });
+        commit(p, s, { L: TARGET_L[s], C: Math.max(saturated(TARGET_L[s], curveChroma(C400, s)), MIN_CHROMA), H });
       }
     }
     calibrate(p);
@@ -1527,11 +1570,11 @@
     return p;
   }
   function buildNeutralPalette(name, hex) {
-    var _a;
     const H = r1(hexToOklch(hex).H);
     const p = { name, anchor: -1, steps: {}, warnings: [], errors: [], adjustments: 0, neutrals: [] };
+    const green = neutralGreenFactor(H);
     for (const s of STEPS) {
-      commit(p, s, { L: hexToOklch(GRAY_HEX[s]).L, C: NEUTRAL_CHROMA * ((_a = NEUTRAL_FADE[s]) != null ? _a : 1), H });
+      commit(p, s, { L: hexToOklch(GRAY_HEX[s]).L, C: NEUTRAL_CHROMA * NEUTRAL_FADE[s] * green, H });
     }
     return p;
   }
@@ -1606,7 +1649,7 @@
         continue;
       }
       const level = (_a = c.saturation) != null ? _a : DEFAULT_SATURATION;
-      const same2 = c.exact ? palettes.find((p) => p.exact && p.hex === hex) : palettes.filter((p) => hueDistance(p.hue, hue) <= shareWithin && (p.exact ? level === DEFAULT_SATURATION : p.saturation === level)).sort((a, b) => hueDistance(a.hue, hue) - hueDistance(b.hue, hue))[0];
+      const same2 = c.exact ? palettes.find((p) => p.exact && p.hex === hex && p.saturation === level) : palettes.filter((p) => hueDistance(p.hue, hue) <= shareWithin && p.saturation === level).sort((a, b) => hueDistance(a.hue, hue) - hueDistance(b.hue, hue))[0];
       if (same2) {
         same2.sources.push(c.source);
         assignments.push({ source: c.source, hex, palette: same2.name });
@@ -1797,7 +1840,7 @@
           label: `the ${role} color of ${modes[i]}`,
           exact: role === "brand",
           // only the brand keeps its HEX (section 5.2)
-          saturation: role === "brand" ? void 0 : t == null ? void 0 : t.saturation
+          saturation: t == null ? void 0 : t.saturation
         });
       }
     }
@@ -1862,7 +1905,7 @@
       const c = colors.find((x) => x.theme === theme && x.role === role);
       return c ? (_a2 = result.assignments.find((a) => a.source === c.source)) == null ? void 0 : _a2.palette : void 0;
     };
-    const built = result.palettes.map((p) => p.exact ? buildPalette(p.name, p.hex, neutralsFor(p)) : buildHuePalette(p.name, p.hex, neutralsFor(p), p.saturation));
+    const built = result.palettes.map((p) => p.exact ? buildPalette(p.name, p.hex, neutralsFor(p), p.saturation) : buildHuePalette(p.name, p.hex, neutralsFor(p), p.saturation));
     const byName = (name) => built.find((p) => p.name === name);
     const build = () => built;
     const similar = similarPalettes(
@@ -2598,7 +2641,8 @@
 
   // src/window-size.ts
   var WINDOW_SIZE = {
-    defaultWidth: 960,
+    defaultWidth: 1280,
+    // the width of the design
     defaultHeight: 880,
     minWidth: 680,
     maxWidth: 1280,

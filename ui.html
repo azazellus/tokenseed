@@ -12,60 +12,68 @@
      A line, inside or outside as in the design, is a shadow, so it never changes a size. */
   :root, .panel.light {
     color-scheme: light;
-    --text: #141319;      /* color/text/default */
-    --muted: #696871;     /* color/text/subtle */
-    --step-label: #696871;
-    --placeholder: #696871;
+    --text: #131416;      /* color/text/neutral/bolder */
+    --muted: #646a72;     /* color/text/neutral/bold */
+    --step-label: #646a72;
+    --placeholder: #646a72;
     --window: #ffffff;    /* color/elevation/surface/canvas/default */
     --panel: #ffffff;     /* color/bg/container: theme, color mode, export and report panels */
     --overlay: #ffffff;   /* color/elevation/surface/overlay/default: the top bar */
     --icon-inverse: #ffffff; /* icons on the main button and in ticked checkboxes */
     --icon-fixed-light: #ffffff; /* color/icon/fixed/light: the same in every mode (the brand star) */
-    --add-bg: #eff1ff;    /* color/bg/brand/softest: the "Add …" placeholder sections */
+    --add-bg: #f9f9fa;    /* color/elevation/surface/overlay/deep: the "Add …" placeholder sections */
     --field: #ffffff;     /* color/bg/input */
     --action-bg: #ffffff; /* color/bg/action: buttons, weight chips and the selected tab */
     --on-action: #ffffff; /* color/text/inverse: text on the main button and the slider thumb */
-    --track: #dbdae4;     /* color/bg/neutral/soft: the slider's line */
-    --tab-track: #f4f3f9; /* color/elevation/surface/overlay/deep: behind the three tabs */
+    --track: #e1e3e6;     /* color/bg/neutral/soft: the slider's line */
+    --tab-track: #f9f9fa; /* color/elevation/surface/overlay/deep: behind the three tabs, and the theme tabs not selected */
     --glow: #e2e5ff;      /* the center of the soft light behind the logo on the landing page */
     --border: rgba(0, 0, 0, 0.16);         /* color/border/default */
     --brand-line: rgba(85, 58, 223, 0.36); /* color/border/brand/default: "Add …" sections */
     --accent: #553adf;    /* brand text and icons, selected weight chips */
     --action: #553adf;    /* main button, ticked checkboxes, slider thumb */
-    --accent-soft: #eff1ff;
+    --accent-soft: #f5f6ff;
     --selected-line: #7b79f4;
     --empty-swatch: #d9d9d9;
     --scroll-thumb: rgba(0, 0, 0, 0.32);
     --error: #ad3b4e;
-    --warning: #876000;
-    --success: #00764d;
+    --warning: #886100;
+    --success: #1a7a52;
     --bar-shadow: rgba(0, 0, 0, 0.12); /* under the top bar */
     --convex: inset 0 -4px 8px rgba(0, 0, 0, 0.04), inset 0 4px 8px rgba(255, 255, 255, 0.12);   /* panels, buttons, chips, dropdowns */
     --concave: inset 0 -4px 12px rgba(255, 255, 255, 0.48), inset 0 4px 8px rgba(0, 0, 0, 0.04); /* typed fields, the tabs' track, "Add …" sections */
+    --convex-bottom: inset 0 -4px 8px rgba(0, 0, 0, 0.04); /* the theme box: --convex without its top light, which would show as a band under the tabs */
+    --tab-shadow: var(--concave), var(--convex); /* theme tabs not selected */
+    /* Buttons when pointed at and pressed: color/bg/action/secondary/{hover,pressed} for every white button (brand or
+       danger text), color/bg/action/brand/{hover,pressed} for the purple ones. */
+    --btn-hover: #f9f9fa; --btn-pressed: #f0f1f2;
+    --btn-primary-hover: #412dad; --btn-primary-pressed: #2a1e75;
+    --tab-line: #7b79f4; /* color/bg/brand/accent: the line under the selected theme tab */
+    --selected-soft: #ebedff; /* color/bg/selected/softer: a ticked item on the Generate tab */
     --line: inset 0 0 0 0.5px var(--border);       /* a thin line inside the shape */
     --line-outside: 0 0 0 0.5px var(--border);     /* a thin line outside the shape */
     --brand-line-outside: 0 0 0 0.5px var(--brand-line);
     /* Colors of an appearance card. These show until the plugin sends the real ones (showPreviews). */
-    --icon: #141319; --text-bold: #696871; --brand-bolder: #111124; --brand-bold: #553adf;
-    --soft-neutral: #f4f3f9; --soft-brand: #eff1ff;
+    --icon: #131416; --text-bold: #646a72; --brand-bolder: #111124; --brand-bold: #553adf;
+    --soft-neutral: #f9f9fa; --soft-brand: #f5f6ff;
   }
   :root.ui-dark, .panel.dark {
     color-scheme: dark;
     --text: #ffffff;
-    --muted: #b1b0ba;
-    --step-label: #b1b0ba;
-    --placeholder: #b1b0ba;
-    --window: #141319;
-    --panel: #1d1c23;
-    --overlay: #1d1c23;
-    --icon-inverse: #0d0c10;
+    --muted: #adb2b9;
+    --step-label: #adb2b9;
+    --placeholder: #adb2b9;
+    --window: #131416;
+    --panel: #1b1d20;
+    --overlay: #1b1d20;
+    --icon-inverse: #0c0d0e;
     --icon-fixed-light: #ffffff; /* color/icon/fixed/light: the same in every mode (the brand star) */
-    --add-bg: #171730;
-    --field: #24232b;
-    --action-bg: #24232b;
-    --on-action: #141319;
-    --track: #302f37;
-    --tab-track: #141319;
+    --add-bg: #131416;
+    --field: #222428;
+    --action-bg: #222428;
+    --on-action: #131416;
+    --track: #2c3036;
+    --tab-track: #131416;
     --glow: #1c1a47;
     --border: rgba(255, 255, 255, 0.16);
     --brand-line: rgba(85, 58, 223, 0.36);
@@ -75,17 +83,23 @@
     --selected-line: #7b79f4;
     --empty-swatch: #d9d9d9;
     --scroll-thumb: rgba(255, 255, 255, 0.32);
-    --error: #ff8e9a;
-    --warning: #dda633;
-    --success: #4cca91;
+    --error: #fd8e99;
+    --warning: #dda530;
+    --success: #5fc795;
     --bar-shadow: rgba(255, 255, 255, 0);
     --convex: inset 0 -4px 8px rgba(0, 0, 0, 0.2), inset 0 4px 8px rgba(255, 255, 255, 0.06);
     --concave: inset 0 -4px 12px rgba(255, 255, 255, 0.04), inset 0 4px 8px rgba(0, 0, 0, 0.12);
+    --convex-bottom: inset 0 -4px 8px rgba(0, 0, 0, 0.2);
+    --tab-shadow: var(--concave); /* in dark the tabs not selected are flat and recessed, as in the design */
+    --btn-hover: #2c3036; --btn-pressed: #484e56;
+    --btn-primary-hover: #7b79f4; --btn-primary-pressed: #553adf;
+    --tab-line: #7b79f4;
+    --selected-soft: #1c1a47;
     --line: inset 0 0 0 0.5px var(--border);
     --line-outside: 0 0 0 0.5px var(--border);
     --brand-line-outside: 0 0 0 0.5px var(--brand-line);
-    --icon: #ffffff; --text-bold: #b1b0ba; --brand-bolder: #eff1ff; --brand-bold: #a3a7ff;
-    --soft-neutral: #1d1c23; --soft-brand: #171730;
+    --icon: #ffffff; --text-bold: #adb2b9; --brand-bolder: #f5f6ff; --brand-bold: #a3a7ff;
+    --soft-neutral: #1b1d20; --soft-brand: #171730;
   }
   /* Fonts, the same in both modes. */
   :root {
@@ -99,12 +113,12 @@
      Only the content area (.scroll) scrolls. Its top padding leaves room for the top bar (88px). */
   html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
   body { margin: 0; background: var(--window); color: var(--text); font: 14px/20px var(--sans); }
-  .scroll { height: 100%; overflow-y: auto; overscroll-behavior: contain; padding: 112px 16px 24px; }
+  .scroll { height: 100%; overflow-y: auto; overscroll-behavior: contain; padding: 16px 16px 16px 72px; } /* room for the side bar on the left */
   /* The native scrollbar is hidden so it takes no width from the layout. A thin scrollbar is drawn
      over the content instead (.scrollbar, moved by the script "Overlay scrollbar"). */
   .scroll { scrollbar-width: none; }
   .scroll::-webkit-scrollbar { display: none; }
-  .scrollbar { position: fixed; top: 90px; right: 0; bottom: 2px; width: 12px; z-index: 20; pointer-events: none; }
+  .scrollbar { position: fixed; top: 16px; right: 0; bottom: 16px; width: 12px; z-index: 20; pointer-events: none; }
   .scrollbar .thumb {
     position: absolute; right: 3px; width: 6px; border-radius: 3px; background: var(--scroll-thumb);
     opacity: 0; transition: opacity 0.3s; pointer-events: auto;
@@ -126,11 +140,12 @@
 
   /* White panels: one per theme, appearance, or export. */
   .panel { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 24px; color: var(--text); background: var(--panel); border-radius: 24px; box-shadow: var(--line-outside), var(--convex); }
-  .panel.theme { gap: 16px; scroll-margin-top: 104px; } /* stays clear of the top bar when scrolled to */
   .panel-title { align-self: stretch; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .panel-title .name, .panel-title input { font-size: 20px; line-height: 32px; font-weight: 700; }
   .panel-title input { flex: 1; min-width: 0; padding: 0 8px; border: 0; border-radius: 8px; background: var(--field); box-shadow: var(--line), var(--concave); color: var(--text); font-family: inherit; }
   .panel-title input::placeholder { color: var(--placeholder); }
+  /* While a theme or color mode name is typed: the brand color's ring, not the browser's blue one. */
+  .panel-title input:focus { outline: 2px solid var(--accent); outline-offset: -2px; }
   .panel-title .icons { display: flex; gap: 16px; align-items: center; }
   .appearance .panel-title .icons { gap: 8px; }
   .icon { display: block; position: relative; flex-shrink: 0; }
@@ -143,10 +158,9 @@
   .sep { position: relative; align-self: stretch; height: 0; }
   .sep::before { content: ""; position: absolute; left: 0; right: 0; top: -0.25px; height: 0.5px; background: var(--border); }
 
-  /* "Add …" placeholder sections: light purple, recessed, with a white button in the middle. */
+  /* "Add …" placeholder sections: light grey, recessed, with a white button in the middle. */
   .add-section { align-self: stretch; display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap;
-    background: var(--add-bg); border-radius: 24px; box-shadow: var(--brand-line-outside), var(--concave); }
-  .add-section.theme { height: 112px; }   /* "Add theme" */
+    background: var(--add-bg); border-radius: 24px; box-shadow: var(--line-outside), var(--concave); }
 
   .section { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; align-self: stretch; }
   .section.colors { gap: 12px; }
@@ -194,7 +208,7 @@
   .swatch input[type=color] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; padding: 0; }
   /* The palette this color makes: one tile per step, lightest first. Empty while the HEX is not valid. */
   /* It takes the space left in the row, so it stays on the same line even when a scrollbar narrows the window. */
-  .palette { display: flex; flex: 1 1 0; min-width: 0; height: 20px; border-radius: 4px; overflow: hidden; }
+  .palette { display: flex; flex: 1 1 0; min-width: 0; height: 40px; border-radius: 8px; overflow: hidden; }
   .palette > span { flex: 1 0 0; display: flex; align-items: center; justify-content: center; }
 
   /* Typography: font family and font weights side by side. */
@@ -212,7 +226,8 @@
   .chip .x { display: none; width: 16px; height: 16px; }
   .chip.on { padding-right: 8px; background: var(--accent-soft); box-shadow: inset 0 0 0 0.5px var(--selected-line), var(--convex); color: var(--accent); font-weight: 600; }
   .chip.on .x { display: block; }
-  .chip:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+  /* The ring only for keyboard focus: a mouse click on a chip or a dropdown shows none. */
+  .chip:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
 
   /* Checkboxes: 16px, blue with the design's check icon when ticked. */
   input.cb {
@@ -228,7 +243,7 @@
 
   /* Dropdowns: a styled box with a transparent native <select> on top, so it stays accessible. */
   .picker { position: relative; display: flex; align-items: center; gap: 8px; height: 24px; padding: 2px 4px 2px 12px; border-radius: 8px; background: var(--field); box-shadow: var(--line), var(--convex); font: 14px/20px var(--mono); }
-  .picker:focus-within { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .picker:has(select:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
   .picker .text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .picker select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font: inherit; }
   .picker.font { width: 256px; }
@@ -276,24 +291,21 @@
   .pill.icon-only { width: 40px; height: 40px; padding: 0; box-shadow: var(--line-outside), var(--convex); }
   .icon-btn { border-radius: 6px; }
   .icon-btn:focus-visible, .pill:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  /* Top bar: flush with the window's top edge, with a thin line under it. The content scrolls under it. */
-  .nav { position: fixed; top: 0; left: 0; right: 0; z-index: 10; }
-  .nav-bar {
-    display: flex; justify-content: space-between; align-items: center; gap: 8px; height: 88px; padding: 24px;
-    background: var(--overlay);
-    box-shadow: 0 0.5px 0 0 var(--border), inset 0 -2px 12px rgba(0, 0, 0, 0.08), 0 4px 32px var(--bar-shadow);
-  }
-  .home { display: flex; align-items: center; gap: 12px; padding: 0 16px; color: var(--accent); flex-shrink: 0; }
-  .home:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
-  .brand-logo { display: block; width: 12px; height: 24px; }
-  /* The name is the design's Funnel Display Bold, drawn as a shape, so no font is needed. */
-  .brand-name { display: block; width: 116px; height: 24px; }
+  /* Side bar: fixed on the left, from top to bottom. The logo and the pages at the top, the two buttons at the bottom. */
+  .nav { position: fixed; top: 16px; bottom: 16px; left: 16px; z-index: 10; width: 40px; display: flex; flex-direction: column; justify-content: space-between; align-items: center; }
+  .side-top { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+  .home { display: block; color: var(--accent); border-radius: 8px; }
+  .home:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .side-logo { display: block; width: 24px; height: 48px; }
+  .side-logo svg { display: block; width: 100%; height: 100%; }
   .brand-name svg, .landing-text h1 svg { display: block; width: 100%; height: 100%; }
-  .nav-buttons { display: flex; gap: 8px; flex-shrink: 0; }
-  /* The three tabs. The selected one is a white pill. */
-  .nav-tabs { display: flex; gap: 8px; padding: 4px; border-radius: 20px; background: var(--tab-track); box-shadow: var(--line), var(--concave); }
-  .nav-tabs button { height: 32px; padding: 0 20px; border-radius: 512px; font: 500 16px/20px var(--sans); color: var(--text); white-space: nowrap; }
-  .nav-tabs button.on { background: var(--action-bg); box-shadow: var(--line), var(--convex); color: var(--accent); font-weight: 600; }
+  .nav-buttons { display: flex; flex-direction: column; gap: 8px; }
+  .nav-buttons .icon.tinted { background: var(--accent); }
+  /* The three pages, one above the other. The selected one is a white circle that stands out. */
+  .nav-tabs { display: flex; flex-direction: column; gap: 8px; padding: 4px; margin: 0 -4px; border-radius: 24px; background: var(--tab-track); box-shadow: var(--line), var(--concave); }
+  .nav-tabs button { width: 40px; height: 40px; border-radius: 512px; display: flex; align-items: center; justify-content: center; }
+  .nav-tabs button.on { background: var(--action-bg); box-shadow: var(--line), var(--convex), 0 1px 6px var(--bar-shadow); }
+  .nav-tabs .icon.tinted { background: var(--accent); }
   .nav-tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
   /* Landing page: shown when the file has no tokens, or when the name in the top bar is pressed.
@@ -335,8 +347,8 @@
   .report-title { display: flex; align-items: center; gap: 8px; font-size: 20px; line-height: 32px; font-weight: 700; }
   .report-count { font-size: 14px; line-height: 20px; font-weight: 400; color: var(--muted); }
   .report-warning { display: none; }
-  /* The Generate tab fills the window (its 112px top and 24px bottom padding aside), so a red report takes the space left. */
-  #tabGenerate { display: flex; flex-direction: column; min-height: calc(100vh - 136px); }
+  /* The Generate tab fills the window (its 16px top and bottom padding aside), so a red report takes the space left. */
+  #tabGenerate { display: flex; flex-direction: column; min-height: calc(100vh - 32px); }
   .report-card.error { flex: 1; }
   .report-card.error .report-title { color: var(--error); }
   .report-card.error .report-warning { display: block; background: var(--error); }
@@ -363,45 +375,160 @@
   .tabs .pill { height: 24px; font-size: 12px; color: var(--text); font-weight: 400; padding: 0 10px; }
   .tabs .pill.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
   textarea { width: 100%; height: 160px; padding: 8px; font: 11px/1.3 var(--mono); font-variant-ligatures: none; border: 0; border-radius: 8px; background: var(--field); box-shadow: var(--line), var(--concave); color: var(--text); }
+  /* ---------- Edit tab (last, so these rules win over the general ones above) ---------- */
+  /* Edit tab: one box per section (Themes, Color modes), with smaller boxes inside. */
+  #tabEdit { display: flex; flex-direction: column; gap: 16px; }
+  .box { display: flex; flex-direction: column; gap: 24px; padding: 16px; border-radius: 32px; background: var(--panel); box-shadow: var(--line-outside), var(--convex); }
+  .box-title { margin: 0; padding: 8px 0 0 16px; font-size: 28px; line-height: 40px; font-weight: 700; }
+  /* Theme bar: underlined tabs and "+" on the left, Delete and Rename on the right. */
+  .theme-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; scroll-margin-top: 16px; }
+  .theme-bar-side { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .theme-tabs { display: flex; gap: 16px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .theme-tab:not(.on):hover .name { color: var(--accent); }
+  .theme-tabs::-webkit-scrollbar { display: none; }
+  .theme-tab { position: relative; flex-shrink: 0; height: 48px; padding: 0 16px; align-self: auto; cursor: pointer; }
+  .theme-tab .name, .theme-tab input { font-size: 20px; line-height: 28px; font-weight: 600; white-space: nowrap; }
+  .theme-tab input { width: 200px; }
+  .theme-tab.on { cursor: default; }
+  .theme-tab.on::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; border-radius: 1024px; background: var(--tab-line); }
+  .theme-tab.on .name { color: var(--accent); }
+  .theme-tab .icons { display: none; }
+  .theme-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+  .pill.small { width: 32px; height: 32px; padding: 0; }
+  .pill .icon.tinted { background: var(--accent); }
+  .pill.danger { color: var(--error); }
+  .pill.danger .icon.tinted { background: var(--error); }
+  /* A theme: only the selected one shows. */
+  .panel.theme { display: flex; flex-direction: column; align-items: stretch; gap: 24px; padding: 0; background: none; border-radius: 0; box-shadow: none; }
+  .panel.theme:not(.active) { display: none; }
+  /* Saturation: a label, a recessed track with a mark at the usual level (5), and the level as a number. */
+  /* "Color palettes" on the left of its title row, the saturation slider (622px) on the right. */
+  .group-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-left: 16px; }
+  .group-head h2 { padding-left: 0 !important; }
+  .sat-row { display: flex; align-items: center; gap: 12px; width: 622px; max-width: 60%; }
+  .sat-row .title { font-size: 12px; line-height: 16px; font-weight: 600; white-space: nowrap; }
+  .sat-control { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; }
+  .sat-control .slider { position: relative; flex: 1; min-width: 0; height: 24px; border-radius: 8px; background: var(--track); box-shadow: var(--concave); }
+  .sat-control .slider::before { display: none; }
+  .sat-control .slider input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; -webkit-appearance: none; appearance: none; }
+  .sat-control .slider input::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 24px; }
+  .sat-control .mark { position: absolute; top: 4px; width: 2px; height: 16px; border-radius: 2px; background: var(--soft-neutral); pointer-events: none;
+    left: calc(4px + (100% - 24px) * var(--mark) + 7px); }
+  .sat-control .thumb { position: absolute; top: 4px; left: calc(4px + (100% - 24px) * var(--position)); width: 16px; height: 16px; border-radius: 50%; pointer-events: none;
+    background: var(--action); box-shadow: inset 0 0 0 2px #ffffff, 0 0 0 0.5px rgba(0, 0, 0, 0.16), 0 1px 6px rgba(0, 0, 0, 0.12); }
+  .sat-control .slider input:focus-visible ~ .thumb { outline: 2px solid var(--action); outline-offset: 2px; }
+  .sat-value { width: 69px; flex-shrink: 0; padding: 2px 12px; }
+  /* A group: its title, then a box with rounded corners. */
+  .group { display: flex; flex-direction: column; gap: 8px; }
+  .group h2 { margin: 0; padding-left: 16px; font: 600 16px/24px var(--sans); }
+  .group-box { display: flex; flex-direction: column; gap: 16px; padding: 16px; border-radius: 20px; background: var(--panel); box-shadow: var(--line-outside), var(--convex); min-width: 0; }
+  .group-box h3 { margin: 0; font: 600 14px/20px var(--sans); }
+  .group-box .rows { display: flex; flex-direction: column; gap: 16px; }
+  /* "Add color": a recessed strip as tall as a palette, with the button in the middle. */
+  .add-row { display: flex; align-items: center; justify-content: center; height: 48px; border-radius: 8px; background: var(--add-bg); box-shadow: var(--line), var(--concave); }
+  .typo-row { display: flex; gap: 12px; align-items: stretch; }
+  .typo-row .family { width: 288px; flex-shrink: 0; gap: 8px; }
+  .typo-row .weights { flex: 1; gap: 8px; }
+  /* A color: its name over its HEX field, then its palette with the step numbers in the tiles. */
+  .color-row { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+  .label-col { width: 104px; flex-shrink: 0; display: flex; flex-direction: column; gap: 4px; }
+  .label-col .label { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .color-row .palette { height: 48px; border-radius: 8px; }
+  .palette > span { position: relative; flex: 1 0 0; min-width: 0; padding: 6px; display: block; font: 500 14px/20px var(--sans); overflow: hidden; white-space: nowrap; }
+  .palette .star { position: absolute; top: 8px; right: 6px; }
+  .similar-note { padding-left: 116px; }
+  /* A custom color's name: plain text until Rename is pressed (or while a new one waits for its name). */
+  .role-field { width: 104px; height: 20px; padding: 0 !important; border: 0; background: none; box-shadow: none; color: var(--text); font: 600 14px/20px var(--sans); outline: none; text-overflow: ellipsis; }
+  .role-field:not([readonly]) { height: 24px; padding: 2px 8px !important; border-radius: 8px; background: var(--field); box-shadow: var(--line), var(--concave); font-weight: 400; }
+  .role-field:not([readonly]):focus { outline: 2px solid var(--accent); outline-offset: -2px; }
+  /* Remove and Rename appear over the name when the row is pointed at, as in the design. */
+  .row-actions { position: absolute; left: 52px; top: -2px; display: none; gap: 4px; }
+  .color-row:hover .row-actions, .color-row:focus-within .row-actions { display: flex; }
+  .color-row:hover .role-field[readonly], .color-row:focus-within .role-field[readonly] { width: 48px; }
+  .color-row:has(.role-field:not([readonly])) .row-actions { display: none; }
+  .round { width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; border-radius: 512px; background: var(--action-bg); box-shadow: var(--line), var(--convex); }
+  .round.remove .icon.tinted { background: var(--error); }
+  .round.rename .icon.tinted { background: var(--accent); }
+  /* Hover and pressed, as the Button component's variants: secondary (white) and primary (purple). */
+  .pill:not(:disabled):hover, .round:hover { background: var(--btn-hover); }
+  .pill:not(:disabled):active, .round:active { background: var(--btn-pressed); }
+  .pill.primary:not(:disabled):hover { background: var(--btn-primary-hover); }
+  .pill.primary:not(:disabled):active { background: var(--btn-primary-pressed); }
+  /* Font weight pills (the Pill component): 12px on both sides, selected or not. */
+  .chip, .chip.on { padding: 0 12px; }
+  /* The slider is dragged by its knob (or anywhere on the track); the hidden range input keeps the keyboard. */
+  .sat-control .slider { cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .sat-control .slider input { pointer-events: none; }
+  .sat-control .thumb { pointer-events: auto; cursor: grab; } /* the knob takes the press itself, with a grab hand */
+  .sat-control .thumb::after { content: ""; position: absolute; inset: -6px; border-radius: 50%; } /* a 28px target around the 16px knob */
+  .sat-control .slider.dragging, .sat-control .slider.dragging .thumb { cursor: grabbing; }
+
+  /* ---------- Generate tab: one box with the choices, the status and the button, and the report ---------- */
+  #tabGenerate .gen-box { flex: 1; }
+  #tabGenerate .choices { display: flex; flex-wrap: wrap; gap: 24px 32px; padding: 0 16px; }
+  #tabGenerate .choice-col { width: 200px; display: flex; flex-direction: column; gap: 16px; }
+  #tabGenerate .choice-col h2 { margin: 0; font: 700 16px/20px var(--sans); }
+  #tabGenerate .choice-list { display: flex; flex-direction: column; gap: 4px; }
+  /* A choice is a card with its checkbox: white when off, light purple with a purple line and text when on. */
+  .check-item { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 12px; background: var(--action-bg);
+    box-shadow: var(--line), var(--convex); font-weight: 600; cursor: pointer; }
+  .check-item:hover { background: var(--btn-hover); }
+  .check-item:has(input:checked) { background: var(--selected-soft); box-shadow: inset 0 0 0 0.5px var(--selected-line), var(--convex); color: var(--accent); }
+  .check-item:has(input:disabled) { cursor: default; opacity: 0.6; }
+  .check-item:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .check-item input.cb:focus-visible { outline: none; }
+  #tabGenerate .action-row { padding: 0 24px; margin-bottom: 0; }
+  #tabGenerate .report-card { border-radius: 20px; padding: 24px; }
+
+  /* ---------- Export tab: one box with the two export panels, then the result ---------- */
+  #tabExport { display: flex; flex-direction: column; gap: 16px; }
+  #tabExport .panel.export { border-radius: 20px; padding: 24px; gap: 16px; }
+  #tabExport .export-grid { align-items: stretch; } /* both panels as tall as the taller one */
+  #tabExport .panel.export > .pill { margin-top: auto; } /* the Export button at the bottom of its panel */
+  #tabExport .panel.export .panel-title .name { font-size: 20px; line-height: 32px; font-weight: 700; }
+  #tabExport .check-row, #tabExport .check-row:has(input:checked) { font-weight: 400; } /* the design keeps the label regular */
+  #exportResult .panel { border-radius: 20px; }
+  #tabGenerate .report-card:has(.report-head[aria-expanded="true"]) { flex: 1; } /* open, it fills the rest of the box */
 </style>
 
-<!-- Top bar: logo, tabs, settings (no feature behind it yet) and the light or dark switch. -->
-<header class="nav">
-  <div class="nav-bar">
-    <button type="button" class="home" id="home" aria-label="Tokenseed: open the landing page"><span class="brand-logo" data-svg="logoSmall"></span><span class="brand-name" data-svg="wordmark"></span></button>
-    <div class="nav-tabs" role="tablist" aria-label="Pages">
-      <button type="button" role="tab" data-tab="edit" class="on" aria-selected="true">Edit</button>
-      <button type="button" role="tab" data-tab="generate" aria-selected="false">Generate</button>
-      <button type="button" role="tab" data-tab="export" aria-selected="false">Export</button>
-    </div>
-    <div class="nav-buttons">
-      <button type="button" class="pill icon-only" id="settings" aria-label="Settings"><span class="icon i24" data-icon="tune"></span></button>
-      <button type="button" class="pill icon-only ui-mode" aria-label="Dark mode"><span class="icon i24" data-icon="contrast"></span></button>
+<!-- Side bar: the logo (opens the landing page), the three pages, settings (no feature behind it yet) and the light or dark switch. -->
+<nav class="nav" aria-label="Tokenseed">
+  <div class="side-top">
+    <button type="button" class="home" id="home" aria-label="Tokenseed: open the landing page" title="Tokenseed"><span class="side-logo" data-svg="logoLarge"></span></button>
+    <div class="nav-tabs" role="tablist" aria-label="Pages" aria-orientation="vertical">
+      <button type="button" role="tab" data-tab="edit" class="on" aria-selected="true" aria-label="Edit" title="Edit"><span class="icon i24" data-icon="edit"></span></button>
+      <button type="button" role="tab" data-tab="generate" aria-selected="false" aria-label="Generate" title="Generate"><span class="icon i24" data-icon="wand"></span></button>
+      <button type="button" role="tab" data-tab="export" aria-selected="false" aria-label="Export" title="Export"><span class="icon i24" data-icon="openInNew"></span></button>
     </div>
   </div>
-</header>
+  <div class="nav-buttons">
+    <button type="button" class="pill icon-only" id="settings" aria-label="Settings" title="Settings"><span class="icon i24" data-icon="tune"></span></button>
+    <button type="button" class="pill icon-only ui-mode" aria-label="Dark mode"><span class="icon i24" data-icon="contrast"></span></button>
+  </div>
+</nav>
 
 <main class="scroll" id="scroll">
 <!-- Edit tab: the themes and the color modes. -->
 <div id="tabEdit">
-<section class="card" aria-labelledby="themesTitle">
-  <div class="section-title">
-    <h1 id="themesTitle">Themes</h1>
-    <p>A theme is one look for your product, with its own colors and fonts. From each color, the plugin builds a full palette and checks that text stays readable.</p>
-  </div>
-  <div class="stack">
-    <div class="stack" id="themes"></div>
-    <div class="add-section theme">
-      <button type="button" class="pill" id="addTheme"><span class="icon i20" data-icon="add"></span>Add theme</button>
+<section class="box" aria-labelledby="themesTitle">
+  <h1 class="box-title" id="themesTitle">Themes</h1>
+  <!-- One tab per theme (added by the script), the "+" that adds a theme, and the selected theme's Delete and Rename. -->
+  <div class="theme-bar" id="themeBar">
+    <div class="theme-bar-side">
+      <div class="theme-tabs" id="themeTabs" role="tablist" aria-label="Themes"></div>
+      <button type="button" class="pill icon-only small" id="addTheme" aria-label="Add theme" title="Add theme"><span class="icon i20" data-icon="add"></span></button>
+    </div>
+    <div class="theme-bar-side">
+      <button type="button" class="pill danger" id="deleteTheme" title="Delete this theme"><span class="icon i20" data-icon="delete"></span>Delete</button>
+      <button type="button" class="pill" id="renameTheme" title="Rename this theme"><span class="icon i20" data-icon="edit"></span>Rename</button>
     </div>
   </div>
+  <!-- Every theme is here; only the selected one shows. -->
+  <div id="themes"></div>
 </section>
 
-<section class="card" aria-labelledby="appearancesTitle">
-  <div class="section-title">
-    <h1 id="appearancesTitle">Color modes</h1>
-    <p>A color mode is a version of the theme's colors, such as Light or Dark. Pick its canvas and the strength of its bolder text. Cards preview the first theme.</p>
-  </div>
+<section class="box" aria-labelledby="appearancesTitle">
+  <h1 class="box-title" id="appearancesTitle">Color modes</h1>
   <!-- One cell per appearance (#appearances lays its panels straight into the grid), then the "Add" cell. -->
   <div class="mode-grid">
     <div id="appearances"></div>
@@ -412,34 +539,29 @@
   </div>
 </section>
 </div>
-
 <!-- Generate tab: the check runs when the tab opens, and writes nothing. With errors, Generate is hidden. Update tables stays: it reads the file, not the form. -->
 <div id="tabGenerate" class="hidden">
+<section class="box gen-box" aria-labelledby="generateTitle">
+  <h1 class="box-title" id="generateTitle">Generate</h1>
   <!-- What Generate tokens writes (spec section 5.1). The values are the names in tokens.json, under
        inputs.collections and inputs.textStylePlatforms. Primitives and Theme are always written. -->
-  <section class="generate-head" aria-labelledby="generateTitle">
-    <div class="section-title">
-      <h1 id="generateTitle">Generate</h1>
-      <p>Choose what to write into this Figma file. Primitives and Theme are always included, because every other token links to them.</p>
-    </div>
-    <div class="choices">
-      <div class="choice-col" role="group" aria-labelledby="collectionsTitle">
-        <h2 id="collectionsTitle">Collections</h2>
-        <div class="choice-list">
-          <label class="choice"><input type="checkbox" class="cb choose-collection" value="Appearance" checked> Appearance</label>
-          <label class="choice"><input type="checkbox" class="cb choose-collection" value="ColorScheme" checked> ColorScheme</label>
-        </div>
-      </div>
-      <div class="choice-col" role="group" aria-labelledby="platformsTitle">
-        <h2 id="platformsTitle">Text styles</h2>
-        <div class="choice-list">
-          <label class="choice"><input type="checkbox" class="cb choose-platform" value="android" checked> Android</label>
-          <label class="choice"><input type="checkbox" class="cb choose-platform" value="ios" checked> iOS</label>
-          <label class="choice"><input type="checkbox" class="cb choose-platform" value="web" checked> Web</label>
-        </div>
+  <div class="choices">
+    <div class="choice-col" role="group" aria-labelledby="collectionsTitle">
+      <h2 id="collectionsTitle">Collections</h2>
+      <div class="choice-list">
+        <label class="check-item"><input type="checkbox" class="cb choose-collection" value="Appearance" checked><span>Appearance</span></label>
+        <label class="check-item"><input type="checkbox" class="cb choose-collection" value="ColorScheme" checked><span>ColorScheme</span></label>
       </div>
     </div>
-  </section>
+    <div class="choice-col" role="group" aria-labelledby="platformsTitle">
+      <h2 id="platformsTitle">Text styles</h2>
+      <div class="choice-list">
+        <label class="check-item"><input type="checkbox" class="cb choose-platform" value="android" checked><span>Android</span></label>
+        <label class="check-item"><input type="checkbox" class="cb choose-platform" value="ios" checked><span>iOS</span></label>
+        <label class="check-item"><input type="checkbox" class="cb choose-platform" value="web" checked><span>Web</span></label>
+      </div>
+    </div>
+  </div>
   <div class="action-row" id="actionRow">
     <div class="status-line" id="statusLine" role="status"><span id="statusIcon"></span><span id="statusText"></span></div>
     <div class="group">
@@ -477,11 +599,13 @@
       </div>
     </div>
   </div>
+</section>
 </div>
 
 <!-- Export tab: developer exports (src/export.ts, spec section 6.1.2): Appearance tokens, and ColorScheme tokens for Android. -->
 <div id="tabExport" class="hidden">
-<section class="card" aria-label="Export tokens">
+<section class="box" aria-labelledby="exportTitle">
+  <h1 class="box-title" id="exportTitle">Export</h1>
   <div class="export-grid">
     <div class="panel export" data-collection="appearance">
       <div class="panel-title"><span class="name">Appearance</span></div>
@@ -539,7 +663,7 @@
 
 
 <!-- The export result, shown after an Export button: one pill per file, then the selected file. -->
-<section class="card report hidden" id="exportResult" aria-label="Export result">
+<section class="box report hidden" id="exportResult" aria-label="Export result">
   <div class="panel stack">
     <div class="result-status" id="exportStatus" role="status"></div>
     <div id="exportSummary"></div>
@@ -687,6 +811,11 @@
 <path id="vector" d="M4.16667 17.5C3.70833 17.5 3.31597 17.3368 2.98958 17.0104C2.66319 16.684 2.5 16.2917 2.5 15.8333V4.16667C2.5 3.70833 2.66319 3.31597 2.98958 2.98958C3.31597 2.66319 3.70833 2.5 4.16667 2.5H9.16667C9.40278 2.5 9.60069 2.57986 9.76042 2.73958C9.92014 2.89931 10 3.09722 10 3.33333C10 3.56944 9.92014 3.76736 9.76042 3.92708C9.60069 4.08681 9.40278 4.16667 9.16667 4.16667H4.16667V15.8333H15.8333V10.8333C15.8333 10.5972 15.9132 10.3993 16.0729 10.2396C16.2326 10.0799 16.4306 10 16.6667 10C16.9028 10 17.1007 10.0799 17.2604 10.2396C17.4201 10.3993 17.5 10.5972 17.5 10.8333V15.8333C17.5 16.2917 17.3368 16.684 17.0104 17.0104C16.684 17.3368 16.2917 17.5 15.8333 17.5H4.16667ZM15.8333 5.33333L8.66667 12.5C8.51389 12.6528 8.31944 12.7292 8.08333 12.7292C7.84722 12.7292 7.65278 12.6528 7.5 12.5C7.34722 12.3472 7.27083 12.1528 7.27083 11.9167C7.27083 11.6806 7.34722 11.4861 7.5 11.3333L14.6667 4.16667H12.5C12.2639 4.16667 12.066 4.08681 11.9062 3.92708C11.7465 3.76736 11.6667 3.56944 11.6667 3.33333C11.6667 3.09722 11.7465 2.89931 11.9062 2.73958C12.066 2.57986 12.2639 2.5 12.5 2.5H16.6667C16.9028 2.5 17.1007 2.57986 17.2604 2.73958C17.4201 2.89931 17.5 3.09722 17.5 3.33333V7.5C17.5 7.73611 17.4201 7.93403 17.2604 8.09375C17.1007 8.25347 16.9028 8.33333 16.6667 8.33333C16.4306 8.33333 16.2326 8.25347 16.0729 8.09375C15.9132 7.93403 15.8333 7.73611 15.8333 7.5V5.33333Z" fill="#553ADF"/>
 </g>
 </svg>`,
+    wand: `<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="wand_shine">
+<path id="vector" d="M6.7125 3.7C6.9875 3.7 7.225 3.8 7.425 4L9 5.6C9.2 5.8 9.3 6.03333 9.3 6.3C9.3 6.56667 9.2 6.8 9 7C8.8 7.2 8.5625 7.3 8.2875 7.3C8.0125 7.3 7.775 7.2 7.575 7L5.975 5.425C5.775 5.225 5.67917 4.9875 5.6875 4.7125C5.69583 4.4375 5.8 4.2 6 4C6.2 3.8 6.4375 3.7 6.7125 3.7ZM13.7125 1.3875C13.9042 1.57917 14 1.81667 14 2.1V4.35C14 4.63333 13.9042 4.87083 13.7125 5.0625C13.5208 5.25417 13.2833 5.35 13 5.35C12.7167 5.35 12.4792 5.25417 12.2875 5.0625C12.0958 4.87083 12 4.63333 12 4.35V2.1C12 1.81667 12.0958 1.57917 12.2875 1.3875C12.4792 1.19583 12.7167 1.1 13 1.1C13.2833 1.1 13.5208 1.19583 13.7125 1.3875ZM17.7125 14.7C17.9875 14.7 18.225 14.8 18.425 15L20 16.6C20.2 16.8 20.3 17.0333 20.3 17.3C20.3 17.5667 20.2 17.8 20 18C19.8 18.2 19.5625 18.3 19.2875 18.3C19.0125 18.3 18.775 18.2 18.575 18L16.975 16.425C16.775 16.225 16.6792 15.9875 16.6875 15.7125C16.6958 15.4375 16.8 15.2 17 15C17.2 14.8 17.4375 14.7 17.7125 14.7ZM20.3 4.7125C20.3 4.9875 20.2 5.225 20 5.425L18.4 7.025C18.2 7.225 17.9667 7.32083 17.7 7.3125C17.4333 7.30417 17.2 7.2 17 7C16.8 6.8 16.7 6.5625 16.7 6.2875C16.7 6.0125 16.8 5.775 17 5.575L18.575 4C18.775 3.8 19.0125 3.7 19.2875 3.7C19.5625 3.7 19.8 3.8 20 4C20.2 4.2 20.3 4.4375 20.3 4.7125ZM22.6125 11.7125C22.4208 11.9042 22.1833 12 21.9 12H19.65C19.3667 12 19.1292 11.9042 18.9375 11.7125C18.7458 11.5208 18.65 11.2833 18.65 11C18.65 10.7167 18.7458 10.4792 18.9375 10.2875C19.1292 10.0958 19.3667 10 19.65 10H21.9C22.1833 10 22.4208 10.0958 22.6125 10.2875C22.8042 10.4792 22.9 10.7167 22.9 11C22.9 11.2833 22.8042 11.5208 22.6125 11.7125ZM5.125 21.7L2.3 18.875C2.1 18.675 2 18.4417 2 18.175C2 17.9083 2.1 17.675 2.3 17.475L11.375 8.375C11.9583 7.79167 12.6667 7.5 13.5 7.5C14.3333 7.5 15.0417 7.79167 15.625 8.375C16.2083 8.95833 16.5 9.66667 16.5 10.5C16.5 11.3333 16.2083 12.0417 15.625 12.625L6.525 21.7C6.325 21.9 6.09167 22 5.825 22C5.55833 22 5.325 21.9 5.125 21.7ZM5.825 19.6L12.1 13.325L10.675 11.925L4.425 18.175L5.825 19.6Z" fill="#1C1B1F"/>
+</g>
+</svg>`,
     star: `<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
 <g id="star">
 <path id="vector" d="M8.00001 11.5168L5.23334 13.1835C5.11112 13.2612 4.98334 13.2946 4.85001 13.2835C4.71668 13.2724 4.60001 13.2279 4.50001 13.1501C4.40001 13.0724 4.32223 12.9751 4.26668 12.8585C4.21112 12.7418 4.20001 12.6112 4.23334 12.4668L4.96668 9.3168L2.51668 7.20013C2.40557 7.10013 2.33612 6.98624 2.30834 6.85846C2.28057 6.73069 2.2889 6.60569 2.33334 6.48346C2.37779 6.36124 2.44445 6.26124 2.53334 6.18346C2.62223 6.10569 2.74445 6.05569 2.90001 6.03346L6.13334 5.75013L7.38334 2.78346C7.4389 2.65013 7.52501 2.55013 7.64168 2.48346C7.75834 2.4168 7.87779 2.38346 8.00001 2.38346C8.12223 2.38346 8.24168 2.4168 8.35834 2.48346C8.47501 2.55013 8.56112 2.65013 8.61668 2.78346L9.86668 5.75013L13.1 6.03346C13.2556 6.05569 13.3778 6.10569 13.4667 6.18346C13.5556 6.26124 13.6222 6.36124 13.6667 6.48346C13.7111 6.60569 13.7195 6.73069 13.6917 6.85846C13.6639 6.98624 13.5945 7.10013 13.4833 7.20013L11.0333 9.3168L11.7667 12.4668C11.8 12.6112 11.7889 12.7418 11.7333 12.8585C11.6778 12.9751 11.6 13.0724 11.5 13.1501C11.4 13.2279 11.2833 13.2724 11.15 13.2835C11.0167 13.2946 10.8889 13.2612 10.7667 13.1835L8.00001 11.5168Z" fill="white"/>
@@ -737,7 +866,7 @@
   // ---------- Light and dark window ----------
   // The switch in the top bar (and on the landing page). The plugin remembers the choice for this person (figma.clientStorage).
   // The check mark is a picture, so it gets the color of the mode here: white, or the design's color/icon/inverse.
-  const checkIconFor = (dark) => "data:image/svg+xml;charset=utf-8," + encodeURIComponent(dark ? ICONS.check.replaceAll('fill="white"', 'fill="#0D0C10"') : ICONS.check);
+  const checkIconFor = (dark) => "data:image/svg+xml;charset=utf-8," + encodeURIComponent(dark ? ICONS.check.replaceAll('fill="white"', 'fill="#0C0D0E"') : ICONS.check);
   function setUiMode(mode) {
     const dark = mode === "dark";
     document.documentElement.classList.toggle("ui-dark", dark);
@@ -841,13 +970,14 @@
   const weightRank = (s) => { const i = WEIGHT_ORDER.indexOf(slotOf(s)); return i < 0 ? WEIGHT_ORDER.length : i; };
 
   // ---------- Panel title with rename (pencil) and delete (trash) ----------
-  // options: { name, canRename, canDelete, placeholder, onDelete, startEditing, defaultName }
+  // options: { name, canRename, canDelete, placeholder, onDelete, startEditing, defaultName, tab }
+  // tab: a theme's folder tab. It has no pencil: a double-click on the name renames it.
   // defaultName() gives the name to use when the user leaves the name empty.
   function panelTitle(options) {
     const row = document.createElement("div");
     row.className = "panel-title";
     row.innerHTML = `<span class="name"></span><span class="icons">
-      ${options.canRename ? `<button type="button" class="icon-btn" data-act="rename" aria-label="Rename">${cardIcon("edit", 24)}</button>` : ""}
+      ${options.canRename && !options.tab ? `<button type="button" class="icon-btn" data-act="rename" aria-label="Rename">${cardIcon("edit", 24)}</button>` : ""}
       ${options.canDelete ? `<button type="button" class="icon-btn" data-act="delete" aria-label="Delete">${cardIcon("delete", 24)}</button>` : ""}
     </span>`;
     const nameEl = row.querySelector(".name");
@@ -860,14 +990,19 @@
       input.placeholder = options.placeholder || "Name";
       input.setAttribute("aria-label", "Name");
       nameEl.replaceWith(input);
-      input.focus();
+      input.focus({ preventScroll: true }); // typing the name never moves the page
       input.select();
       const done = () => { nameEl.textContent = input.value.trim() || options.defaultName?.() || ""; input.replaceWith(nameEl); };
       input.onblur = done;
       input.onkeydown = (e) => { if (e.key === "Enter" || e.key === "Escape") input.blur(); };
     };
     row.querySelector('[data-act="rename"]')?.addEventListener("click", edit);
-    row.querySelector('[data-act="delete"]')?.addEventListener("click", options.onDelete);
+    if (options.tab && options.canRename) {
+      nameEl.title = "Double-click to rename";
+      nameEl.addEventListener("dblclick", edit);
+      row.edit = edit; // also from the keyboard (F2 on the tab)
+    }
+    row.querySelector('[data-act="delete"]')?.addEventListener("click", (e) => { e.stopPropagation(); options.onDelete(); });
     if (options.startEditing) setTimeout(edit, 0);
     return row;
   }
@@ -945,9 +1080,37 @@
   }
 
   // ---------- Themes ----------
-  // The first theme holds the status checkboxes and the custom colors' role names; other themes follow it.
+  // Every theme is in the box, but only the selected one shows; its tab is in the row above (#themeTabs).
+  // Delete and Rename on the right act on the selected theme.
   const themesBox = document.getElementById("themes");
+  const themeTabs = document.getElementById("themeTabs");
+  const addThemeTab = document.getElementById("addTheme");
+  const deleteThemeButton = document.getElementById("deleteTheme");
   const themePanels = () => [...themesBox.children];
+  const selectedTheme = () => themePanels().find((p) => p.classList.contains("active"));
+  // Shows one theme and marks its tab as selected. The first theme cannot be deleted, so Delete hides for it.
+  function selectTheme(panel) {
+    for (const p of themePanels()) {
+      const on = p === panel;
+      p.classList.toggle("active", on);
+      p.head.classList.toggle("on", on);
+      p.head.setAttribute("aria-selected", String(on));
+    }
+    deleteThemeButton.classList.toggle("hidden", !panel || panel === themePanels()[0]);
+    placeThumb();
+  }
+  deleteThemeButton.onclick = () => { const p = selectedTheme(); if (p && p !== themePanels()[0]) deleteTheme(p); };
+  document.getElementById("renameTheme").onclick = () => selectedTheme()?.head.edit?.();
+  // Removes a theme and its tab. The theme before it is shown next.
+  function deleteTheme(panel) {
+    const panels = themePanels();
+    const i = panels.indexOf(panel);
+    const wasShown = panel.classList.contains("active");
+    panel.head.remove();
+    panel.remove();
+    if (wasShown) selectTheme(themePanels()[Math.max(0, i - 1)]);
+    refreshAddTheme();
+  }
   let customIds = []; // custom color rows, in order; their role names are typed in the first theme
 
   // A default name with the lowest number that is free: "Custom theme", "Custom theme 2", ...
@@ -973,53 +1136,60 @@
       name: saved?.name || themeDefaultName(panel),
       defaultName: () => themeDefaultName(panel),
       canRename: true,
-      canDelete: !first,
+      canDelete: false, // Delete is in the bar, for the selected theme
       placeholder: "Theme name",
       startEditing: !saved && !first, // a theme just added opens with its name ready to type
-      onDelete: () => { panel.remove(); refreshAddTheme(); },
+      tab: true,
     });
-    panel.append(panel.head);
-    panel.insertAdjacentHTML("beforeend", `${SEPARATOR}
-      <div class="section colors main">
-        <div class="colors-head"><h2>Main colors</h2><div class="step-labels">${STEPS.map((s) => `<span>${s}</span>`).join("")}</div></div>
-        <div class="rows"></div>
-      </div>
-      ${SEPARATOR}
-      <div class="section colors other">
-        <h2>Other colors</h2>
-        <div class="colors-head with-slider">
-          <div class="saturation"><span class="title">Saturation</span><div class="slider"><input type="range" min="1" max="10" step="1" aria-label="Saturation"><span class="thumb"></span></div></div>
-          <div class="step-labels">${STEPS.map((s) => `<span>${s}</span>`).join("")}</div>
+    // The title is the theme's tab, in the row of tabs.
+    const tab = panel.head;
+    tab.classList.add("theme-tab");
+    tab.setAttribute("role", "tab");
+    tab.tabIndex = 0;
+    tab.addEventListener("click", (e) => { if (!e.target.closest("input")) selectTheme(panel); });
+    tab.addEventListener("keydown", (e) => {
+      if (e.target !== tab) return; // typing a new name
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); selectTheme(panel); }
+      if (e.key === "F2") { selectTheme(panel); tab.edit?.(); }
+    });
+    themeTabs.append(tab);
+    panel.insertAdjacentHTML("beforeend", `
+      <div class="group palettes">
+        <div class="group-head"><h2>Color palettes</h2>
+          <div class="sat-row"><span class="title">Saturation</span>
+            <div class="sat-control">
+              <div class="slider"><input type="range" min="1" max="10" step="1" aria-label="Saturation"><span class="mark"></span><span class="thumb"></span></div>
+              <input type="text" class="field sat-value" inputmode="numeric" maxlength="2" aria-label="Saturation level, 1 to 10" spellcheck="false">
+            </div>
+          </div>
         </div>
-        <div class="rows"></div>
-        <button type="button" class="pill add-color">${icon("add", 20)}Add color</button>
+        <div class="group-box"><div class="rows"></div>
+          <div class="add-row"><button type="button" class="pill add-color">${icon("add", 20)}Add color</button></div>
+        </div>
       </div>
-      ${SEPARATOR}
-      <div class="section typo">
-        <div class="col family"><h2>Font family</h2>
-          <div class="picker font"><span class="text"></span>${icon("arrow", 16)}<select aria-label="Font family"></select></div></div>
-        <div class="col weight-col"><h2>Font weights</h2><div class="chips"></div></div>
+      <div class="group typography"><h2>Typography</h2>
+        <div class="typo-row">
+          <div class="group-box family"><h3>Font family</h3>
+            <div class="picker font"><span class="text"></span>${icon("arrow", 16)}<select aria-label="Font family"></select></div></div>
+          <div class="group-box weights"><h3>Font weights</h3><div class="chips"></div></div>
+        </div>
       </div>`);
-    const mainRows = panel.querySelector(".colors.main .rows");
-    const otherRows = panel.querySelector(".colors.other .rows");
+    const paletteRows = panel.querySelector(".group.palettes .rows"); // every color of the theme, in one list
     panel.colors = {};
     setupSaturation(panel, saved?.saturation ?? 5);
 
-    // Brand and status rows. The status checkboxes are shared: ticking one in any theme ticks it in all.
-    const ticked = statusRoles();
-    // Brand and neutral have no checkbox: every theme has them.
+    // Brand, neutral and the four status colors: every theme has all of them.
     for (const role of ["brand", "neutral", ...STATUS]) {
       const row = document.createElement("div");
       row.className = "color-row";
       row.dataset.role = role;
-      const box = STATUS.includes(role) ? `<input type="checkbox" class="cb status-cb" value="${role}" ${ticked.includes(role) ? "checked" : ""} aria-label="Use ${role}">` : "";
-      row.innerHTML = `<label class="label">${box}<span>${role}</span></label>`;
+      row.innerHTML = `<div class="label-col"><span class="label">${role}</span></div>`;
       const fields = colorFields(saved?.colors?.[role] ?? (role === "brand" ? EMPTY_COLOR : role === "neutral" ? NEUTRAL_DEFAULT : STATUS_DEFAULTS[role]));
-      row.append(fields, paletteStrip());
+      row.querySelector(".label-col").append(fields);
+      row.append(paletteStrip());
       panel.colors[role] = fields;
-      (STATUS.includes(role) ? otherRows : mainRows).append(row);
+      paletteRows.append(row);
     }
-    for (const cb of panel.querySelectorAll(".status-cb")) cb.onchange = () => setStatusRole(cb.value, cb.checked);
     panel.querySelector(".add-color").onclick = () => addCustomColor(undefined, undefined, panel);
     themesBox.append(panel);
 
@@ -1029,21 +1199,79 @@
     // Typography: a new theme starts with the font and weights of the theme it copies (the first theme).
     const font = saved?.fontFamily || copyFrom?.fontFamily() || (FONTS.Inter ? "Inter" : Object.keys(FONTS)[0] || "");
     setupFont(panel, font, saved?.fontWeights || copyFrom?.fontWeights());
-    applyStatusRoles();
     refreshAddTheme();
     return panel;
   }
 
-  // The saturation slider: one level per theme, for its status and custom colors. The thumb follows the input.
+  // The saturation slider: one level per theme, from 1 to 10, for all its colors but the neutrals and the brand color
+  // itself. The mark sits at the usual level, 5. The thumb and the number follow the slider; a number typed in moves it.
+  const SATURATION_DEFAULT = 5;
+  // Where a level sits on the track, from 0 (left) to 1 (right). The usual level, 5, is at the exact center, under the
+  // mark: levels 1 to 5 share the left half and 5 to 10 the right half, so each side is evenly spaced.
+  const SAT_MIN = 1, SAT_MAX = 10;
+  const satPosition = (v) => (v <= SATURATION_DEFAULT
+    ? ((v - SAT_MIN) / (SATURATION_DEFAULT - SAT_MIN)) * 0.5
+    : 0.5 + ((v - SATURATION_DEFAULT) / (SAT_MAX - SATURATION_DEFAULT)) * 0.5);
+  // The level whose place is nearest to a point on the track (0 to 1).
+  const satLevelAt = (t) => {
+    let best = SAT_MIN;
+    for (let v = SAT_MIN; v <= SAT_MAX; v++) if (Math.abs(satPosition(v) - t) < Math.abs(satPosition(best) - t)) best = v;
+    return best;
+  };
   function setupSaturation(panel, level) {
-    const input = panel.querySelector(".slider input");
-    const thumb = panel.querySelector(".slider .thumb");
+    const input = panel.querySelector(".sat-control input[type=range]");
+    const value = panel.querySelector(".sat-value");
+    const thumb = panel.querySelector(".sat-control .thumb");
+    panel.querySelector(".sat-control .mark").style.setProperty("--mark", satPosition(SATURATION_DEFAULT)); // 0.5: the center
     const show = () => {
-      thumb.textContent = input.value;
-      thumb.style.setProperty("--position", (input.value - 1) / 9);
+      thumb.style.setProperty("--position", satPosition(Number(input.value)));
+      if (document.activeElement !== value) value.value = input.value;
     };
     input.value = level;
     input.addEventListener("input", show);
+    // Drag: press on the knob (or anywhere on the track) and move left or right. The level follows the pointer,
+    // with the same geometry as the knob (4px from each end, 16px wide), and changes as the range input would.
+    const slider = panel.querySelector(".sat-control .slider");
+    const levelAt = (x) => {
+      const r = slider.getBoundingClientRect();
+      const t = (x - r.left - 4 - 8) / (r.width - 24);
+      return satLevelAt(Math.min(1, Math.max(0, t)));
+    };
+    const moveTo = (x) => {
+      const n = levelAt(x);
+      if (Number(input.value) === n) return;
+      input.value = n;
+      input.dispatchEvent(new Event("input", { bubbles: true })); // the knob, the number and the live palettes follow
+    };
+    // The move and release are followed on the whole window, so the drag keeps going when the pointer leaves the
+    // track, and it does not depend on pointer capture (which a plugin window may not pass on).
+    let dragging = false;
+    const onMove = (e) => { if (dragging) { moveTo(e.clientX); e.preventDefault(); } };
+    const onUp = () => {
+      dragging = false;
+      slider.classList.remove("dragging");
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+    };
+    slider.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
+      dragging = true;
+      slider.classList.add("dragging");
+      moveTo(e.clientX);
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp);
+      window.addEventListener("pointercancel", onUp);
+      e.preventDefault(); // no text selection while dragging
+    });
+    slider.addEventListener("dragstart", (e) => e.preventDefault());
+    // A typed level counts once it is a whole number from 1 to 10; anything else goes back to the slider's level.
+    value.addEventListener("input", () => {
+      const n = Number(value.value);
+      if (Number.isInteger(n) && n >= 1 && n <= 10 && String(n) === value.value.trim()) { input.value = n; show(); }
+    });
+    value.addEventListener("blur", () => { value.value = input.value; });
+    value.addEventListener("keydown", (e) => { if (e.key === "Enter") value.blur(); });
     panel.saturation = () => Number(input.value);
     show();
   }
@@ -1066,7 +1294,7 @@
       if (ticked.length === 0) ticked = styles.filter((w) => SLOTS.includes(slotOf(w)));
       // One toggle chip per style; a ticked chip is purple with a "×".
       box.innerHTML = styles.length
-        ? styles.map((w) => `<label class="chip${ticked.includes(w) ? " on" : ""}"><input type="checkbox" value="${esc(w)}" ${ticked.includes(w) ? "checked" : ""}><span>${esc(w)}</span><span class="x">${icon("close", 16)}</span></label>`).join("")
+        ? styles.map((w) => `<label class="chip${ticked.includes(w) ? " on" : ""}"><input type="checkbox" value="${esc(w)}" ${ticked.includes(w) ? "checked" : ""}><span>${esc(w)}</span></label>`).join("")
         : `<span style="color: var(--muted)">No styles found for this font.</span>`;
       for (const cb of box.querySelectorAll("input")) cb.onchange = () => cb.parentElement.classList.toggle("on", cb.checked);
     };
@@ -1076,23 +1304,8 @@
     render(weights);
   }
 
-  // Status checkboxes: every theme shows them, but they hold one shared choice (the first theme's boxes are read).
-  // An unticked status role is greyed out and has no fields, in every theme.
-  function statusRoles() {
-    const a = themePanels()[0];
-    return a ? [...a.querySelectorAll(".status-cb")].filter((b) => b.checked).map((b) => b.value) : STATUS;
-  }
-  function setStatusRole(role, on) {
-    for (const cb of themesBox.querySelectorAll(`.status-cb[value="${role}"]`)) cb.checked = on;
-    applyStatusRoles();
-  }
-  function applyStatusRoles() {
-    const on = statusRoles();
-    for (const row of themesBox.querySelectorAll(".color-row[data-role]")) {
-      const r = row.dataset.role;
-      row.classList.toggle("off", STATUS.includes(r) && !on.includes(r));
-    }
-  }
+  // The four status colors are always in use: the window has no switch to turn one off.
+  const statusRoles = () => [...STATUS];
 
   // Custom colors: every theme has the same list of colors, each with its own HEX per theme.
   // The role name can be typed in any theme; it is copied to the same row in the other themes.
@@ -1104,25 +1317,34 @@
     askNames();
     return id;
   }
+  // A custom color's name reads as text. Rename (shown, with Remove, when the row is pointed at) makes it a field;
+  // Enter or leaving the field keeps the name. A new color starts as a field, waiting for its name.
   function addCustomRow(panel, id, value, role) {
     const row = document.createElement("div");
     row.className = "color-row";
     row.dataset.custom = id;
-    row.innerHTML = `<div class="label">
-      <button type="button" class="icon-btn" aria-label="Remove this color">${icon("delete", 16)}</button>
-      <input type="text" class="field role-field" placeholder="role name" aria-label="Role name"></div>`;
+    row.innerHTML = `<div class="label-col"><input type="text" class="role-field" placeholder="role name" aria-label="Role name" spellcheck="false"></div>
+      <div class="row-actions">
+        <button type="button" class="round remove" aria-label="Remove this color" title="Remove">${cardIcon("delete", 16)}</button>
+        <button type="button" class="round rename" aria-label="Rename this color" title="Rename">${cardIcon("edit", 16)}</button>
+      </div>`;
     const input = row.querySelector(".role-field");
     input.value = role ?? roleOf(id);
+    input.readOnly = input.value.trim() !== "";
     input.oninput = () => syncRoleNames(id, input);
-    row.querySelector("button").onclick = () => removeCustomColor(id);
+    input.addEventListener("keydown", (e) => { if (e.key === "Enter") input.blur(); });
+    input.addEventListener("blur", () => { if (input.value.trim()) input.readOnly = true; });
+    row.querySelector(".remove").onclick = () => removeCustomColor(id);
+    row.querySelector(".rename").onclick = () => { input.readOnly = false; input.focus(); input.select(); };
     const fields = colorFields(value ?? EMPTY_COLOR);
-    row.append(fields, paletteStrip());
-    panel.querySelector(".colors.other .rows").append(row);
+    row.querySelector(".label-col").append(fields);
+    row.append(paletteStrip());
+    panel.querySelector(".group.palettes .rows").append(row);
   }
   const roleOf = (id) => themesBox.querySelector(`[data-custom="${id}"] .role-field`)?.value.trim() ?? "";
   // Copies the role name typed in one theme to the same color row in every other theme.
   function syncRoleNames(id, from) {
-    for (const el of themesBox.querySelectorAll(`[data-custom="${id}"] .role-field`)) if (el !== from) el.value = from.value;
+    for (const el of themesBox.querySelectorAll(`[data-custom="${id}"] .role-field`)) if (el !== from) { el.value = from.value; el.readOnly = from.value.trim() !== ""; }
   }
   function removeCustomColor(id) {
     customIds = customIds.filter((x) => x !== id);
@@ -1157,15 +1379,25 @@
     strip.setAttribute("aria-hidden", "true");
     return strip;
   }
+  // color/text/fixed/dark or color/text/fixed/light: the one with more contrast on this color (WCAG).
+  const TEXT_FIXED_DARK = "#131416", TEXT_FIXED_LIGHT = "#FFFFFF";
+  const luminance = (hex) => {
+    const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  };
+  const contrastOf = (a, b) => { const x = luminance(a), y = luminance(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  const tileText = (hex) => (contrastOf(hex, TEXT_FIXED_DARK) >= contrastOf(hex, TEXT_FIXED_LIGHT) ? TEXT_FIXED_DARK : TEXT_FIXED_LIGHT);
   function showPalettes(palettes) {
     for (const strip of themesBox.querySelectorAll(".palette")) strip.innerHTML = ""; // a HEX that is not valid: no palette
     for (const p of palettes) {
       const strip = colorRow(p.theme, p.role)?.querySelector(".palette");
       if (!strip) continue;
-      // The step that holds the brand HEX gets a star: step 600 of the palette when the plugin sends a color
-      // (step 300 or lighter), otherwise color/icon/fixed/light.
-      const star = (i) => (p.star && STEPS[i] === p.star.step ? `<span class="icon i16 tinted" style="--shape: url('${iconUrl("star")}'); background: ${p.star.color ?? "var(--icon-fixed-light)"}"></span>` : "");
-      strip.innerHTML = p.hexes.map((hex, i) => `<span style="background:${hex}" title="${STEPS[i]} · ${hex}">${star(i)}</span>`).join("");
+      // The step that holds the brand HEX gets a star in its top right corner: step 600 of the palette when the
+      // plugin sends a color (step 300 or lighter), otherwise color/icon/fixed/light.
+      const star = (i) => (p.star && STEPS[i] === p.star.step ? `<span class="star icon i16 tinted" style="--shape: url('${iconUrl("star")}'); background: ${p.star.color ?? "var(--icon-fixed-light)"}"></span>` : "");
+      // Each tile shows its step number, in the design's fixed dark or fixed light text, whichever reads better on it.
+      // The 1px shadow in the tile's own color covers the hairline gap that rounded tile widths leave between tiles.
+      strip.innerHTML = p.hexes.map((hex, i) => `<span style="background:${hex}; box-shadow: 1px 0 0 ${hex}; color:${tileText(hex)}" title="${STEPS[i]} · ${hex}">${STEPS[i]}${star(i)}</span>`).join("");
     }
   }
 
@@ -1182,12 +1414,12 @@
   }
 
   function refreshAddTheme() {
-    document.getElementById("addTheme").disabled = themePanels().length >= MAX_THEMES;
+    addThemeTab.disabled = themePanels().length >= MAX_THEMES;
   }
-  document.getElementById("addTheme").onclick = () => {
-    const a = themePanels()[0];
-    // Show the new theme from its top, so its name is in view while it is typed.
-    addTheme(null, a)?.scrollIntoView({ block: "start" });
+  addThemeTab.onclick = () => {
+    const panel = addTheme(null, themePanels()[0]);
+    if (!panel) return;
+    selectTheme(panel); // the page stays where it is: the new tab is next to the "+" that was just pressed
   };
 
   // ---------- Appearances ----------
@@ -1361,11 +1593,11 @@
   // Put saved inputs back (or start a fresh form when there are none).
   function fillInputs(inputs) {
     inputs = inputs || {};
+    for (const p of themePanels()) p.head.remove(); // the tabs of the themes shown before
     themesBox.innerHTML = "";
     appearancesBox.innerHTML = "";
     customIds = [];
     const n = Math.min(MAX_THEMES, Math.max(1, inputs.numberOfThemes || 1));
-    const savedRoles = inputs.statusRoles || STATUS;
     for (let i = 0; i < n; i++) {
       const t = (inputs.themes || [])[i] || {};
       const colors = { brand: t.brand, neutral: t.neutral };
@@ -1378,12 +1610,11 @@
         fontFamily: t.fontFamily,
         fontWeights: t.fontWeights,
       });
-      if (i === 0) for (const cb of themesBox.querySelectorAll(".status-cb")) cb.checked = savedRoles.includes(cb.value);
     }
     for (const role of inputs.customRoles || []) {
       addCustomColor(role, (inputs.themes || []).map((t) => t?.custom?.[role]));
     }
-    applyStatusRoles();
+    selectTheme(themePanels()[0]);
     addAppearance("Light", { base: "Light", canvasStep: inputs.lightCanvasStep ?? LIGHT_STEPS[0], textFillStep: inputs.lightTextFillStep });
     if (inputs.includeDark !== false) addAppearance("Dark", { base: "Dark", canvasStep: inputs.darkCanvasStep ?? DARK_DEFAULT, textFillStep: inputs.darkTextFillStep });
     for (const a of inputs.extraAppearances || []) {

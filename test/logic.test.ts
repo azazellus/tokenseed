@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { hexToOklch, oklchToHex, contrast, inGamut, maxChroma } from "../src/color.ts";
 import { ANCHOR_CHROMA_REFERENCE, MAX_ADJUSTMENTS, MIN_CHROMA, CHROMA_MULT, buildPalette, STEPS, CONTRAST_PAIRS, pairBackgroundHex, buildHuePalette, closestStep, tableChroma,
   SATURATION_FACTORS, DEFAULT_SATURATION, CHROMA_CEILING, CHROMA_TABLE, SHIFT_NOTICE_DISTANCE, placeAnchor, TARGET_L, RESPACE_FROM_500_TO_400,
-  buildNeutralPalette, NEUTRAL_CHROMA, NEUTRAL_FADE, GRAY_HEX, neutralOf } from "../src/palette.ts";
+  buildNeutralPalette, NEUTRAL_CHROMA, NEUTRAL_FADE, NEUTRAL_GREEN_DIP, neutralGreenFactor, GRAY_HEX, neutralOf } from "../src/palette.ts";
 import { validateHex } from "../src/validate.ts";
 import { assignPaletteNames, hslHue, hueDistance, paletteRenames } from "../src/naming.ts";
 import { readFileSync } from "node:fs";
@@ -1042,20 +1042,32 @@ assert.ok(spec.primitives.brandAnchor.move.includes("500 to 400") && spec.primit
 const nt = spec.primitives.neutralTint;
 assert.equal(NEUTRAL_CHROMA, nt.chroma);
 assert.deepEqual(NEUTRAL_FADE, Object.fromEntries(Object.entries(nt.fade.steps).map(([k, v]) => [Number(k), v])));
+assert.deepEqual(NEUTRAL_GREEN_DIP, { center: nt.greenDip.center, halfWidth: nt.greenDip.halfWidth, depth: nt.greenDip.depth });
+assert.deepEqual(Object.keys(NEUTRAL_FADE).map(Number).sort((a, b) => a - b), [...STEPS].sort((a, b) => a - b)); // every step has a share
+// The green factor: 65% at 150°, all of it from 55° away (around the circle too), and smooth in between.
+assert.ok(Math.abs(neutralGreenFactor(150) - 0.65) < 1e-12);
+for (const h of [95, 205, 0, 259, 62, 350]) assert.equal(neutralGreenFactor(h), 1, `${h}°`);
+assert.ok(Math.abs(neutralGreenFactor(122.5) - (1 - 0.35 * 0.5)) < 1e-12);
+assert.ok(Math.abs(neutralGreenFactor(130) - neutralGreenFactor(170)) < 1e-12);
 // 24 single-word names, none of them a palette name or a reserved name.
 assert.equal(nt.naming.names.length, 24);
 assert.ok(nt.naming.names.every((n: string) => /^[A-Z][a-z]+$/.test(n)));
 assert.ok(!nt.naming.names.some((n: string) => spec.primitives.paletteNaming.names.includes(n) || spec.inputs.reservedHueNames.includes(n)));
-// Gray's lightness at every step, the picked hue, and chroma 0.015 faded toward the ends.
+// Gray's lightness at every step, the picked hue, and chroma 0.0155 × the step's share (a blue gets no green cut).
 const slate = buildNeutralPalette("Slate", "#4785E6");
 for (const st of STEPS) {
   assert.ok(Math.abs(slate.steps[st].lch.L - hexToOklch(GRAY_HEX[st]).L) < 0.001, `neutral L at ${st}`);
-  assert.ok(slate.steps[st].lch.C <= NEUTRAL_CHROMA * (NEUTRAL_FADE[st] ?? 1) + 1e-9, `neutral chroma at ${st}`);
+  assert.ok(slate.steps[st].lch.C <= NEUTRAL_CHROMA * NEUTRAL_FADE[st] + 1e-9, `neutral chroma at ${st}`);
 }
-assert.ok(Math.abs(slate.steps[500].lch.C - 0.015) < 1e-6);
+assert.ok(Math.abs(slate.steps[500].lch.C - 0.0155) < 1e-6);
+// The lightest and darkest steps carry much less tint than the middle ones.
+assert.ok(slate.steps[50].lch.C < 0.002 && slate.steps[950].lch.C < 0.0035 && slate.steps[600].lch.C > 0.015);
+// A green neutral gets less tint than a blue one at every step.
+const sage = buildNeutralPalette("Sage", "#6B8F71");
+for (const st of STEPS) assert.ok(sage.steps[st].lch.C < slate.steps[st].lch.C + 1e-12, `green neutral at ${st}`);
 assert.ok(Math.abs(slate.steps[500].lch.H - hexToOklch("#4785E6").H) < 0.1);
 // Only the hue counts: a barely saturated and a vivid color get the same tint strength.
-for (const hex of ["#7F00FF", "#8A8590"]) assert.ok(Math.abs(buildNeutralPalette("x", hex).steps[500].lch.C - NEUTRAL_CHROMA) < 1e-6, hex);
+for (const hex of ["#7F00FF", "#8A8590"]) assert.ok(Math.abs(buildNeutralPalette("x", hex).steps[500].lch.C - NEUTRAL_CHROMA) < 1e-6, hex); // purples: no green cut
 // In a plan: plain gray (the default) keeps Color/Gray; a tinted neutral gets its own name and palette.
 const neutralAlias = (p: Plan, theme: string) => (p.variables.find((v) => v.collection === "Theme" && v.name === "color/neutral/500")!.values[theme] as { alias: string }).alias;
 assert.equal(neutralAlias(plan, "Main theme"), "Color/Gray/500");
@@ -1375,7 +1387,7 @@ assert.ok(spec.validation.checks.warning.includes("close_to_brand"));
   assert.match(notice[0].message, /the danger color/);
 }
 
-// 29. Saturation (sections 5.1 and 5.5): a level per theme, for status and custom palettes only.
+// 29. Saturation (sections 5.1 and 5.5): a level per theme, for brand, status and custom palettes (not the brand HEX, not neutrals).
 assert.deepEqual(SATURATION_FACTORS, Object.fromEntries(Object.entries(spec.primitives.hueOnlyPalette.saturationFactors).map(([k, v]) => [Number(k), v])));
 assert.equal(spec.inputs.saturation.default, DEFAULT_SATURATION);
 assert.equal(SATURATION_FACTORS[DEFAULT_SATURATION], 1);
@@ -1397,15 +1409,26 @@ assert.equal(SATURATION_FACTORS[DEFAULT_SATURATION], 1);
   const strong = buildHuePalette("x", "#E74B3C", [GRAY_HEX], 10);
   for (const s of STEPS) assert.ok(strong.chromaLimit![s] <= maxChroma(TARGET_L[s], strong.steps[500].lch.H) + 1e-9, `level 10 step ${s} past sRGB`);
   assert.ok(!strong.warnings.some((w) => w.check === "gamut_clamp"));
-  // Brand and neutral palettes never change.
+  // The brand palette follows the level too, except the brand color itself; neutral palettes never change.
+  const brandAt = (level: number) => named(theme(level)).build().find((p) => p.name === named(theme(level)).paletteOf(0, "brand"))!;
+  assert.deepEqual(hexes(buildPalette("x", "#2F6FED", [GRAY_HEX], 5).steps), hexes(buildPalette("x", "#2F6FED").steps)); // level 5 is today's
   for (const level of [1, 10]) {
-    assert.deepEqual(hexes(stepsOf(named(theme(level)), "brand")), hexes(stepsOf(named(theme(5)), "brand")));
+    const b = brandAt(level), b5 = brandAt(5);
+    assert.equal(b.steps[b.anchor].hex, "#2F6FED", `level ${level}: the brand HEX stays`);
+    assert.ok(STEPS.some((s) => s !== b.anchor && b.steps[s].hex !== b5.steps[s].hex), `level ${level}: other steps change`);
+    assert.ok(!b.warnings.some((w) => w.check === "gamut_clamp") || b5.warnings.some((w) => w.check === "gamut_clamp"), `level ${level}: no new clamp warnings`);
     assert.deepEqual(named(theme(level)).neutralStepsOf(0), named(theme(5)).neutralStepsOf(0));
   }
-  // A status color with the brand's hue shares its palette at level 5, and gets its own at any other level.
+  const soft = brandAt(1), loud = brandAt(10), mid = brandAt(5);
+  assert.ok(soft.steps[700].lch.C < mid.steps[700].lch.C && mid.steps[700].lch.C < loud.steps[700].lch.C); // the lightest steps of this blue are at the sRGB limit at every level
+  for (const s of STEPS) assert.ok(loud.steps[s].lch.C <= maxChroma(loud.steps[s].lch.L, loud.steps[s].lch.H) + 1e-9, `level 10 brand step ${s} past sRGB`);
+  // A status color with the brand's hue shares the brand's palette at the same level (both are at the theme's level).
   const same = { danger: { hex: "#2F6FED" } };
-  assert.equal(named(theme(5, same)).paletteOf(0, "danger"), named(theme(5, same)).paletteOf(0, "brand"));
-  assert.notEqual(named(theme(8, same)).paletteOf(0, "danger"), named(theme(8, same)).paletteOf(0, "brand"));
+  for (const level of [5, 8]) assert.equal(named(theme(level, same)).paletteOf(0, "danger"), named(theme(level, same)).paletteOf(0, "brand"));
+  // The same brand HEX in two themes at different levels makes two palettes; at the same level, one.
+  const brands = (a: number, b: number) => namePalettes(spec, { numberOfThemes: 2, themes: [theme(a), theme(b)] });
+  assert.equal(brands(4, 4).paletteOf(0, "brand"), brands(4, 4).paletteOf(1, "brand"));
+  assert.notEqual(brands(4, 9).paletteOf(0, "brand"), brands(4, 9).paletteOf(1, "brand"));
   // Two themes with the same hue at different levels do not share; at the same level they do.
   const two = (a: number, b: number) => namePalettes(spec, { numberOfThemes: 2, themes: [theme(a), { ...theme(b), brand: { hex: "#2A9D8F" } }] });
   assert.equal(two(3, 3).paletteOf(0, "danger"), two(3, 3).paletteOf(1, "danger"));
@@ -1437,6 +1460,7 @@ assert.deepEqual(clampWindowSize(Number.NaN, Infinity), { width: WINDOW_SIZE.def
   assert.equal(DEFAULT_SATURATION, spec.inputs.saturation.default);
   assert.equal(NEUTRAL_CHROMA, p.neutralTint.chroma);
   assert.deepEqual(NEUTRAL_FADE, p.neutralTint.fade.steps);
+  assert.deepEqual(NEUTRAL_GREEN_DIP, withoutDescription(p.neutralTint.greenDip));
   assert.deepEqual(CONTRAST_PAIRS, p.contrastPairs.map((x: any) => ({ text: x.text, bg: x.background, bgPalette: x.backgroundPalette, min: x.minimum, target: x.target })));
 }
 

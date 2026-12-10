@@ -2,7 +2,7 @@
 // Pure functions, no Figma API: src/figma.ts resizes the window and remembers the size.
 
 export const WINDOW_SIZE = {
-  defaultWidth: 960,
+  defaultWidth: 1280, // the width of the design
   defaultHeight: 880,
   minWidth: 680,
   maxWidth: 1280,

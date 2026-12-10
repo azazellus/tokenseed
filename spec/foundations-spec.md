@@ -191,7 +191,7 @@ There are 60 names, one every 6°. Each name covers its center ±3°: from 3° b
 Rules, applied to the colors one at a time in a fixed order: theme by theme, and within a theme brand, then the status roles in use (success, danger, warning, info), then the custom roles.
 
 1. **No hue.** A HEX whose R, G, and B are equal (white, black, pure grays) uses the fixed Color/Gray palette. No palette is generated for it.
-2. **Same hue.** A status or custom color whose hue is within 1° of a palette already named uses that palette, in any theme. For example, two shades of the same green share one palette. Colors share only at the same saturation level (section 5.1), and a palette made by a brand color is shared only at level 5. The palette is generated from the first color that made it. A brand color keeps its exact HEX (section 5.2), so it only shares a palette made by a brand color with the same HEX; otherwise it makes its own palette (rules 3 and 4).
+2. **Same hue.** A status or custom color whose hue is within 1° of a palette already named uses that palette, in any theme. For example, two shades of the same green share one palette. Colors share only at the same saturation level (section 5.1), brand colors included. The palette is generated from the first color that made it. A brand color keeps its exact HEX (section 5.2), so it only shares a palette made by a brand color with the same HEX; otherwise it makes its own palette (rules 3 and 4).
 3. **New palette.** Otherwise the color makes a new palette, named after its hue's range. If that name is already taken, it takes the nearest free name in the list. If the two nearest free names are equally far, the one closer to 240° (the colder side) wins. If all 60 names are taken, generation stops as `missing_input`.
 4. **Similar palettes.** After the palettes are generated, each one is compared with the palettes made before it. When no step differs from the same step of an earlier palette by more than 0.03 (OKLab distance, as in section 5.3 step 5), it is reported as `similar_palette` (warning), because the two palettes look almost the same. The finished palettes are compared, not the hues: HSL hues are uneven around the circle, so two colors far apart in HSL can still make almost the same palette (for example `#FF0026` and `#BD4242` as status or custom colors, 8.9° apart). The plugin form shows the same notice next to the color before anything is generated. A brand color has priority over the other colors, so a palette made by a brand color is never reported.
 5. **Renamed palettes.** The plugin remembers which color (theme and role) made each palette. When a later run gives that color's palette a new name, and no palette of the new run uses the old name, the plugin renames the old palette's variables in place: `Color/Old/{step}` becomes `Color/New/{step}`. Layers and aliases that use them are kept. If a variable with the new name already exists, the old palette is not renamed and is reported as `orphan_variable`. Nothing is deleted.
@@ -199,17 +199,19 @@ Rules, applied to the colors one at a time in a fixed order: theme by theme, and
 
 #### 1.1.9 Tinted neutral palettes
 
-A theme's neutral palette can carry a slight hue, so its grays look warmer or cooler while staying gray. The user picks a neutral color per theme (section 5.1). Only its hue is used: every tinted neutral has the same, small chroma. A plain gray (R, G, and B equal) gives the fixed Color/Gray palette. The values are in `tokens.json`, under `primitives.neutralTint`.
+A theme's neutral palette can carry a slight hue, so its grays look warmer or cooler while staying gray. The user picks a neutral color per theme (section 5.1). Only its hue is used: the saturation of the neutral color does not change the tint. A plain gray (R, G, and B equal) gives the fixed Color/Gray palette. The values are in `tokens.json`, under `primitives.neutralTint`.
 
 Each step of a tinted neutral:
 
 1. Takes the OKLCH L of the same Color/Gray step (section 1.1.6), so it keeps Gray's lightness.
 2. Takes the neutral color's OKLCH hue, rounded to one decimal place.
-3. Takes the chroma 0.015, faded toward the lightest and darkest steps:
+3. Takes the chroma 0.0155 × the step's share below × the green factor. The shares form a bell that peaks at 500 and 600: near white even a little tint stands out, so the light steps get almost none, and the dark steps get little.
 
-| Step | 50 | 100 | 150 | 200 to 800 | 850 | 900 | 950 |
-|---|---|---|---|---|---|---|---|
-| Share of 0.015 | 55% | 75% | 90% | 100% | 90% | 75% | 55% |
+| Step | 50 | 100 | 150 | 200 | 300 | 400 | 500 | 600 | 700 | 800 | 850 | 900 | 950 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Share of 0.0155 | 6% | 13% | 26% | 50% | 75% | 92% | 100% | 100% | 78% | 45% | 35% | 27% | 20% |
+
+   **Green factor.** At the same chroma a greenish gray looks more colorful than other grays, so green hues get less tint. With `d` the distance in degrees between the neutral's OKLCH hue and 150° (around the circle), the factor is `1 - 0.35 × (1 + cos(π × d / 55)) / 2` when `d` is below 55°, and 1 otherwise. A hue of 150° gets 65% of the tint; hues below 95° or above 205° get all of it.
 
 4. Is gamut-clamped like every other palette (section 5.5).
 
@@ -889,7 +891,7 @@ The plugin asks for each input below. Every palette input is a HEX value. The pl
 | Neutral color | Per theme | Optional | HEX (only its hue is used) | #808080 (plain gray: Color/Gray) |
 | Status roles | Global | Optional | Any of: success, danger, warning, info | All four |
 | Status colors (success, danger, warning, info) | Per theme | Mandatory for each status role in use | HEX, each | None |
-| Saturation | Per theme | Optional | A level from 1 to 10, for the theme's status and custom palettes. Brand and neutral palettes do not change | 5 |
+| Saturation | Per theme | Optional | A level from 1 to 10, for the theme's brand, status and custom palettes. The brand color itself and the neutral palettes do not change | 5 |
 | Font families | Per theme | Mandatory | String | None |
 | Font weights | Per theme | Optional | Any of the non-italic styles of the theme's font family, with the font's own names | The styles that match a weight slot (section 2.2) |
 | Custom roles | Global | Optional | Zero or more role names: lowercase letters and numbers, with single hyphens between them | None added |
@@ -1033,7 +1035,7 @@ This procedure applies to every palette and uses one order everywhere:
    - **Brand color on its own step 100.** Only the same-palette pairing (500 on its own 100) can still fail at the anchor. The palette's step 100 then gets lighter instead, with the same search: 0.001 per candidate, at most 0.150 away from its starting L, and strictly below the L of the next lighter step. Its chroma and hue stay the same, and each candidate is gamut-clamped. If no candidate passes, generation stops as `contrast_minimum`.
 3. **Adjust chroma second.** If no lightness candidate passes, search chroma at the step's current L and hue, in 0.001 steps:
    - First, descending from the current chroma to 0.01.
-   - Then, ascending from the current chroma to the maximum in-gamut chroma at that L and hue, or to a lower limit when the step has one: the chroma ceiling for brand palettes, and the step's chroma from the table for status and custom palettes (section 5.5).
+   - Then, ascending from the current chroma to the maximum in-gamut chroma at that L and hue, or to a lower limit when the step has one: the chroma ceiling times the saturation factor for brand palettes, and the step's chroma from the table for status and custom palettes (section 5.5).
    - Accept the first candidate whose contrast meets the threshold.
    - The anchor is never changed.
 4. **Re-validate.** One adjustment is one accepted candidate in step 2 or 3. After each adjustment, recalculate the pairing it changed. If the palette needs more than 50 adjustments, stop and report a failure. Only foreground steps are adjusted, apart from the brand color's own step 100 (step 2), and no foreground step is used as a background (section 1.1.5). Step 500 is the foreground in two pairings, and both of its backgrounds (neutral step 100 and the palette's own step 100) are lighter than it. Darkening step 500 for one pairing therefore never lowers the contrast of the other.
@@ -1081,8 +1083,9 @@ Note: The dark multipliers are low, so dividing by them would make the steps lig
 | 400 | 0.18 |
 | 300 | 0.14 |
 
-5. **Minimum chroma.** For non-neutral palettes, the minimum chroma is 0.01. If `C_tone` is below 0.01, set it to 0.01.
-6. **Gamut clamp.** If a step falls outside sRGB, reduce its chroma at fixed L and hue until it is inside sRGB. Record each clamp as a warning, with the step, the original chroma, and the clamped chroma. A clamp is not a failure by itself. It becomes a failure only if it causes a minimum contrast to fail (section 5.4).
+5. **Saturation.** Multiply the chroma of every step except the anchor by the factor of the theme's saturation level (the table in "Chroma (status and custom palettes)" below; level 5 is 1, so it changes nothing). The anchor keeps the brand color's exact HEX at every level. The chroma ceilings are multiplied by the same factor for the contrast adjustment (section 5.4). What the level adds never goes above the largest chroma inside sRGB at that L and hue: this limit is part of the rule, so it is not reported as a gamut clamp. A step that is already outside sRGB at level 5 is clamped and reported as in step 7.
+6. **Minimum chroma.** For non-neutral palettes, the minimum chroma is 0.01. If `C_tone` is below 0.01, set it to 0.01.
+7. **Gamut clamp.** If a step falls outside sRGB, reduce its chroma at fixed L and hue until it is inside sRGB. Record each clamp as a warning, with the step, the original chroma, and the clamped chroma. A clamp is not a failure by itself. It becomes a failure only if it causes a minimum contrast to fail (section 5.4).
 
 #### Chroma (status and custom palettes)
 
