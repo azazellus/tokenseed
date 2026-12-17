@@ -863,7 +863,8 @@ export function buildPlan(spec: Spec, inputs: Inputs): Plan {
   };
 
   // The spec's pairs, plus each custom role's pairs (appearance.customRoles.contrastRequired).
-  const contrastPairs: { text: string; background: string; minimum: number }[] = [
+  // A pair with its own check (contrast_target, for button text on hover and pressed) is a warning, not an error.
+  const contrastPairs: { text: string; background: string; minimum: number; check?: string }[] = [
     ...spec.appearance.contrastRequired,
     ...customRoles.flatMap((role) => spec.appearance.customRoles.contrastRequired.map((p: any) => ({
       ...p, text: p.text.replace("{role}", role), background: p.background.replace("{role}", role),
@@ -872,7 +873,7 @@ export function buildPlan(spec: Spec, inputs: Inputs): Plan {
   for (let i = 0; i < n; i++) {
     for (const m of appModes) {
       for (const pair of contrastPairs) {
-        checkPair(pair.text, pair.background, pair.minimum, "contrast_minimum", i, m);
+        checkPair(pair.text, pair.background, pair.minimum, pair.check ?? "contrast_minimum", i, m);
       }
       const sp = spec.appearance.statusPairings;
       for (const role of [...sp.roles.filter((r: string) => !inactiveRoles.includes(r)), ...customRoles]) {

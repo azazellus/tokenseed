@@ -205,7 +205,32 @@
   .hex input[type=text] { flex: 1; min-width: 0; border: 0; padding: 0; background: none; font: 14px/20px var(--mono); color: var(--text); outline: none; }
   .swatch { position: relative; width: 20px; height: 20px; flex-shrink: 0; border-radius: 6px; background: var(--empty-swatch); cursor: pointer; }
   .swatch.white { box-shadow: var(--line); }
-  .swatch input[type=color] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; padding: 0; }
+  button.swatch { border: 0; padding: 0; }
+  button.swatch:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  /* The color picker: a floating card 312px wide (design node 224:5171). */
+  .color-pop { position: fixed; z-index: 50; width: 312px; display: flex; flex-direction: column; gap: 16px; padding: 16px; border-radius: 20px;
+    background: var(--panel); box-shadow: var(--line-outside), var(--convex), 0 1px 6px rgba(0, 0, 0, 0.12); }
+  .color-pop.hidden { display: none; }
+  .color-pop .sv { position: relative; aspect-ratio: 1; border-radius: 8px; cursor: crosshair; touch-action: none;
+    background: linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, var(--hue)); }
+  /* Both knobs (design node 273:1633): 16px, a 2px white ring, a thin outline, the convex inner shadows and a soft drop shadow.
+     The square's knob is filled with the picked color, the hue knob with the brand color. */
+  .color-pop .sv-thumb { position: absolute; left: calc(var(--x) * 100%); top: calc(var(--y) * 100%); width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%;
+    background: var(--color); box-shadow: var(--convex), inset 0 0 0 2px #ffffff, 0 0 0 0.5px rgba(0, 0, 0, 0.16), 0 1px 6px rgba(0, 0, 0, 0.12); pointer-events: none; }
+  .color-pop .hue { position: relative; height: 24px; border-radius: 8px; cursor: pointer; touch-action: none; box-shadow: var(--concave);
+    background: linear-gradient(90deg, #f00 0%, #ff0 16.667%, #0f0 33.333%, #0ff 50%, #00f 66.667%, #f0f 83.333%, #f00 100%); }
+  .color-pop .hue .thumb { position: absolute; top: 4px; left: calc(4px + (100% - 24px) * var(--position)); width: 16px; height: 16px; border-radius: 50%; pointer-events: none;
+    background: var(--action); box-shadow: var(--convex), inset 0 0 0 2px #ffffff, 0 0 0 0.5px rgba(0, 0, 0, 0.16), 0 1px 6px rgba(0, 0, 0, 0.12); }
+  html.picking, html.picking * { cursor: none !important; } /* dragging a picker knob: no cursor over it */
+  .color-pop .pop-row { display: flex; gap: 8px; }
+  .color-pop .eyedrop { width: 40px; height: 40px; flex-shrink: 0; }
+  .color-pop .pop-field { flex: 1; min-width: 0; height: 40px; display: flex; align-items: center; gap: 8px; padding: 2px 12px 2px 2px; border-radius: 8px;
+    background: var(--field); box-shadow: var(--line), var(--concave); }
+  .color-pop .pop-field:focus-within { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .color-pop .preview { width: 36px; height: 36px; flex-shrink: 0; border-radius: 6px; box-shadow: var(--line); }
+  .color-pop .pop-hex { flex: 1; min-width: 0; border: 0; padding: 0; background: none; box-shadow: none; outline: none; color: var(--text); font: 400 16px/20px var(--mono); }
+  .color-pop .copy { display: flex; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 4px; }
+  .color-pop .copy:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   /* The palette this color makes: one tile per step, lightest first. Empty while the HEX is not valid. */
   /* It takes the space left in the row, so it stays on the same line even when a scrollbar narrows the window. */
   .palette { display: flex; flex: 1 1 0; min-width: 0; height: 40px; border-radius: 8px; overflow: hidden; }
@@ -826,6 +851,16 @@
 <path id="vector" d="M8 8.93333L4.73333 12.2C4.61111 12.3222 4.45556 12.3833 4.26667 12.3833C4.07778 12.3833 3.92222 12.3222 3.8 12.2C3.67778 12.0778 3.61667 11.9222 3.61667 11.7333C3.61667 11.5444 3.67778 11.3889 3.8 11.2667L7.06667 8L3.8 4.73333C3.67778 4.61111 3.61667 4.45556 3.61667 4.26667C3.61667 4.07778 3.67778 3.92222 3.8 3.8C3.92222 3.67778 4.07778 3.61667 4.26667 3.61667C4.45556 3.61667 4.61111 3.67778 4.73333 3.8L8 7.06667L11.2667 3.8C11.3889 3.67778 11.5444 3.61667 11.7333 3.61667C11.9222 3.61667 12.0778 3.67778 12.2 3.8C12.3222 3.92222 12.3833 4.07778 12.3833 4.26667C12.3833 4.45556 12.3222 4.61111 12.2 4.73333L8.93333 8L12.2 11.2667C12.3222 11.3889 12.3833 11.5444 12.3833 11.7333C12.3833 11.9222 12.3222 12.0778 12.2 12.2C12.0778 12.3222 11.9222 12.3833 11.7333 12.3833C11.5444 12.3833 11.3889 12.3222 11.2667 12.2L8 8.93333Z" fill="#553ADF"/>
 </g>
 </svg>`,
+    colorize: `<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="colorize">
+<path id="vector" d="M3 20V17.075C3 16.8083 3.05 16.5542 3.15 16.3125C3.25 16.0708 3.39167 15.8583 3.575 15.675L11.95 7.3L10.5 5.9L11.95 4.5L13.85 6.4L16.95 3.3C17.0333 3.21667 17.1375 3.15 17.2625 3.1C17.3875 3.05 17.5167 3.025 17.65 3.025C17.7833 3.025 17.9083 3.05 18.025 3.1C18.1417 3.15 18.25 3.21667 18.35 3.3L20.7 5.65C20.7833 5.75 20.85 5.85833 20.9 5.975C20.95 6.09167 20.975 6.21667 20.975 6.35C20.975 6.48333 20.95 6.6125 20.9 6.7375C20.85 6.8625 20.7833 6.96667 20.7 7.05L17.625 10.125L19.525 12.075L18.1 13.5L16.7 12.05L8.325 20.425C8.14167 20.6083 7.92917 20.75 7.6875 20.85C7.44583 20.95 7.19167 21 6.925 21H4C3.71667 21 3.47917 20.9042 3.2875 20.7125C3.09583 20.5208 3 20.2833 3 20ZM5 19H6.95L15.25 10.65L13.35 8.75L5 17.05V19ZM16.175 8.75L18.575 6.35L17.65 5.425L15.25 7.825L16.175 8.75Z" fill="#553ADF"/>
+</g>
+</svg>`,
+    copy: `<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="content_copy">
+<path id="vector" d="M7.54813 14.5833C7.12715 14.5833 6.77083 14.4375 6.47917 14.1458C6.1875 13.8542 6.04167 13.4978 6.04167 13.0769V3.58979C6.04167 3.16882 6.1875 2.8125 6.47917 2.52083C6.77083 2.22917 7.12715 2.08333 7.54813 2.08333H14.5352C14.9562 2.08333 15.3125 2.22917 15.6042 2.52083C15.8958 2.8125 16.0417 3.16882 16.0417 3.58979V13.0769C16.0417 13.4978 15.8958 13.8542 15.6042 14.1458C15.3125 14.4375 14.9562 14.5833 14.5352 14.5833H7.54813ZM7.54813 13.3333H14.5352C14.5994 13.3333 14.6581 13.3066 14.7115 13.2531C14.7649 13.1998 14.7917 13.141 14.7917 13.0769V3.58979C14.7917 3.52562 14.7649 3.46687 14.7115 3.41354C14.6581 3.36007 14.5994 3.33333 14.5352 3.33333H7.54813C7.48396 3.33333 7.42521 3.36007 7.37188 3.41354C7.3184 3.46687 7.29167 3.52562 7.29167 3.58979V13.0769C7.29167 13.141 7.3184 13.1998 7.37188 13.2531C7.42521 13.3066 7.48396 13.3333 7.54813 13.3333ZM4.63146 17.5C4.21049 17.5 3.85417 17.3542 3.5625 17.0625C3.27083 16.7708 3.125 16.4145 3.125 15.9935V5.88146C3.125 5.7041 3.18486 5.55556 3.30458 5.43583C3.42417 5.31625 3.57264 5.25646 3.75 5.25646C3.92736 5.25646 4.0759 5.31625 4.19562 5.43583C4.31521 5.55556 4.375 5.7041 4.375 5.88146V15.9935C4.375 16.0577 4.40174 16.1165 4.45521 16.1698C4.50854 16.2233 4.56729 16.25 4.63146 16.25H12.2435C12.4209 16.25 12.5694 16.3098 12.6892 16.4294C12.8088 16.5491 12.8685 16.6976 12.8685 16.875C12.8685 17.0524 12.8088 17.2008 12.6892 17.3204C12.5694 17.4401 12.4209 17.5 12.2435 17.5H4.63146Z" fill="#646A72"/>
+</g>
+</svg>`,
   };
   const iconUrl = (name) => "data:image/svg+xml;charset=utf-8," + encodeURIComponent(ICONS[name]);
   // An icon in the color of its mode: brand icons in --accent, the others in --icon.
@@ -1037,16 +1072,152 @@
   }
   // color-input end
 
+  // ---------- The color picker (design node 224:5171) ----------
+  // One floating panel for every HEX field: a saturation and brightness square, a hue slider, the eyedropper,
+  // and the color as HEX with a preview and a copy button. Every change is written into the HEX field it was
+  // opened from, the same way as typing, so the palette follows at once. A click outside or Escape closes it.
+  const colorPop = (() => {
+    const pop = document.createElement("div");
+    pop.className = "color-pop hidden";
+    pop.setAttribute("role", "dialog");
+    pop.setAttribute("aria-label", "Color picker");
+    pop.innerHTML = `
+      <div class="sv" aria-label="Saturation and brightness"><span class="sv-thumb"></span></div>
+      <div class="hue" aria-label="Hue"><span class="thumb"></span></div>
+      <div class="pop-row">
+        <button type="button" class="round eyedrop" aria-label="Pick a color from the screen">${icon("colorize", 24)}</button>
+        <div class="pop-field"><span class="preview"></span>
+          <input type="text" class="pop-hex" aria-label="HEX" spellcheck="false" maxlength="7">
+          <button type="button" class="copy" aria-label="Copy HEX">${cardIcon("copy", 20)}</button>
+        </div>
+      </div>`;
+    document.body.append(pop);
+    const sv = pop.querySelector(".sv"), hue = pop.querySelector(".hue"), text = pop.querySelector(".pop-hex");
+    let h = 0, sat = 0, val = 0; // hue 0–360, saturation and brightness 0–1
+
+    // HEX ↔ HSB (hue, saturation, brightness).
+    const toHsv = (hex) => {
+      const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+      const max = Math.max(r, g, b), d = max - Math.min(r, g, b);
+      let hh = 0;
+      if (d) hh = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+      return [(hh * 60 + 360) % 360, max ? d / max : 0, max];
+    };
+    const toHex = (hh, ss, vv) => {
+      const f = (n) => { const k = (n + hh / 60) % 6; return vv - vv * ss * Math.max(0, Math.min(k, 4 - k, 1)); };
+      return "#" + [5, 3, 1].map((n) => Math.round(f(n) * 255).toString(16).padStart(2, "0")).join("").toUpperCase();
+    };
+    const current = () => toHex(h, sat, val);
+
+    // Draw the square, the two thumbs, the preview and the HEX text from h, sat and val.
+    const draw = (keepText) => {
+      const hex = current();
+      sv.style.setProperty("--hue", toHex(h, 1, 1));
+      sv.style.setProperty("--x", sat);
+      sv.style.setProperty("--y", 1 - val);
+      sv.style.setProperty("--color", hex);
+      hue.style.setProperty("--position", h / 360);
+      pop.querySelector(".preview").style.background = hex;
+      if (!keepText) text.value = hex;
+    };
+    // Write the picked color into the HEX field the picker belongs to.
+    const write = () => {
+      draw();
+      if (!api.field) return;
+      api.field.value = current();
+      api.field.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+
+    // Dragging in the square or along the hue slider (the press itself already moves the thumb).
+    // The cursor is hidden while it is over the square or the bar, where it would cover the knob. It shows again
+    // as soon as the drag goes past the edge, so it never reappears far from the knob without being seen.
+    const clamp = (n) => Math.min(1, Math.max(0, n));
+    const drag = (el, move) => el.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      const html = document.documentElement;
+      const at = (ev) => {
+        const box = el.getBoundingClientRect();
+        move(clamp((ev.clientX - box.left) / box.width), clamp((ev.clientY - box.top) / box.height));
+        write();
+        const inside = ev.clientX >= box.left && ev.clientX <= box.right && ev.clientY >= box.top && ev.clientY <= box.bottom;
+        html.classList.toggle("picking", inside);
+      };
+      at(e);
+      const up = () => {
+        html.classList.remove("picking");
+        window.removeEventListener("pointermove", at);
+        window.removeEventListener("pointerup", up);
+        window.removeEventListener("pointercancel", up);
+      };
+      window.addEventListener("pointermove", at);
+      window.addEventListener("pointerup", up);
+      window.addEventListener("pointercancel", up);
+    });
+    drag(sv, (x, y) => { sat = x; val = 1 - y; });
+    drag(hue, (x) => { h = Math.min(x * 360, 359.9); });
+
+    // A HEX typed in the picker counts once it is a whole color.
+    text.addEventListener("input", () => {
+      const c = parseColorInput(text.value);
+      if (!c) return;
+      [h, sat, val] = toHsv(c);
+      draw(true);
+      if (api.field) { api.field.value = c; api.field.dispatchEvent(new Event("input", { bubbles: true })); }
+    });
+    text.addEventListener("keydown", (e) => { if (e.key === "Enter") { draw(); api.close(); } });
+
+    // Copy: the HEX on the clipboard, with a fallback for windows where the clipboard API is blocked.
+    pop.querySelector(".copy").addEventListener("click", () => {
+      const hex = current();
+      navigator.clipboard?.writeText(hex).catch(() => { text.select(); document.execCommand("copy"); })
+        ?? (text.select(), document.execCommand("copy"));
+    });
+
+    // The eyedropper: only where the browser offers it (it hides otherwise).
+    const eye = pop.querySelector(".eyedrop");
+    if (!("EyeDropper" in window)) eye.classList.add("hidden");
+    eye.addEventListener("click", async () => {
+      try { const r = await new window.EyeDropper().open(); [h, sat, val] = toHsv(r.sRGBHex.slice(0, 7).toUpperCase()); write(); }
+      catch { /* cancelled, or blocked in this window */ }
+    });
+
+    // Close on a click outside, or Escape.
+    document.addEventListener("pointerdown", (e) => { if (api.field && !pop.contains(e.target) && e.target !== api.anchor) api.close(); }, true);
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && api.field) { api.close(); } });
+    window.addEventListener("resize", () => api.close());
+    document.querySelector(".scroll")?.addEventListener("scroll", () => api.close());
+
+    const api = {
+      field: null, anchor: null,
+      // Open under the swatch (above it when there is no room below), inside the window.
+      open(anchor, field, hex) {
+        if (api.anchor === anchor) { api.close(); return; } // a second click on the same swatch closes it
+        api.field = field; api.anchor = anchor;
+        [h, sat, val] = toHsv(hex);
+        draw();
+        pop.classList.remove("hidden");
+        const a = anchor.getBoundingClientRect(), w = pop.offsetWidth, ht = pop.offsetHeight;
+        const below = a.bottom + 8 + ht <= window.innerHeight - 8;
+        pop.style.left = Math.max(8, Math.min(a.left, window.innerWidth - w - 8)) + "px";
+        pop.style.top = (below ? a.bottom + 8 : Math.max(8, a.top - 8 - ht)) + "px";
+      },
+      // The HEX field changed while the picker is open: follow it (the hue stays put for grays).
+      show(hex) { if (!hex || hex === current()) return; const [hh, ss, vv] = toHsv(hex); if (ss && vv) h = hh; sat = ss; val = vv; draw(); },
+      close() { pop.classList.add("hidden"); api.field = null; api.anchor = null; },
+    };
+    return api;
+  })();
+
   // ---------- Color fields: HEX with a swatch that opens the color picker ----------
   // The palette name is chosen by the plugin from the hue (foundations-spec.md section 1.1.8).
   function colorFields(value) {
     const box = document.createElement("div");
     box.className = "fields";
     box.innerHTML = `
-      <div class="hex"><label class="swatch"><input type="color" tabindex="-1" aria-label="Pick color"></label>
+      <div class="hex"><button type="button" class="swatch" aria-label="Pick color" aria-haspopup="dialog"></button>
         <input type="text" placeholder="HEX" aria-label="Color value: HEX, HSL, HSB or RGB"></div>`;
     const hex = box.querySelector('input[type="text"]');
-    const pick = box.querySelector('input[type="color"]');
     const swatch = box.querySelector(".swatch");
     // What the field means: anything parseColorInput can read counts as its HEX, so the swatch and palette
     // update right away. Anything else stays as typed, for the usual HEX check.
@@ -1056,7 +1227,7 @@
       const ok = HEX_RE.test(v);
       swatch.style.background = ok ? v : "";
       swatch.classList.toggle("white", ok && v.toUpperCase() === "#FFFFFF");
-      if (ok) pick.value = v;
+      if (colorPop.field === hex) colorPop.show(ok ? v : null); // an open picker follows what is typed
     };
     hex.addEventListener("input", paint);
     // A pasted color replaces the whole field and shows as HEX at once, even with the cursor inside an old value.
@@ -1072,7 +1243,7 @@
     const showAsHex = () => { if (HEX_RE.test(code())) hex.value = code(); };
     hex.addEventListener("keydown", (e) => { if (e.key === "Enter") showAsHex(); });
     hex.addEventListener("blur", showAsHex);
-    pick.addEventListener("input", () => { hex.value = pick.value.toUpperCase(); paint(); });
+    swatch.addEventListener("click", () => colorPop.open(swatch, hex, HEX_RE.test(code()) ? code() : "#000000"));
     box.get = () => ({ hex: code() });
     box.set = (h) => { hex.value = h?.hex || ""; paint(); };
     box.set(value);
@@ -1897,8 +2068,9 @@
       setBusy(false);
       const skipped = msg.missing.length ? ` No ${msg.missing.join(", ")} collection in this file, so that table was skipped.` : "";
       const textTables = msg.textTables ? ` Text style tables updated on the page "${msg.textTables}".` : "";
+      const showcase = msg.showcase ? ` Components showcase updated on the page "${msg.showcase}".` : "";
       const problems = msg.problems?.length ? ` ${msg.problems.join(" ")}` : "";
-      setStatus(`Color tables updated on the page "${msg.page}" (${msg.tables} table(s)).${skipped}${textTables}${problems}`, problems ? "error" : "ok");
+      setStatus(`Color tables updated on the page "${msg.page}" (${msg.tables} table(s)).${skipped}${textTables}${showcase}${problems}`, problems ? "error" : "ok");
     }
     if (msg.type === "result") {
       last = msg;
@@ -1945,6 +2117,7 @@
           (s.textStyles ? `<br>Text styles: ${s.textStyles.created} created, ${s.textStyles.updated} updated, ${s.textStyles.unchanged} unchanged` : "") +
           (s.tablesPage ? `<br>Color tables updated on the page "${esc(s.tablesPage)}".` : "") +
           (s.textTablesPage ? `<br>Text style tables updated on the page "${esc(s.textTablesPage)}".` : "") +
+          (s.showcasePage ? `<br>Components showcase updated on the page "${esc(s.showcasePage)}".` : "") +
           (s.problems.length ? `<br><b>Problems:</b><br>${s.problems.map(esc).join("<br>")}` : "")
         : "";
       renderFindings();

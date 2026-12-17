@@ -10,6 +10,7 @@ import { readFileSync } from "node:fs";
 import { appearanceRenames, buildPlan, namePalettes, themeModeNames, weightSlotOf } from "../src/foundations.ts";
 import type { Inputs, Plan, ThemeInput } from "../src/foundations.ts";
 import { buildTables } from "../src/tables.ts";
+import { buildShowcase, showcaseVariables } from "../src/showcase.ts";
 import { buildTextStyles, buildTextStyleTables, findOrphanTextStyles, shortNumber } from "../src/text-styles.ts";
 import { appearancePreviews, brandStar } from "../src/previews.ts";
 import { fileHasTokens, inputsToShow, readSavedInputs } from "../src/saved-inputs.ts";
@@ -179,7 +180,13 @@ for (const step of [950, 900, 850]) {
   assert.equal(dark("color/border/inverse"), "color/neutral/950");
   // The containers follow the surfaces they match.
   assert.equal(dark("color/bg/container"), `color/neutral/${e.overlay}`);
-  for (const t of ["color/bg/input", "color/bg/action"]) assert.equal(dark(t), `color/neutral/${e.menu}`, t);
+  for (const t of ["color/bg/input", "color/bg/action/secondary/default"]) assert.equal(dark(t), `color/neutral/${e.menu}`, t);
+  // The secondary action states follow the canvas too, one and two steps lighter than their default.
+  const actionSteps: Record<number, string[]> = { 950: ["800", "700"], 900: ["700", "600"], 850: ["600", "500"] };
+  assert.deepEqual(["hover", "pressed"].map((st) => dark(`color/bg/action/secondary/${st}`)), actionSteps[step].map((x) => `color/neutral/${x}`));
+  // The brand and danger action states do not follow it.
+  assert.equal(dark("color/bg/action/brand/pressed"), "color/brand/500");
+  assert.equal(dark("color/bg/action/danger/hover"), "color/danger/400");
 }
 // Surfaces around the canvas and the overlay, for every dark canvas step. Black counts as one step darker than 950.
 const expectedDeep: Record<string, string[]> = {
@@ -229,7 +236,15 @@ for (const [step, want] of Object.entries(expectedDeep)) {
     "color/bg/base": [n + "white", n + "900"],
     "color/bg/container": [n + "white", n + "850"],
     "color/bg/input": [n + "white", n + "800"],
-    "color/bg/action": [n + "white", n + "800"],
+    "color/bg/action/brand/default": ["color/brand/500", "color/brand/300"],
+    "color/bg/action/brand/hover": ["color/brand/600", "color/brand/400"],
+    "color/bg/action/brand/pressed": ["color/brand/700", "color/brand/500"],
+    "color/bg/action/danger/default": ["color/danger/500", "color/danger/300"],
+    "color/bg/action/danger/hover": ["color/danger/600", "color/danger/400"],
+    "color/bg/action/danger/pressed": ["color/danger/700", "color/danger/500"],
+    "color/bg/action/secondary/default": [n + "white", n + "800"],
+    "color/bg/action/secondary/hover": [n + "50", n + "700"],
+    "color/bg/action/secondary/pressed": [n + "100", n + "600"],
   };
   for (const [name, values] of Object.entries(want)) assert.deepEqual(two(name), values, name);
   assert.deepEqual(two("color/text/default"), [n + "900", n + "white"]);
@@ -243,7 +258,14 @@ for (const [step, want] of Object.entries(expectedDeep)) {
     "surface/canvas/default", "surface/canvas/deep", "surface/canvas/deeper", "surface/menu", "surface/raised", "surface/scrim",
     "surface/overlay/default", "surface/overlay/deep", "surface/overlay/deeper",
   ].map((x) => e + x));
-  assert.deepEqual(names.filter((x) => /^color\/bg\/[a-z]+$/.test(x)), ["color/bg/base", "color/bg/container", "color/bg/disabled", "color/bg/input", "color/bg/action"]);
+  assert.deepEqual(names.filter((x) => /^color\/bg\/[a-z]+$/.test(x)), ["color/bg/base", "color/bg/container", "color/bg/disabled", "color/bg/input"]);
+  // The action backgrounds are listed by family, each family default, hover, pressed.
+  assert.deepEqual(names.filter((x) => x.startsWith("color/bg/action/")), ["brand", "secondary", "danger"].flatMap((f) =>
+    ["default", "hover", "pressed"].map((st) => `color/bg/action/${f}/${st}`)));
+  // Button text on hover and pressed is a warning (contrast_target), never an error.
+  assert.ok(!p.report.some((r) => r.severity === "error" && r.token === "color/text/inverse"));
+  // The old single token is renamed in place.
+  assert.deepEqual(appearanceRenames(spec, [], ["color/bg/action"]), { "color/bg/action": "color/bg/action/secondary/default" });
 }
 assert.ok(checksOf({ numberOfThemes: 1, themes: [themeA], darkCanvasStep: 800 }).includes("missing_input"));
 
@@ -1672,6 +1694,62 @@ assert.deepEqual([CHROMA_MULT[800], CHROMA_MULT[850], CHROMA_MULT[900], CHROMA_M
   const p = buildPalette("brand", "#A930FF");
   const real = Object.fromEntries(STEPS.map((s) => [s, p.steps[s].hex]));
   assert.equal(real[brandStar(p.anchor, real)!.step].toUpperCase(), "#A930FF");
+}
+
+// "action" is the group of the action backgrounds, so a custom color cannot use it as a role name.
+assert.ok(checksOf({ numberOfThemes: 1, themes: [{ ...themeA, custom: { action: { hex: "#D6336C" } } }], customRoles: ["action"] }).includes("missing_input"));
+
+// Components showcase (section 6.1.4): built only from the variables and text styles the plugin makes.
+{
+  const showcaseOf = (inputs: Inputs, styleFilter: (n: string) => boolean = () => true) => {
+    const plan = buildPlan(spec, inputs);
+    const vars = plan.variables.filter((v) => v.collection === "Theme" || v.collection === "Appearance");
+    const styles = buildTextStyles(spec, plan).styles.map((s) => s.name).filter(styleFilter);
+    return { plan, vars, sc: buildShowcase(spec, { variables: vars.map((v) => v.name), textStyles: styles }), styles };
+  };
+  const { plan, vars, sc, styles } = showcaseOf({ numberOfThemes: 1, themes: [themeA] });
+  assert.equal(sc.page, "Components showcase");
+  assert.deepEqual(sc.platforms.map((p) => p.platform), ["android", "ios", "web"]);
+  assert.deepEqual(sc.problems, []);
+  // Every variable it draws with is a Theme or Appearance variable of the plan, and every text style exists.
+  const names = new Set(vars.map((v) => v.name));
+  for (const n of showcaseVariables(sc)) assert.ok(names.has(n), n);
+  const web = sc.platforms.find((p) => p.platform === "web")!;
+  assert.deepEqual(web.buttonRows.map((r) => [r.name, r.buttons.length]), [["Primary", 3], ["Secondary", 3], ["Danger", 3], ["Ghost and disabled", 2]]);
+  assert.deepEqual(web.buttonRows[0].buttons.map((b) => b.box.bg), ["default", "hover", "pressed"].map((s) => `color/bg/action/brand/${s}`));
+  assert.equal(web.buttonRows[0].buttons[0].label.style, "web/label/medium-emphasized");
+  assert.equal(web.buttonRows[1].buttons[0].box.border, "color/border/default"); // the secondary row's border
+  assert.equal(web.buttonRows[3].buttons[0].box.bg, undefined); // ghost: no background
+  assert.equal(web.card?.button?.label.text, "Continue");
+  assert.equal(web.card?.box.shadow[0].color, "color/elevation/shadow/card");
+  assert.deepEqual(web.fields.map((f) => f.label.text), ["Default", "Focus", "Error", "Disabled"]);
+  assert.deepEqual(web.fields[3].box.shadow, []); // a disabled field has no shadow
+  assert.equal(web.fields[2].helper?.color, "color/text/danger/default");
+  assert.deepEqual(web.alerts.map((a) => a.box.bg), ["success", "warning", "danger", "info"].map((r) => `color/bg/${r}/softer`));
+  assert.deepEqual(web.tags.map((t) => t.label.text), ["Success", "Warning", "Danger", "Info"]);
+  const allUsedStyles = sc.platforms.flatMap((p) => [p.heading.style, ...p.buttonRows.flatMap((r) => r.buttons.map((b) => b.label.style)), ...p.fields.map((f) => f.value.style)]);
+  for (const n of allUsedStyles) assert.ok(styles.includes(n), n);
+  // Shadow colors are Appearance shadow tokens (EFFECT_COLOR).
+  for (const layers of Object.values(spec.showcase.shadows).filter(Array.isArray) as { color: string }[][]) {
+    for (const l of layers) assert.deepEqual(plan.variables.find((v) => v.name === l.color)!.scopes, ["EFFECT_COLOR"], l.color);
+  }
+  // Danger turned off: no danger buttons, no error field, and three alerts and tags.
+  const noDanger = showcaseOf({ numberOfThemes: 1, themes: [themeA], statusRoles: ["success", "warning", "info"] }).sc.platforms[0];
+  assert.deepEqual(noDanger.buttonRows.map((r) => r.name), ["Primary", "Secondary", "Ghost and disabled"]);
+  assert.deepEqual(noDanger.fields.map((f) => f.label.text), ["Default", "Focus", "Disabled"]);
+  assert.equal(noDanger.alerts.length, 3);
+  assert.equal(noDanger.tags.length, 3);
+  // Only the web text styles: only web is drawn, and nothing is reported.
+  const webOnly = showcaseOf({ numberOfThemes: 1, themes: [themeA] }, (n) => n.startsWith("web/")).sc;
+  assert.deepEqual(webOnly.platforms.map((p) => p.platform), ["web"]);
+  assert.deepEqual(webOnly.problems, []);
+  // A platform with only some of its styles is not drawn, and the missing ones are reported.
+  const partial = showcaseOf({ numberOfThemes: 1, themes: [themeA] }, (n) => n !== "ios/footnote").sc;
+  assert.deepEqual(partial.platforms.map((p) => p.platform), ["android", "web"]);
+  assert.equal(partial.problems.length, 1);
+  assert.ok(partial.problems[0].includes("ios/footnote"));
+  // No text styles at all: nothing to draw.
+  assert.deepEqual(showcaseOf({ numberOfThemes: 1, themes: [themeA] }, () => false).sc.platforms, []);
 }
 
 console.log("All logic tests passed.");

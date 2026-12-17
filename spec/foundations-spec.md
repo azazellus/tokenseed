@@ -560,16 +560,18 @@ Some tokens have no emphasis suffix. These are the only permitted exceptions:
 
 | Category | Permitted no-emphasis variants |
 |---|---|
-| bg | base, container, input, action, disabled |
+| bg | base, container, input, disabled |
 | text | disabled, inverse, link, fixed/dark, fixed/light |
 | border | danger, disabled, focus, info, inverse, selected, success, warning |
 | icon | danger, disabled, inverse, info, success, warning, fixed/dark, fixed/light |
 | elevation/surface | canvas/default, canvas/deep, canvas/deeper, menu, overlay/default, overlay/deep, overlay/deeper, raised, scrim |
 | elevation/shadow | card, convex/top, convex/bottom, concave/top, concave/bottom |
 
+**Action backgrounds.** Buttons and other actions use their own group: `color/bg/action/{family}/{state}`. The families are `brand`, `secondary`, and `danger`. The states are `default`, `hover`, and `pressed`. These states are used only in this group, so they do not mix with the `softest` through `bolder` scale.
+
 Do not create additional no-emphasis variants. Do not mix emphasis systems within a category. `bg` uses `softest` through `bolder`. `text` and `icon` use `default`, `subtle`, and `strong`, and `border` uses `default` and `strong`. `accent` is reserved for selected graphic emphasis and for the brand accent tokens.
 
-**Renamed tokens.** Earlier versions named the text, icon, border, canvas, and overlay tokens differently, such as `color/text/neutral/bolder` for `color/text/default`, `color/border/neutral/light` for `color/border/default`, and `color/elevation/surface/canvas` for `color/elevation/surface/canvas/default`. In a file that has an old name and not the new one, the plugin renames the variable in place, so layers that use it keep working. The full list is in `tokens.json`, under `appearance.renamedTokens`.
+**Renamed tokens.** Earlier versions named the text, icon, border, canvas, and overlay tokens differently, such as `color/text/neutral/bolder` for `color/text/default`, `color/border/neutral/light` for `color/border/default`, `color/elevation/surface/canvas` for `color/elevation/surface/canvas/default`, and `color/bg/action` for `color/bg/action/secondary/default`. In a file that has an old name and not the new one, the plugin renames the variable in place, so layers that use it keep working. The full list is in `tokens.json`, under `appearance.renamedTokens`.
 
 ### 3.3 Appearance tokens
 
@@ -602,7 +604,15 @@ Their `softest`, `softer`, and `soft` backgrounds follow the dark canvas like th
 
 | Token name | Light value | Dark value |
 |---|---|---|
-| color/bg/action | color/neutral/white | color/neutral/850 |
+| color/bg/action/brand/default | color/brand/500 | color/brand/300 |
+| color/bg/action/brand/hover | color/brand/600 | color/brand/400 |
+| color/bg/action/brand/pressed | color/brand/700 | color/brand/500 |
+| color/bg/action/danger/default | color/danger/500 | color/danger/300 |
+| color/bg/action/danger/hover | color/danger/600 | color/danger/400 |
+| color/bg/action/danger/pressed | color/danger/700 | color/danger/500 |
+| color/bg/action/secondary/default | color/neutral/white | color/neutral/850 |
+| color/bg/action/secondary/hover | color/neutral/50 | color/neutral/800 |
+| color/bg/action/secondary/pressed | color/neutral/100 | color/neutral/700 |
 | color/bg/base | color/neutral/white | color/neutral/950 |
 | color/bg/brand/accent | color/brand/400 | color/brand/400 |
 | color/bg/brand/bold | color/brand/500 | color/brand/300 |
@@ -727,6 +737,10 @@ Alpha-based tokens are excluded. Any Appearance token that references an alpha T
 | color/icon/success | color/elevation/surface/canvas/default | 3:1 |
 | color/icon/warning | color/elevation/surface/canvas/default | 3:1 |
 | color/border/focus | color/elevation/surface/canvas/default | 3:1 |
+| color/text/inverse | color/bg/action/brand/default | 4.5:1 |
+| color/text/inverse | color/bg/action/danger/default | 4.5:1 |
+
+Button text is also checked on the hover and pressed backgrounds (`color/bg/action/brand/hover`, `color/bg/action/brand/pressed`, and the same for danger), against 4.5:1. A failure there is a `contrast_target` warning, not an error, so it does not stop generation.
 
 Pairings that use a status role that is not in use (section 5.1) are skipped.
 
@@ -914,23 +928,23 @@ Rules for inputs:
 - Per-theme inputs must be supplied for every theme. Each theme needs a brand color, a color for each status role in use, a color for each custom role, and a font family.
 - The first theme is named Main theme unless the user names it. Every other theme the user does not name is named Custom theme, then Custom theme 2, Custom theme 3, and so on, with the lowest number that is free. A theme name uses letters, numbers, and single spaces and is unique. An invalid or duplicated name stops generation as `missing_input`. Only the themes requested exist.
 - Dark is optional. Without it, the Appearance collection has no Dark mode, no Dark value is written, every check in Dark is skipped, and the dark canvas and text fill steps are ignored. Dark-based extra appearances are still allowed: they copy the Dark values of section 3.3.
-- Custom roles add colors beyond brand and the status roles, such as `promo`. A role name uses lowercase letters and numbers, with single hyphens between them, such as `7` or `brand-2`. It is unique and not one of: neutral, brand, success, danger, warning, info, base, disabled, input, selected, focus, inverse, shadow, surface, fixed, link. Each theme supplies its own HEX for every custom role. A custom role generates the same tokens and checks as a status role: a Primitive palette per hue (section 5.3), the Theme tokens `color/{role}/{step}` and `color/{role}/alpha/a{NN}` (section 2.1), the Appearance tokens in section 3.3, and the checks in section 3.4.
+- Custom roles add colors beyond brand and the status roles, such as `promo`. A role name uses lowercase letters and numbers, with single hyphens between them, such as `7` or `brand-2`. It is unique and not one of: neutral, brand, success, danger, warning, info, base, disabled, input, selected, focus, inverse, shadow, surface, fixed, link, action. Each theme supplies its own HEX for every custom role. A custom role generates the same tokens and checks as a status role: a Primitive palette per hue (section 5.3), the Theme tokens `color/{role}/{step}` and `color/{role}/alpha/a{NN}` (section 2.1), the Appearance tokens in section 3.3, and the checks in section 3.4.
 - Collections choose what Generate tokens writes besides Primitives and Theme, which are always written because every other collection links to them. A collection that is not chosen is not written, and its checks are skipped, so they cannot stop generation. Its variables and modes already in the file are left as they are and are not reported as `orphan_variable` or `orphan_mode`. ColorScheme does not need Appearance, because it links to Theme.
 - Text style platforms choose which groups of text styles are written (section 6.1.3). A group that is not chosen is not written, and its warnings are skipped. Its text styles already in the file are left as they are. With no platform chosen, no text style is written.
 - Font weights are chosen from the styles that the theme's font family has in Figma. Italic styles are not offered. Every selected style becomes a Primitive `Typography/Font-weight/{Style}`. Each weight slot in section 2.2 uses the selected style whose name matches the slot when spaces and letter case are ignored. A slot that matches in no theme is not created. A slot that matches in some themes but not in others stops generation as `missing_input`; the report names the slot and the font families without a match. A selected style that the family does not have also stops generation as `missing_input`.
 - Extra appearances are named by the user. One the user does not name is named Custom appearance, then Custom appearance 2, Custom appearance 3, and so on, with the lowest number that is free. A name uses letters, numbers, and single spaces, is unique, and is not Light or Dark. An invalid or duplicated name stops generation as `missing_input`.
 - An extra appearance copies the value of every Appearance token from its base. It also has its own canvas step: white or 50 for a Light base (default white), and 950, 900, 850, or black for a Dark base (default 900). The light or dark canvas rule below applies to it with that step. The light and dark canvas step inputs apply to Light and Dark themselves. It has its own text fill step too (default 700 for a Light base and 150 for a Dark base), and the text fill rules below apply to it with that step.
 - The dark canvas step changes `color/bg/base` (Dark) and `color/elevation/surface/canvas/default` (Dark). Both use the chosen step. With black, both use `color/neutral/black`.
-- The Dark backgrounds and surfaces above the canvas follow it, so they always stay lighter than the canvas. The Dark values in section 3.3 are for step 950. With another step, each following token moves its Dark step lighter by the same number of steps along the shade scale (section 1.1.3) as the canvas moved from 950. With black, which is not on the shade scale, they keep the values they have at 950. The following tokens are `color/bg/{role}/softest`, `color/bg/{role}/softer`, and `color/bg/{role}/soft` for brand, danger, info, neutral, selected, success, warning, and every custom role, plus `color/elevation/surface/overlay/default`, `color/elevation/surface/menu`, and `color/elevation/surface/raised`. The full list is in `tokens.json`, under `appearance.darkCanvas`.
+- The Dark backgrounds and surfaces above the canvas follow it, so they always stay lighter than the canvas. The Dark values in section 3.3 are for step 950. With another step, each following token moves its Dark step lighter by the same number of steps along the shade scale (section 1.1.3) as the canvas moved from 950. With black, which is not on the shade scale, they keep the values they have at 950. The following tokens are `color/bg/{role}/softest`, `color/bg/{role}/softer`, and `color/bg/{role}/soft` for brand, danger, info, neutral, selected, success, warning, and every custom role, plus `color/elevation/surface/overlay/default`, `color/elevation/surface/menu`, `color/elevation/surface/raised`, and the three `color/bg/action/secondary` states. The brand and danger action states do not follow it. The full list is in `tokens.json`, under `appearance.darkCanvas`.
 
 Dark values of the following tokens for each dark canvas step:
 
-| Dark canvas step | softest | softer | soft | overlay, bg/container | menu, raised, bg/input, bg/action | overlay/deep | overlay/deeper |
-|---|---|---|---|---|---|---|---|
-| 950 | 900 | 850 | 800 | 900 | 850 | 950 | black |
-| 900 | 850 | 800 | 700 | 850 | 800 | 900 | 950 |
-| 850 | 800 | 700 | 600 | 800 | 700 | 850 | 900 |
-| black | 900 | 850 | 800 | 900 | 850 | 950 | black |
+| Dark canvas step | softest | softer | soft | overlay, bg/container | menu, raised, bg/input, action/secondary/default | action/secondary/hover | action/secondary/pressed | overlay/deep | overlay/deeper |
+|---|---|---|---|---|---|---|---|---|---|
+| 950 | 900 | 850 | 800 | 900 | 850 | 800 | 700 | 950 | black |
+| 900 | 850 | 800 | 700 | 850 | 800 | 700 | 600 | 900 | 950 |
+| 850 | 800 | 700 | 600 | 800 | 700 | 600 | 500 | 850 | 900 |
+| black | 900 | 850 | 800 | 900 | 850 | 800 | 700 | 950 | black |
 
 The surfaces below the canvas are set from the canvas itself: `color/elevation/surface/canvas/deep` is one step darker and `color/elevation/surface/canvas/deeper` is two steps darker, counting black as one step darker than 950, and stopping at black. The lists are in `tokens.json`, under `appearance.darkCanvas`.
 
@@ -1160,7 +1174,7 @@ Contrast is WCAG 2.x contrast on sRGB. Compute it from the rounded HEX values th
 
 ### 6.1 Outputs
 
-The plugin produces six outputs. The first three come from the check that runs when the Generate tab opens and from Generate tokens, and are shown in the plugin's report; when generation stops, only the validation report is produced (section 6.2). The text styles and the color tables are made after the variables are written. The developer exports are made on request.
+The plugin produces seven outputs. The first three come from the check that runs when the Generate tab opens and from Generate tokens, and are shown in the plugin's report; when generation stops, only the validation report is produced (section 6.2). The text styles and the color tables are made after the variables are written. The developer exports are made on request.
 
 1. **Token manifest (JSON).** One entry per token:
    - `collection` (Primitives, Theme, Appearance, or ColorScheme)
@@ -1213,6 +1227,7 @@ The plugin produces six outputs. The first three come from the check that runs w
 4. **Color tables and ColorScheme color maps** (section 6.1.1), drawn in the Figma file.
 5. **Developer exports** (section 6.1.2): Appearance tokens as JSON, and ColorScheme tokens as JSON or Kotlin.
 6. **Text styles and their tables** (section 6.1.3), written in the Figma file.
+7. **Components showcase** (section 6.1.4), drawn in the Figma file.
 
 Do not invent hues, roles, emphasis levels, font weights, or Appearance tokens that this specification does not define.
 
@@ -1390,6 +1405,45 @@ Two warnings cover what this can cause:
 | web/label/small | 12 | 16 | 0 | medium | 0 | semibold |
 | web/caption | 12 | 16 | 0 | regular | 0 | semibold |
 
+#### 6.1.4 Components showcase
+
+The plugin draws example components on a page called "Components showcase", so people can see the tokens working together. The full description is in `tokens.json`, under `showcase`.
+
+- **When.** After the color and text style tables, and when the user presses Update tables. It reads the variables and text styles as they are in the file, and changes none of them.
+- **Page.** The plugin finds the page it made before (it carries a hidden tag, so it is found even if renamed), or a page named "Components showcase". Otherwise it creates one.
+- **Replacing.** As for the color tables (section 6.1.1): the new showcase is drawn first, and the one drawn by an earlier run is removed only once the new one is finished. Nothing else on the page is touched.
+- **Layout.** One row per text style platform (Android, iOS, web) whose text styles the showcase needs are all in the file. One panel per theme and appearance, set to that theme and appearance, on `color/elevation/surface/canvas/default`.
+- **Tokens.** Every color, padding, gap, corner radius, border width, and text is bound to an Appearance or Theme variable or to a text style. Only the shadow sizes, the icon dots, and the widths of the layout are plain values.
+- **Missing tokens.** A part that needs a token that is not in the file, such as the danger button when danger is turned off, is left out. The other parts do not move.
+
+| Component | What it shows | Main tokens |
+|---|---|---|
+| Buttons | Primary, secondary, and danger in their default, hover, and pressed states, then a ghost and a disabled button | color/bg/action/{family}/{state}, color/text/inverse, color/border/default, color/text/brand/default, color/bg/disabled, color/text/disabled |
+| Card | A raised card with a title, body text, a divider, and a primary button | color/bg/container, color/border/default, color/text/default, color/text/subtle |
+| Form fields | Default, focus, error, and disabled text fields | color/bg/input, color/border/default, color/border/focus, color/border/danger, color/text/danger/default |
+| Alerts and tags | One alert and one tag per status role in use | color/bg/{role}/softer, color/border/{role}, color/icon/{role}, color/text/{role}/strong, color/text/{role}/default |
+
+Each part uses one text style per platform:
+
+| Part | Android | iOS | web |
+|---|---|---|---|
+| Card title | title/large | headline | h5 |
+| Body text, field values | body/medium | body | body/medium |
+| Field and alert labels | label/medium | subheadline | label/medium |
+| Button labels | label/large | body-emphasized | label/medium-emphasized |
+| Tags | label/small | caption-emphasized | label/small |
+| Helper text, panel headings | body/small | footnote | caption |
+
+**Shadows.** The shadow colors are the Appearance tokens in `color/elevation/shadow`. Their sizes, in pixels:
+
+| Shadow | Used on | Layers (x, y, blur, spread) |
+|---|---|---|
+| card | Card | Drop shadow color/elevation/shadow/card: 0, 4, 16, 0 |
+| convex | Primary, secondary, and danger buttons | Inner shadow color/elevation/shadow/convex/top: 0, 1, 0, 0. Drop shadow color/elevation/shadow/convex/bottom: 0, 1, 2, 0 |
+| concave | Form fields, except disabled | Inner shadow color/elevation/shadow/concave/top: 0, 1, 2, 0. Drop shadow color/elevation/shadow/concave/bottom: 0, 1, 0, 0 |
+
+> Note: Convex shadows have a light top edge and a soft shadow below, like a raised button. Concave shadows have a dark inner top edge and a light line below, like a field pressed into the surface.
+
 ### 6.2 Failure conditions
 
 Stop generation and produce only the validation report if any of the following occurs:
@@ -1441,8 +1495,9 @@ Steps are sequential.
 9. Create or update ColorScheme tokens, with aliases pointing to Theme IDs, if ColorScheme is chosen.
 10. Create or update the text styles of the chosen platforms (section 6.1.3).
 11. Redraw the color tables and the ColorScheme color maps (section 6.1.1), and the text style tables (section 6.1.3). A collection that was not chosen is drawn from the file, as the file holds it. The text style tables always show the text styles in the file, so they include platforms that were not chosen.
-12. Save the form's settings in the file (see "Saved settings" below).
-13. Show the manifest, the report, and a summary of what was created, updated, unchanged, and renamed.
+12. Redraw the components showcase (section 6.1.4) from the variables and text styles in the file.
+13. Save the form's settings in the file (see "Saved settings" below).
+14. Show the manifest, the report, and a summary of what was created, updated, unchanged, and renamed.
 
 Variables in the file that are not in the manifest are reported as `orphan_variable`. Modes that the inputs do not list are reported as `orphan_mode`. Neither is reported in a collection that was not chosen (section 5.1). The plugin never deletes either.
 

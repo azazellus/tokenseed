@@ -22,7 +22,7 @@
 
   // spec/tokens.json
   var tokens_default = {
-    version: "1.41.0",
+    version: "1.42.0",
     description: "Source of truth for the design foundations specification (foundations-spec.md). Palette HEX values are user inputs and palette names come from primitives.paletteNaming; this file defines the rules, inputs, Theme mappings, alpha tokens, Appearance mappings, and ColorScheme mappings.",
     collections: {
       Primitives: { modes: ["Default"] },
@@ -431,7 +431,8 @@
           "shadow",
           "surface",
           "fixed",
-          "link"
+          "link",
+          "action"
         ],
         rule: "Each custom role is defined once for the file and gets a color in every theme (customColors). It creates the same tokens and checks as a status color: see theme.customRoles and appearance.customRoles."
       },
@@ -719,7 +720,9 @@
           "color/elevation/surface/overlay/deeper",
           "color/bg/container",
           "color/bg/input",
-          "color/bg/action"
+          "color/bg/action/secondary/default",
+          "color/bg/action/secondary/hover",
+          "color/bg/action/secondary/pressed"
         ],
         customRoleFollowingTokens: ["color/bg/{role}/softest", "color/bg/{role}/softer", "color/bg/{role}/soft"]
       },
@@ -799,7 +802,8 @@
           "color/border/brand/light": "color/border/brand/default",
           "color/border/brand/heavy": "color/border/brand/strong",
           "color/elevation/surface/canvas": "color/elevation/surface/canvas/default",
-          "color/elevation/surface/overlay": "color/elevation/surface/overlay/default"
+          "color/elevation/surface/overlay": "color/elevation/surface/overlay/default",
+          "color/bg/action": "color/bg/action/secondary/default"
         },
         customRoleTokens: { "color/text/{role}/bold": "color/text/{role}/default", "color/text/{role}/bolder": "color/text/{role}/strong" }
       },
@@ -836,7 +840,15 @@
         "color/bg/container": { Light: "color/neutral/white", Dark: "color/neutral/900" },
         "color/bg/disabled": { Light: "color/neutral/alpha/black/a12", Dark: "color/neutral/alpha/white/a16" },
         "color/bg/input": { Light: "color/neutral/white", Dark: "color/neutral/850" },
-        "color/bg/action": { Light: "color/neutral/white", Dark: "color/neutral/850" },
+        "color/bg/action/brand/default": { Light: "color/brand/500", Dark: "color/brand/300" },
+        "color/bg/action/brand/hover": { Light: "color/brand/600", Dark: "color/brand/400" },
+        "color/bg/action/brand/pressed": { Light: "color/brand/700", Dark: "color/brand/500" },
+        "color/bg/action/secondary/default": { Light: "color/neutral/white", Dark: "color/neutral/850" },
+        "color/bg/action/secondary/hover": { Light: "color/neutral/50", Dark: "color/neutral/800" },
+        "color/bg/action/secondary/pressed": { Light: "color/neutral/100", Dark: "color/neutral/700" },
+        "color/bg/action/danger/default": { Light: "color/danger/500", Dark: "color/danger/300" },
+        "color/bg/action/danger/hover": { Light: "color/danger/600", Dark: "color/danger/400" },
+        "color/bg/action/danger/pressed": { Light: "color/danger/700", Dark: "color/danger/500" },
         "color/bg/neutral/bolder": { Light: "color/neutral/700", Dark: "color/neutral/150" },
         "color/bg/neutral/soft": { Light: "color/neutral/150", Dark: "color/neutral/800" },
         "color/bg/neutral/softer": { Light: "color/neutral/100", Dark: "color/neutral/850" },
@@ -933,7 +945,13 @@
         { text: "color/icon/info", background: "color/elevation/surface/canvas/default", minimum: 3 },
         { text: "color/icon/success", background: "color/elevation/surface/canvas/default", minimum: 3 },
         { text: "color/icon/warning", background: "color/elevation/surface/canvas/default", minimum: 3 },
-        { text: "color/border/focus", background: "color/elevation/surface/canvas/default", minimum: 3 }
+        { text: "color/border/focus", background: "color/elevation/surface/canvas/default", minimum: 3 },
+        { text: "color/text/inverse", background: "color/bg/action/brand/default", minimum: 4.5 },
+        { text: "color/text/inverse", background: "color/bg/action/brand/hover", minimum: 4.5, check: "contrast_target" },
+        { text: "color/text/inverse", background: "color/bg/action/brand/pressed", minimum: 4.5, check: "contrast_target" },
+        { text: "color/text/inverse", background: "color/bg/action/danger/default", minimum: 4.5 },
+        { text: "color/text/inverse", background: "color/bg/action/danger/hover", minimum: 4.5, check: "contrast_target" },
+        { text: "color/text/inverse", background: "color/bg/action/danger/pressed", minimum: 4.5, check: "contrast_target" }
       ],
       statusPairings: {
         roles: ["danger", "success", "warning", "info"],
@@ -1118,6 +1136,114 @@
           { name: "label/small", size: 12, lineHeight: 16, letterSpacing: 0, weight: "medium", emphasized: { letterSpacing: 0, weight: "semibold" } },
           { name: "caption", tableSection: "caption", size: 12, lineHeight: 16, letterSpacing: 0, weight: "regular", emphasized: { letterSpacing: 0, weight: "semibold" } }
         ]
+      }
+    },
+    showcase: {
+      description: "Example components drawn with the tokens (section 6.1.4), on their own page, after the color and text style tables and with Update tables. One row per text style platform in the file, one panel per theme and appearance. Every color, padding, gap, radius, border width and text style is bound to a variable or a text style; only the shadow sizes below, icon dots and the widths of the layout are plain values. {role} is replaced by each status role in use.",
+      page: "Components showcase",
+      textStyles: {
+        description: "The text style each part uses, per platform: {platform}/{name}. A platform is drawn only when the file has all of its styles.",
+        android: { title: "title/large", body: "body/medium", label: "label/medium", button: "label/large", tag: "label/small", helper: "body/small" },
+        ios: { title: "headline", body: "body", label: "subheadline", button: "body-emphasized", tag: "caption-emphasized", helper: "footnote" },
+        web: { title: "h5", body: "body/medium", label: "label/medium", button: "label/medium-emphasized", tag: "label/small", helper: "caption" }
+      },
+      shadows: {
+        description: "Shadow sizes in pixels. Their colors are Appearance variables. Inner shadows draw inside the edge, drop shadows below it.",
+        card: [
+          { type: "DROP_SHADOW", color: "color/elevation/shadow/card", x: 0, y: 4, blur: 16, spread: 0 }
+        ],
+        convex: [
+          { type: "INNER_SHADOW", color: "color/elevation/shadow/convex/top", x: 0, y: 1, blur: 0, spread: 0 },
+          { type: "DROP_SHADOW", color: "color/elevation/shadow/convex/bottom", x: 0, y: 1, blur: 2, spread: 0 }
+        ],
+        concave: [
+          { type: "INNER_SHADOW", color: "color/elevation/shadow/concave/top", x: 0, y: 1, blur: 2, spread: 0 },
+          { type: "DROP_SHADOW", color: "color/elevation/shadow/concave/bottom", x: 0, y: 1, blur: 0, spread: 0 }
+        ]
+      },
+      panel: { background: "color/elevation/surface/canvas/default", padding: "size/padding/4xl", gap: "size/padding/4xl", sectionGap: "size/padding/lg", heading: { color: "color/text/subtle", style: "helper" } },
+      buttons: {
+        paddingVertical: "size/padding/sm",
+        paddingHorizontal: "size/padding/lg",
+        gap: "size/padding/sm",
+        radius: "size/border-radius/full",
+        borderWidth: "size/border/md",
+        style: "button",
+        rows: [
+          { name: "Primary", shadow: "convex", text: "color/text/inverse", states: [
+            { label: "Default", bg: "color/bg/action/brand/default" },
+            { label: "Hover", bg: "color/bg/action/brand/hover" },
+            { label: "Pressed", bg: "color/bg/action/brand/pressed" }
+          ] },
+          { name: "Secondary", shadow: "convex", text: "color/text/default", border: "color/border/default", states: [
+            { label: "Default", bg: "color/bg/action/secondary/default" },
+            { label: "Hover", bg: "color/bg/action/secondary/hover" },
+            { label: "Pressed", bg: "color/bg/action/secondary/pressed" }
+          ] },
+          { name: "Danger", shadow: "convex", text: "color/text/inverse", states: [
+            { label: "Default", bg: "color/bg/action/danger/default" },
+            { label: "Hover", bg: "color/bg/action/danger/hover" },
+            { label: "Pressed", bg: "color/bg/action/danger/pressed" }
+          ] },
+          { name: "Ghost and disabled", states: [
+            { label: "Ghost", text: "color/text/brand/default" },
+            { label: "Disabled", bg: "color/bg/disabled", text: "color/text/disabled" }
+          ] }
+        ]
+      },
+      card: {
+        bg: "color/bg/container",
+        border: "color/border/default",
+        borderWidth: "size/border/md",
+        shadow: "card",
+        radius: "size/border-radius/lg",
+        padding: "size/padding/2xl",
+        gap: "size/padding/md",
+        divider: "color/border/default",
+        title: { text: "Card title", color: "color/text/default", style: "title" },
+        body: { text: "Cards group related content on a raised surface.", color: "color/text/subtle", style: "body" },
+        button: { label: "Continue", row: "Primary" }
+      },
+      fields: {
+        bg: "color/bg/input",
+        border: "color/border/default",
+        borderWidth: "size/border/md",
+        shadow: "concave",
+        radius: "size/border-radius/sm",
+        paddingVertical: "size/padding/sm",
+        paddingHorizontal: "size/padding/md",
+        gap: "size/padding/xs",
+        label: { color: "color/text/default", style: "label" },
+        value: { color: "color/text/subtle", style: "body" },
+        helper: { color: "color/text/subtle", style: "helper" },
+        states: [
+          { label: "Default", value: "Placeholder" },
+          { label: "Focus", value: "Typing", valueColor: "color/text/default", border: "color/border/focus", borderWidth: "size/border/lg" },
+          { label: "Error", value: "Wrong value", valueColor: "color/text/default", border: "color/border/danger", helper: "This field needs a valid value.", helperColor: "color/text/danger/default" },
+          { label: "Disabled", value: "Not editable", bg: "color/bg/disabled", border: "color/border/disabled", labelColor: "color/text/disabled", valueColor: "color/text/disabled", shadow: "none" }
+        ]
+      },
+      alerts: {
+        roles: ["success", "warning", "danger", "info"],
+        bg: "color/bg/{role}/softer",
+        border: "color/border/{role}",
+        borderWidth: "size/border/md",
+        icon: "color/icon/{role}",
+        radius: "size/border-radius/md",
+        padding: "size/padding/md",
+        gap: "size/padding/sm",
+        title: { color: "color/text/{role}/strong", style: "label" },
+        body: { text: "Something to know about this {role} state.", color: "color/text/{role}/default", style: "body" }
+      },
+      tags: {
+        roles: ["success", "warning", "danger", "info"],
+        bg: "color/bg/{role}/softer",
+        text: "color/text/{role}/default",
+        style: "tag",
+        radius: "size/border-radius/full",
+        paddingVertical: "size/padding/3xs",
+        paddingHorizontal: "size/padding/sm",
+        gap: "size/padding/sm"
       }
     },
     validation: {
@@ -1935,7 +2061,7 @@
     return out;
   }
   function buildPlan(spec, inputs) {
-    var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m;
+    var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n;
     const report = [];
     const skipped = skippedCollections(spec, inputs);
     const add = (check, collection, token, mode, expected, actual, message) => {
@@ -1982,11 +2108,11 @@
         add("missing_input", "Theme", "saturation", name, spec.inputs.saturation.allowed.join(", "), String(level), `Saturation must be a whole level from 1 to 10.`);
       }
     });
-    const checkHue = (h, label, mode) => {
+    const checkHue = (h, label2, mode) => {
       var _a2, _b2;
       const hex = (_b2 = (_a2 = h == null ? void 0 : h.hex) == null ? void 0 : _a2.trim().toUpperCase()) != null ? _b2 : "";
-      if (!hex) add("missing_input", "Primitives", label, mode, "#RRGGBB", "", `The ${label} needs a HEX value.`);
-      else for (const p of validateHex(hex)) add(p.check, "Primitives", label, mode, "#RRGGBB", hex, p.message);
+      if (!hex) add("missing_input", "Primitives", label2, mode, "#RRGGBB", "", `The ${label2} needs a HEX value.`);
+      else for (const p of validateHex(hex)) add(p.check, "Primitives", label2, mode, "#RRGGBB", hex, p.message);
     };
     const themes = [];
     for (let i = 0; i < n; i++) {
@@ -2009,21 +2135,21 @@
     const cr = spec.inputs.customRoles;
     const customRoles = ((_c = inputs.customRoles) != null ? _c : []).map((r) => String(r != null ? r : "").trim());
     customRoles.forEach((r, i) => {
-      const label = `custom color ${i + 1}`;
+      const label2 = `custom color ${i + 1}`;
       if (!new RegExp(cr.namePattern).test(r)) {
         add(
           "missing_input",
           "Theme",
-          label,
+          label2,
           "Global",
           "lowercase letters, numbers and single hyphens",
           r,
-          r ? `"${r}" is not a valid color role name. Use lowercase letters and numbers, with single hyphens between them.` : `The ${label} needs a role name.`
+          r ? `"${r}" is not a valid color role name. Use lowercase letters and numbers, with single hyphens between them.` : `The ${label2} needs a role name.`
         );
       } else if (cr.reservedNames.includes(r)) {
-        add("missing_input", "Theme", label, "Global", `not ${cr.reservedNames.join(", ")}`, r, `"${r}" is already used by the spec.`);
+        add("missing_input", "Theme", label2, "Global", `not ${cr.reservedNames.join(", ")}`, r, `"${r}" is already used by the spec.`);
       } else if (customRoles.indexOf(r) !== i) {
-        add("missing_input", "Theme", label, "Global", "unique role name", r, `"${r}" is used by more than one custom color.`);
+        add("missing_input", "Theme", label2, "Global", "unique role name", r, `"${r}" is used by more than one custom color.`);
       }
     });
     const activeRoles = ROLE_INPUTS.filter((r) => r === "brand" || statusRoles.includes(r));
@@ -2104,25 +2230,25 @@
     const filledNames = extraAppearanceNames(spec, (_h = inputs.extraAppearances) != null ? _h : []);
     ((_i = inputs.extraAppearances) != null ? _i : []).forEach((a, i) => {
       var _a2, _b2;
-      const label = `extra appearance ${i + 1}`;
+      const label2 = `extra appearance ${i + 1}`;
       const name = filledNames[i];
       if (!new RegExp(xa.namePattern).test(name)) {
         add(
           "missing_input",
           "Appearance",
-          label,
+          label2,
           "Global",
           "letters, numbers and single spaces",
           name,
           `"${name}" is not a valid appearance name.`
         );
       } else if (seenModes.has(name)) {
-        add("missing_input", "Appearance", label, "Global", "unique, not Light or Dark", name, `"${name}" is already an appearance.`);
+        add("missing_input", "Appearance", label2, "Global", "unique, not Light or Dark", name, `"${name}" is already an appearance.`);
       }
       seenModes.add(name);
       const rule = xa.canvasStep[a == null ? void 0 : a.base];
       if (!rule) {
-        add("missing_input", "Appearance", label, "Global", xa.bases.join(" or "), String(a == null ? void 0 : a.base), `The base of "${name}" must be Light or Dark.`);
+        add("missing_input", "Appearance", label2, "Global", xa.bases.join(" or "), String(a == null ? void 0 : a.base), `The base of "${name}" must be Light or Dark.`);
         return;
       }
       const step = canvasStepOf((_a2 = a.canvasStep) != null ? _a2 : rule.default);
@@ -2130,7 +2256,7 @@
         add(
           "missing_input",
           "Appearance",
-          label,
+          label2,
           "Global",
           rule.allowed.join(", "),
           String(step),
@@ -2143,7 +2269,7 @@
         add(
           "missing_input",
           "Appearance",
-          label,
+          label2,
           "Global",
           fillRule.allowed.join(", "),
           String(fill2),
@@ -2450,7 +2576,7 @@
     for (let i = 0; i < n; i++) {
       for (const m of appModes) {
         for (const pair of contrastPairs) {
-          checkPair(pair.text, pair.background, pair.minimum, "contrast_minimum", i, m);
+          checkPair(pair.text, pair.background, pair.minimum, (_n = pair.check) != null ? _n : "contrast_minimum", i, m);
         }
         const sp = spec.appearance.statusPairings;
         for (const role of [...sp.roles.filter((r) => !inactiveRoles.includes(r)), ...customRoles]) {
@@ -3215,17 +3341,17 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     const drawn = [];
     try {
       for (const t of tables) {
-        const frame = drawTable(t, ctx, page);
-        drawn.push(frame);
-        frame.x = x;
-        frame.y = y;
-        x += frame.width + TABLE_GAP;
+        const frame2 = drawTable(t, ctx, page);
+        drawn.push(frame2);
+        frame2.x = x;
+        frame2.y = y;
+        x += frame2.width + TABLE_GAP;
       }
       for (const m of maps) {
-        const frame = drawColorMap(m, ctx, page, mapFont);
-        drawn.push(frame);
-        frame.x = x;
-        frame.y = y;
+        const frame2 = drawColorMap(m, ctx, page, mapFont);
+        drawn.push(frame2);
+        frame2.x = x;
+        frame2.y = y;
         x += MAP_WIDTH + TABLE_GAP;
       }
     } catch (e) {
@@ -3282,41 +3408,41 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     throw new Error("Neither Roboto nor IBM Plex Sans is available to draw the color maps.");
   }
   function drawColorMap(map, ctx, page, font) {
-    const frame = figma.createFrame();
-    page.appendChild(frame);
-    frame.name = map.name;
-    frame.resize(MAP_WIDTH, MAP_HEIGHT);
-    frame.clipsContent = true;
+    const frame2 = figma.createFrame();
+    page.appendChild(frame2);
+    frame2.name = map.name;
+    frame2.resize(MAP_WIDTH, MAP_HEIGHT);
+    frame2.clipsContent = true;
     const setMode = (collection, modeName) => {
       const col = ctx.collections.get(collection);
       const mode = col == null ? void 0 : col.modes.find((m) => m.name === modeName);
-      if (col && mode) frame.setExplicitVariableModeForCollection(col, mode.modeId);
+      if (col && mode) frame2.setExplicitVariableModeForCollection(col, mode.modeId);
     };
     setMode("Theme", map.themeMode);
     setMode("ColorScheme", map.appMode);
-    frame.fills = [roleFill(MAP_BACKGROUND, ctx)];
+    frame2.fills = [roleFill(MAP_BACKGROUND, ctx)];
     for (const b of map.blocks) {
       const block = figma.createFrame();
-      frame.appendChild(block);
+      frame2.appendChild(block);
       block.name = b.label.replace(/\n/g, " ");
       block.x = b.x;
       block.y = b.y;
       block.resize(b.w, b.h);
       block.clipsContent = true;
       block.fills = [roleFill(b.role, ctx)];
-      const label = text(block, b.label, font, 28, 34, C.black, b.w - 48);
-      label.name = "Color label";
-      label.x = 24;
-      label.y = 18;
-      label.fills = [roleFill(b.labelRole, ctx)];
+      const label2 = text(block, b.label, font, 28, 34, C.black, b.w - 48);
+      label2.name = "Color label";
+      label2.x = 24;
+      label2.y = 18;
+      label2.fills = [roleFill(b.labelRole, ctx)];
     }
-    frame.setPluginData(TABLE_TAG, "ColorScheme map");
-    return frame;
+    frame2.setPluginData(TABLE_TAG, "ColorScheme map");
+    return frame2;
   }
   function roleFill(role, ctx) {
     const variable = ctx.byKey.get(`ColorScheme|${role}`);
-    const paint = solid(C.white);
-    return variable ? figma.variables.setBoundVariableForPaint(paint, "color", variable) : paint;
+    const paint2 = solid(C.white);
+    return variable ? figma.variables.setBoundVariableForPaint(paint2, "color", variable) : paint2;
   }
   function drawTable(t, ctx, page) {
     const cellCount = t.collection === "Primitives" ? 0 : t.columns.length;
@@ -3349,9 +3475,9 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     const specRow = stack(meta, "HORIZONTAL", { name: "Collection metadata", gap: 64, pad: [18, 0, 18, 0] });
     specRow.layoutSizingHorizontal = "FILL";
     divider(specRow, true);
-    for (const [label, value] of [["COLLECTION", t.collection], [t.modesLabel, t.modes], ["VALUE NOTATION", t.notation]]) {
-      const item = stack(specRow, "VERTICAL", { name: label, gap: 6 });
-      text(item, label, f.medium, 10, 12, C.muted);
+    for (const [label2, value] of [["COLLECTION", t.collection], [t.modesLabel, t.modes], ["VALUE NOTATION", t.notation]]) {
+      const item = stack(specRow, "VERTICAL", { name: label2, gap: 6 });
+      text(item, label2, f.medium, 10, 12, C.muted);
       text(item, value, f.regular, 14, 16, C.black);
     }
     const infoWrap = stack(meta, "VERTICAL", { name: "Info", gap: 16, pad: [18, 0, 18, 0] });
@@ -3385,8 +3511,8 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
       }
     }
   }
-  function legendText(parent, label, width, ctx) {
-    const t = text(parent, label, ctx.fonts.medium, 10, 12, C.legendText, width);
+  function legendText(parent, label2, width, ctx) {
+    const t = text(parent, label2, ctx.fonts.medium, 10, 12, C.legendText, width);
     t.letterSpacing = { value: 0.7, unit: "PIXELS" };
   }
   function row(parent, r, t, ctx) {
@@ -3419,20 +3545,20 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
   function swatchCell(parent, cell, variable, t, ctx) {
     var _a, _b;
     const f = ctx.fonts;
-    const box = stack(parent, "HORIZONTAL", {
+    const box2 = stack(parent, "HORIZONTAL", {
       name: [cell.themeMode, cell.appMode].filter(Boolean).join(" "),
       gap: 16,
       pad: [8, 8, 8, cell.dark ? 16 : 8]
     });
-    box.counterAxisAlignItems = "CENTER";
-    box.resize(CELL_W, ROW_H);
-    if (cell.dark) box.fills = [solid(C.black)];
+    box2.counterAxisAlignItems = "CENTER";
+    box2.resize(CELL_W, ROW_H);
+    if (cell.dark) box2.fills = [solid(C.black)];
     const modes = /* @__PURE__ */ new Map();
     const setMode = (collection, modeName) => {
       const col = ctx.collections.get(collection);
       const mode = col == null ? void 0 : col.modes.find((m) => m.name === modeName);
       if (col && mode) {
-        box.setExplicitVariableModeForCollection(col, mode.modeId);
+        box2.setExplicitVariableModeForCollection(col, mode.modeId);
         modes.set(col.id, mode.modeId);
       }
     };
@@ -3440,8 +3566,8 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     setMode("Appearance", cell.appMode);
     setMode("ColorScheme", cell.appMode);
     const rgba = variable ? resolve(variable, modes, ctx) : null;
-    swatch(box, variable, TILE, TILE, rgba);
-    const details = stack(box, "VERTICAL", { name: "Color details", gap: 6 });
+    swatch(box2, variable, TILE, TILE, rgba);
+    const details = stack(box2, "VERTICAL", { name: "Color details", gap: 6 });
     details.layoutSizingHorizontal = "FILL";
     const lines = [];
     if (t.collection === "Theme") {
@@ -3458,8 +3584,8 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     }
   }
   function swatch(parent, variable, w, h, rgba) {
-    const paint = solid(C.white);
-    const fill = variable ? figma.variables.setBoundVariableForPaint(paint, "color", variable) : paint;
+    const paint2 = solid(C.white);
+    const fill = variable ? figma.variables.setBoundVariableForPaint(paint2, "color", variable) : paint2;
     if (!rgba || rgba.a >= 1) {
       const rect2 = figma.createRectangle();
       parent.appendChild(rect2);
@@ -3470,17 +3596,17 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
       if (isWhite(rgba)) outline(rect2);
       return;
     }
-    const frame = figma.createFrame();
-    parent.appendChild(frame);
-    frame.name = "#color_tile";
-    frame.resize(w, h);
-    frame.cornerRadius = 8;
-    frame.clipsContent = true;
-    frame.fills = [solid(C.white)];
-    outline(frame);
-    checkerboard(frame, w, h);
+    const frame2 = figma.createFrame();
+    parent.appendChild(frame2);
+    frame2.name = "#color_tile";
+    frame2.resize(w, h);
+    frame2.cornerRadius = 8;
+    frame2.clipsContent = true;
+    frame2.fills = [solid(C.white)];
+    outline(frame2);
+    checkerboard(frame2, w, h);
     const rect = figma.createRectangle();
-    frame.appendChild(rect);
+    frame2.appendChild(rect);
     rect.name = "Color";
     rect.resize(w, h);
     rect.fills = [fill];
@@ -3869,10 +3995,10 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     const drawn = [];
     try {
       for (const t of tables) {
-        const frame = await drawTable2(t, ctx, page, ts.tables.notation, drawn);
-        frame.x = x;
-        frame.y = y;
-        x += frame.width + TABLE_GAP2;
+        const frame2 = await drawTable2(t, ctx, page, ts.tables.notation, drawn);
+        frame2.x = x;
+        frame2.y = y;
+        x += frame2.width + TABLE_GAP2;
       }
     } catch (e) {
       for (const f of drawn) if (!f.removed) f.remove();
@@ -3903,9 +4029,9 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     meta.layoutSizingHorizontal = "FILL";
     divider(meta, true);
     const modes = themes.map((m) => m.name).join(" / ");
-    for (const [label, value] of [["GROUP", t.group], [themes.length > 1 ? "EXPLICIT MODES" : "EXPLICIT MODE", modes], ["VALUE NOTATION", notation]]) {
-      const item = stack(meta, "VERTICAL", { name: label, gap: 6 });
-      text(item, label, f.medium, 10, 12, C.muted);
+    for (const [label2, value] of [["GROUP", t.group], [themes.length > 1 ? "EXPLICIT MODES" : "EXPLICIT MODE", modes], ["VALUE NOTATION", notation]]) {
+      const item = stack(meta, "VERTICAL", { name: label2, gap: 6 });
+      text(item, label2, f.medium, 10, 12, C.muted);
       text(item, value, f.regular, 14, 16, C.black);
     }
     const columns = [
@@ -3927,8 +4053,8 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
       legend.counterAxisAlignItems = "CENTER";
       legend.resize(1, 64);
       legend.layoutSizingHorizontal = "FILL";
-      for (const [label, width] of columns) {
-        const l = text(legend, label, f.medium, 10, 12, C.legendText, width);
+      for (const [label2, width] of columns) {
+        const l = text(legend, label2, f.medium, 10, 12, C.legendText, width);
         l.letterSpacing = { value: 0.7, unit: "PIXELS" };
       }
       for (const r of section.rows) await drawRow(outer, r, ctx);
@@ -3959,6 +4085,399 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     text(line, r.lineHeight, f.regular, 14, 16, C.black, LINE_W);
     text(line, r.letterSpacing, f.regular, 14, 16, C.black, SPACING_W);
     text(line, r.weight, f.regular, 14, 16, C.black, WEIGHT_W);
+  }
+
+  // src/showcase.ts
+  var SECTIONS = { buttons: "Buttons", card: "Card", fields: "Form fields", alerts: "Alerts and tags" };
+  var capital = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+  function buildShowcase(spec, source) {
+    const sc = spec.showcase;
+    const variables = new Set(source.variables);
+    const styles = new Set(source.textStyles);
+    const problems = [];
+    const has = (...names) => names.every((n) => n === void 0 || variables.has(n));
+    const shadowOf = (name) => name && name !== "none" ? sc.shadows[name] : [];
+    const boxNames = (b) => [b.bg, b.border, b.borderWidth, b.radius, b.padV, b.padH, b.gap, ...b.shadow.map((s) => s.color)];
+    const platforms = [];
+    for (const platform of Object.keys(spec.textStyles.groups)) {
+      const parts = sc.textStyles[platform];
+      if (!parts) continue;
+      const full = Object.fromEntries(Object.entries(parts).map(([k, v]) => [k, `${platform}/${v}`]));
+      const found = Object.values(full).filter((n) => styles.has(n));
+      if (found.length === 0) continue;
+      if (found.length < Object.keys(full).length) {
+        const missing = Object.values(full).filter((n) => !styles.has(n));
+        problems.push(`The ${platform} showcase was not drawn: the text styles ${missing.join(", ")} are not in the file.`);
+        continue;
+      }
+      const b = sc.buttons;
+      const button2 = (row2, state) => {
+        var _a, _b, _c;
+        const border = (_a = state.border) != null ? _a : row2.border;
+        return {
+          box: {
+            bg: state.bg,
+            border,
+            borderWidth: border ? b.borderWidth : void 0,
+            radius: b.radius,
+            padV: b.paddingVertical,
+            padH: b.paddingHorizontal,
+            gap: b.gap,
+            shadow: shadowOf((_b = state.shadow) != null ? _b : row2.shadow)
+          },
+          label: { text: state.label, color: (_c = state.text) != null ? _c : row2.text, style: full[b.style] }
+        };
+      };
+      const okButton = (x) => has(...boxNames(x.box), x.label.color);
+      const buttonRows = b.rows.map((row2) => ({ name: row2.name, buttons: row2.states.map((st) => button2(row2, st)).filter(okButton) })).filter((row2) => row2.buttons.length > 0);
+      const c = sc.card;
+      const cardBox = { bg: c.bg, border: c.border, borderWidth: c.borderWidth, radius: c.radius, padV: c.padding, padH: c.padding, gap: c.gap, shadow: shadowOf(c.shadow) };
+      const cardRow = b.rows.find((r) => r.name === c.button.row);
+      const cardButton = cardRow ? button2(cardRow, __spreadProps(__spreadValues({}, cardRow.states[0]), { label: c.button.label })) : void 0;
+      const card = has(...boxNames(cardBox), c.title.color, c.body.color, c.divider) ? {
+        box: cardBox,
+        title: { text: c.title.text, color: c.title.color, style: full[c.title.style] },
+        body: { text: c.body.text, color: c.body.color, style: full[c.body.style] },
+        divider: c.divider,
+        button: cardButton && okButton(cardButton) ? cardButton : void 0
+      } : null;
+      const f = sc.fields;
+      const fields = f.states.map((st) => {
+        var _a, _b, _c, _d, _e, _f, _g;
+        const field = {
+          label: { text: st.label, color: (_a = st.labelColor) != null ? _a : f.label.color, style: full[f.label.style] },
+          box: {
+            bg: (_b = st.bg) != null ? _b : f.bg,
+            border: (_c = st.border) != null ? _c : f.border,
+            borderWidth: (_d = st.borderWidth) != null ? _d : f.borderWidth,
+            radius: f.radius,
+            padV: f.paddingVertical,
+            padH: f.paddingHorizontal,
+            gap: f.gap,
+            shadow: shadowOf((_e = st.shadow) != null ? _e : f.shadow)
+          },
+          value: { text: st.value, color: (_f = st.valueColor) != null ? _f : f.value.color, style: full[f.value.style] }
+        };
+        if (st.helper) field.helper = { text: st.helper, color: (_g = st.helperColor) != null ? _g : f.helper.color, style: full[f.helper.style] };
+        return field;
+      }).filter((x) => {
+        var _a;
+        return has(...boxNames(x.box), x.label.color, x.value.color, (_a = x.helper) == null ? void 0 : _a.color);
+      });
+      const a = sc.alerts;
+      const byRole = (s, role) => s.split("{role}").join(role);
+      const alerts = a.roles.map((role) => ({
+        box: { bg: byRole(a.bg, role), border: byRole(a.border, role), borderWidth: a.borderWidth, radius: a.radius, padV: a.padding, padH: a.padding, gap: a.gap, shadow: [] },
+        icon: byRole(a.icon, role),
+        title: { text: capital(role), color: byRole(a.title.color, role), style: full[a.title.style] },
+        body: { text: byRole(a.body.text, role), color: byRole(a.body.color, role), style: full[a.body.style] }
+      })).filter((x) => has(...boxNames(x.box), x.icon, x.title.color, x.body.color));
+      const t = sc.tags;
+      const tags = t.roles.map((role) => ({
+        box: { bg: byRole(t.bg, role), radius: t.radius, padV: t.paddingVertical, padH: t.paddingHorizontal, gap: t.gap, shadow: [] },
+        label: { text: capital(role), color: byRole(t.text, role), style: full[t.style] }
+      })).filter((x) => has(...boxNames(x.box), x.label.color));
+      platforms.push({
+        platform,
+        heading: { color: sc.panel.heading.color, style: full[sc.panel.heading.style] },
+        buttonRows,
+        card,
+        fields,
+        alerts,
+        tags
+      });
+    }
+    return {
+      page: sc.page,
+      panel: { background: sc.panel.background, padding: sc.panel.padding, gap: sc.panel.gap, sectionGap: sc.panel.sectionGap },
+      platforms,
+      problems
+    };
+  }
+  function showcaseVariables(s) {
+    const names = /* @__PURE__ */ new Set([s.panel.background, s.panel.padding, s.panel.gap, s.panel.sectionGap]);
+    const box2 = (b) => {
+      for (const n of [b.bg, b.border, b.borderWidth, b.radius, b.padV, b.padH, b.gap]) if (n) names.add(n);
+      for (const l of b.shadow) names.add(l.color);
+    };
+    for (const p of s.platforms) {
+      names.add(p.heading.color);
+      for (const row2 of p.buttonRows) for (const x of row2.buttons) {
+        box2(x.box);
+        names.add(x.label.color);
+      }
+      if (p.card) {
+        box2(p.card.box);
+        names.add(p.card.title.color);
+        names.add(p.card.body.color);
+        names.add(p.card.divider);
+        if (p.card.button) {
+          box2(p.card.button.box);
+          names.add(p.card.button.label.color);
+        }
+      }
+      for (const x of p.fields) {
+        box2(x.box);
+        names.add(x.label.color);
+        names.add(x.value.color);
+        if (x.helper) names.add(x.helper.color);
+      }
+      for (const x of p.alerts) {
+        box2(x.box);
+        names.add(x.icon);
+        names.add(x.title.color);
+        names.add(x.body.color);
+      }
+      for (const x of p.tags) {
+        box2(x.box);
+        names.add(x.label.color);
+      }
+    }
+    return [...names];
+  }
+
+  // src/showcase-figma.ts
+  var PAGE_TAG3 = "showcase-page";
+  var SHOWCASE_TAG = "showcase";
+  var PANEL_W = 720;
+  var PANEL_GAP = 40;
+  var DOT = 16;
+  var PLATFORM_NAMES = { android: "Android", ios: "iOS", web: "Web" };
+  async function drawShowcase(spec) {
+    var _a, _b, _c, _d, _e, _f, _g;
+    const collections = await figma.variables.getLocalVariableCollectionsAsync();
+    const theme = collections.find((c) => c.name === "Theme");
+    const appearance = collections.find((c) => c.name === "Appearance");
+    if (!theme || !appearance) return null;
+    const all = await figma.variables.getLocalVariablesAsync();
+    const vars = /* @__PURE__ */ new Map();
+    for (const v of all) if (v.variableCollectionId === theme.id || v.variableCollectionId === appearance.id) vars.set(v.name, v);
+    const textStyles = await figma.getLocalTextStylesAsync();
+    const styles = new Map(textStyles.map((s) => [s.name, s]));
+    const showcase = buildShowcase(spec, { variables: vars.keys(), textStyles: styles.keys() });
+    const problems = [...showcase.problems];
+    if (showcase.platforms.length === 0) return problems.length ? { page: "", panels: 0, problems } : null;
+    for (const name of [...showcaseVariables(showcase), "size/padding/md", "size/padding/2xl"]) if (!vars.has(name)) throw new Error(`Variable not found: ${name}`);
+    const load = fontLoader(problems);
+    const byId = new Map(all.map((v) => [v.id, v]));
+    const textIn = (id, modeId) => {
+      var _a2;
+      const v = id ? byId.get(id) : void 0;
+      if (!v) return null;
+      const value = (_a2 = v.valuesByMode[modeId]) != null ? _a2 : Object.values(v.valuesByMode)[0];
+      if (typeof value === "string") return value;
+      return value && typeof value === "object" && "type" in value && value.type === "VARIABLE_ALIAS" ? textIn(value.id, "") : null;
+    };
+    const used = new Set(usedStyles(showcase));
+    for (const name of used) {
+      const s = styles.get(name);
+      if (!await load(s.fontName)) throw new Error(`The font of the text style ${name} is not available.`);
+      for (const { modeId } of theme.modes) {
+        const family = textIn((_b = (_a = s.boundVariables) == null ? void 0 : _a.fontFamily) == null ? void 0 : _b.id, modeId);
+        const style = textIn((_d = (_c = s.boundVariables) == null ? void 0 : _c.fontStyle) == null ? void 0 : _d.id, modeId);
+        if (family && style) await load({ family, style });
+      }
+    }
+    const fonts = await loadFonts();
+    let page = (_e = figma.root.children.find((p) => p.getPluginData(PAGE_TAG3) === "1")) != null ? _e : figma.root.children.find((p) => p.name === showcase.page);
+    if (!page) {
+      page = figma.createPage();
+      page.name = showcase.page;
+    }
+    page.setPluginData(PAGE_TAG3, "1");
+    await page.loadAsync();
+    const old = page.children.filter((n) => n.getPluginData(SHOWCASE_TAG) !== "");
+    const x = old.length ? Math.min(...old.map((n) => n.x)) : page.children.length ? Math.max(...page.children.map((n) => n.x + n.width)) + 200 : 0;
+    const y = old.length ? Math.min(...old.map((n) => n.y)) : 0;
+    const ctx = { vars, styles };
+    let outer = null;
+    let panels = 0;
+    try {
+      outer = stack(page, "VERTICAL", { name: "Components showcase", gap: 64, pad: [56, 56, 56, 56] });
+      outer.fills = [solid(C.white)];
+      outer.cornerRadius = 32;
+      text(outer, "Components showcase", fonts.bold, 64, null, C.black);
+      for (const p of showcase.platforms) {
+        const block = stack(outer, "VERTICAL", { name: (_f = PLATFORM_NAMES[p.platform]) != null ? _f : p.platform, gap: 24 });
+        text(block, (_g = PLATFORM_NAMES[p.platform]) != null ? _g : p.platform, fonts.bold, 32, null, C.black);
+        const row2 = stack(block, "HORIZONTAL", { name: "Panels", gap: PANEL_GAP });
+        for (const t of theme.modes) {
+          for (const a of appearance.modes) {
+            const column = stack(row2, "VERTICAL", { name: `${t.name} ${a.name}`, gap: 12 });
+            const label2 = theme.modes.length > 1 ? `${t.name} \xB7 ${a.name}` : a.name;
+            text(column, label2, fonts.medium, 16, 20, C.muted);
+            const panel = await drawPanel(column, showcase, p, ctx);
+            panel.setExplicitVariableModeForCollection(theme, t.modeId);
+            panel.setExplicitVariableModeForCollection(appearance, a.modeId);
+            panels++;
+          }
+        }
+      }
+      outer.setPluginData(SHOWCASE_TAG, "1");
+      outer.x = x;
+      outer.y = y;
+    } catch (e) {
+      if (outer && !outer.removed) outer.remove();
+      throw e;
+    }
+    for (const n of old) n.remove();
+    return { page: page.name, panels, problems: [...new Set(problems)] };
+  }
+  function usedStyles(s) {
+    const out = [];
+    for (const p of s.platforms) {
+      out.push(p.heading.style);
+      for (const row2 of p.buttonRows) for (const b of row2.buttons) out.push(b.label.style);
+      if (p.card) out.push(p.card.title.style, p.card.body.style, ...p.card.button ? [p.card.button.label.style] : []);
+      for (const f of p.fields) out.push(f.label.style, f.value.style, ...f.helper ? [f.helper.style] : []);
+      for (const a of p.alerts) out.push(a.title.style, a.body.style);
+      for (const t of p.tags) out.push(t.label.style);
+    }
+    return out;
+  }
+  async function drawPanel(parent, s, p, ctx) {
+    const panel = frame(parent, "Panel", "VERTICAL");
+    panel.resize(PANEL_W, 1);
+    panel.layoutSizingHorizontal = "FIXED";
+    panel.layoutSizingVertical = "HUG";
+    panel.cornerRadius = 24;
+    panel.clipsContent = true;
+    panel.fills = [paint(ctx, s.panel.background)];
+    bindNumber(panel, ["paddingTop", "paddingBottom", "paddingLeft", "paddingRight"], ctx, s.panel.padding);
+    bindNumber(panel, ["itemSpacing"], ctx, s.panel.gap);
+    const section = async (name) => {
+      const sec = frame(panel, name, "VERTICAL");
+      sec.layoutSizingHorizontal = "FILL";
+      bindNumber(sec, ["itemSpacing"], ctx, s.panel.sectionGap);
+      await label(sec, __spreadValues({ text: name }, p.heading), ctx);
+      return sec;
+    };
+    if (p.buttonRows.length) {
+      const sec = await section(SECTIONS.buttons);
+      for (const row2 of p.buttonRows) {
+        const line = frame(sec, row2.name, "HORIZONTAL");
+        bindNumber(line, ["itemSpacing"], ctx, "size/padding/md");
+        for (const b of row2.buttons) await button(line, b.box, b.label, ctx);
+      }
+    }
+    if (p.card) {
+      const sec = await section(SECTIONS.card);
+      const c = p.card;
+      const card = box(sec, "Card", "VERTICAL", c.box, ctx);
+      card.resize(360, 1);
+      card.layoutSizingHorizontal = "FIXED";
+      card.layoutSizingVertical = "HUG";
+      (await label(card, c.title, ctx)).layoutSizingHorizontal = "FILL";
+      const body = await label(card, c.body, ctx);
+      body.layoutSizingHorizontal = "FILL";
+      const line = figma.createFrame();
+      card.appendChild(line);
+      line.name = "Divider";
+      line.resize(10, 1);
+      line.layoutSizingHorizontal = "FILL";
+      line.fills = [paint(ctx, c.divider)];
+      if (c.button) await button(card, c.button.box, c.button.label, ctx);
+    }
+    if (p.fields.length) {
+      const sec = await section(SECTIONS.fields);
+      for (let i = 0; i < p.fields.length; i += 2) {
+        const line = frame(sec, "Fields", "HORIZONTAL");
+        line.layoutSizingHorizontal = "FILL";
+        bindNumber(line, ["itemSpacing"], ctx, "size/padding/2xl");
+        for (const f of p.fields.slice(i, i + 2)) {
+          const field = frame(line, f.label.text, "VERTICAL");
+          field.layoutSizingHorizontal = "FILL";
+          bindNumber(field, ["itemSpacing"], ctx, f.box.gap);
+          await label(field, f.label, ctx);
+          const input = box(field, "Input", "HORIZONTAL", f.box, ctx);
+          input.layoutSizingHorizontal = "FILL";
+          (await label(input, f.value, ctx)).layoutSizingHorizontal = "FILL";
+          if (f.helper) (await label(field, f.helper, ctx)).layoutSizingHorizontal = "FILL";
+        }
+      }
+    }
+    if (p.alerts.length || p.tags.length) {
+      const sec = await section(SECTIONS.alerts);
+      for (const a of p.alerts) {
+        const alert = box(sec, a.title.text, "HORIZONTAL", a.box, ctx);
+        alert.layoutSizingHorizontal = "FILL";
+        alert.counterAxisAlignItems = "MIN";
+        const dot = figma.createEllipse();
+        alert.appendChild(dot);
+        dot.name = "Icon";
+        dot.resize(DOT, DOT);
+        dot.fills = [paint(ctx, a.icon)];
+        const words = frame(alert, "Text", "VERTICAL");
+        words.layoutSizingHorizontal = "FILL";
+        bindNumber(words, ["itemSpacing"], ctx, a.box.gap);
+        (await label(words, a.title, ctx)).layoutSizingHorizontal = "FILL";
+        (await label(words, a.body, ctx)).layoutSizingHorizontal = "FILL";
+      }
+      if (p.tags.length) {
+        const line = frame(sec, "Tags", "HORIZONTAL");
+        bindNumber(line, ["itemSpacing"], ctx, p.tags[0].box.gap);
+        for (const t of p.tags) {
+          const tag = box(line, t.label.text, "HORIZONTAL", t.box, ctx);
+          await label(tag, t.label, ctx);
+        }
+      }
+    }
+    return panel;
+  }
+  function frame(parent, name, dir) {
+    const f = figma.createFrame();
+    parent.appendChild(f);
+    f.name = name;
+    f.layoutMode = dir;
+    f.primaryAxisSizingMode = "AUTO";
+    f.counterAxisSizingMode = "AUTO";
+    f.fills = [];
+    f.clipsContent = false;
+    return f;
+  }
+  function box(parent, name, dir, b, ctx) {
+    const f = frame(parent, name, dir);
+    f.counterAxisAlignItems = "CENTER";
+    if (b.bg) f.fills = [paint(ctx, b.bg)];
+    if (b.border && b.borderWidth) {
+      f.strokes = [paint(ctx, b.border)];
+      f.strokeAlign = "INSIDE";
+      bindNumber(f, ["strokeTopWeight", "strokeBottomWeight", "strokeLeftWeight", "strokeRightWeight"], ctx, b.borderWidth);
+    }
+    bindNumber(f, ["topLeftRadius", "topRightRadius", "bottomLeftRadius", "bottomRightRadius"], ctx, b.radius);
+    bindNumber(f, ["paddingTop", "paddingBottom"], ctx, b.padV);
+    bindNumber(f, ["paddingLeft", "paddingRight"], ctx, b.padH);
+    bindNumber(f, ["itemSpacing"], ctx, b.gap);
+    if (b.shadow.length) {
+      f.effects = b.shadow.map((l) => {
+        const base = { color: { r: 0, g: 0, b: 0, a: 0.1 }, offset: { x: l.x, y: l.y }, radius: l.blur, spread: l.spread, visible: true, blendMode: "NORMAL" };
+        const effect = l.type === "DROP_SHADOW" ? __spreadProps(__spreadValues({}, base), { type: "DROP_SHADOW", showShadowBehindNode: false }) : __spreadProps(__spreadValues({}, base), { type: "INNER_SHADOW" });
+        return figma.variables.setBoundVariableForEffect(effect, "color", ctx.vars.get(l.color));
+      });
+    }
+    return f;
+  }
+  async function button(parent, b, l, ctx) {
+    const f = box(parent, l.text, "HORIZONTAL", b, ctx);
+    await label(f, l, ctx);
+    return f;
+  }
+  async function label(parent, l, ctx) {
+    const style = ctx.styles.get(l.style);
+    const t = figma.createText();
+    parent.appendChild(t);
+    t.fontName = style.fontName;
+    t.characters = l.text;
+    await t.setTextStyleIdAsync(style.id);
+    t.fills = [paint(ctx, l.color)];
+    return t;
+  }
+  function paint(ctx, name) {
+    return figma.variables.setBoundVariableForPaint({ type: "SOLID", color: { r: 0, g: 0, b: 0 } }, "color", ctx.vars.get(name));
+  }
+  function bindNumber(node, fields, ctx, name) {
+    const v = ctx.vars.get(name);
+    for (const field of fields) node.setBoundVariable(field, v);
   }
 
   // src/modes-figma.ts
@@ -4224,6 +4743,9 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
         const textTables = await drawTextTables();
         summary.textTablesPage = textTables.page;
         summary.problems.push(...textTables.problems);
+        const showcase = await drawShowcaseSafely();
+        summary.showcasePage = showcase.page;
+        summary.problems.push(...showcase.problems);
         summary.problems = [...new Set(summary.problems)];
         figma.root.setPluginData(FILE_INPUTS, JSON.stringify(msg.inputs));
       }
@@ -4284,6 +4806,15 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
       return { problems: [`Text style tables were not drawn: ${e instanceof Error ? e.message : String(e)}`] };
     }
   }
+  async function drawShowcaseSafely() {
+    var _a;
+    try {
+      const drawn = await drawShowcase(tokens_default);
+      return { page: (drawn == null ? void 0 : drawn.page) || void 0, problems: (_a = drawn == null ? void 0 : drawn.problems) != null ? _a : [] };
+    } catch (e) {
+      return { problems: [`The components showcase was not drawn: ${e instanceof Error ? e.message : String(e)}`] };
+    }
+  }
   async function updateTablesOnly() {
     try {
       const source = await readLiveVariables();
@@ -4295,7 +4826,9 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
       }
       const result = await drawColorTables(buildTables(tokens_default, source), buildColorMaps(source));
       const textTables = await drawTextTables();
-      figma.ui.postMessage({ type: "tables-result", page: result.page, tables: result.tables, missing, textTables: textTables.page, problems: textTables.problems });
+      const showcase = await drawShowcaseSafely();
+      const problems = [.../* @__PURE__ */ new Set([...textTables.problems, ...showcase.problems])];
+      figma.ui.postMessage({ type: "tables-result", page: result.page, tables: result.tables, missing, textTables: textTables.page, showcase: showcase.page, problems });
       figma.notify("Tables updated.");
     } catch (e) {
       sendFailure("tables", e);
