@@ -58,7 +58,7 @@ This is also in the Edit tab.
 
 A color mode, also called an appearance, is a version of the theme's colors. Light is always there, and Dark can be removed. You can also add your own, based on Light or Dark.
 
-Each one has its own canvas color and text fill, which sets how strong the bolder text and icons are. Each card shows its real colors, taken from the first theme, with a preview of its text.
+Each one has its own canvas color and text fill, which sets how strong the main text and icons are. Each card shows its real colors, taken from the first theme, with a preview of its text.
 
 If you add a theme or color mode without typing a name, it is called Custom theme or Custom appearance, then Custom theme 2, Custom appearance 2, and so on.
 
@@ -101,3 +101,7 @@ The Export tab exports tokens for developers. It changes nothing in your file.
 ## For developers
 
 To change the plugin's code, see [DEVELOPMENT.md](DEVELOPMENT.md).
+
+## License
+
+Tokenseed is released under the [MIT License](LICENSE). The fonts embedded in the window, IBM Plex Sans and JetBrains Mono, keep their own license, the SIL Open Font License (see [ui-assets/fonts](ui-assets/fonts)).

@@ -22,7 +22,7 @@
 
   // spec/tokens.json
   var tokens_default = {
-    version: "1.42.0",
+    version: "1.43.0",
     description: "Source of truth for the design foundations specification (foundations-spec.md). Palette HEX values are user inputs and palette names come from primitives.paletteNaming; this file defines the rules, inputs, Theme mappings, alpha tokens, Appearance mappings, and ColorScheme mappings.",
     collections: {
       Primitives: { modes: ["Default"] },
@@ -682,7 +682,7 @@
       },
       contrastCanvas: "color/elevation/surface/canvas/default",
       order: {
-        description: "Order in which Appearance variables are created (and so listed in Figma) and drawn in the tables. Groups follow categories. Inside a group, sub-groups keep their order of first appearance in appearance.tokens, so appearance.tokens lists them in the order to generate: the group's default (color/text/default, color/icon/default, color/border/default, with its subtle or strong variant), then the tokens that name no role, then neutral, brand, selected, success, danger, warning, info. A token directly under its group, such as color/border/danger, counts as a sub-group of its own. The others belong to their Figma group, so color/text/default is listed with color/text/subtle. A token nested under another token belongs to that token's sub-group. Inside a sub-group, tokens follow emphasis, and tokens without an emphasis come after them in their appearance.tokens order.",
+        description: "Order in which Appearance variables are created (and so listed in Figma) and drawn in the tables. Groups follow categories. Inside a group, sub-groups keep their order of first appearance in appearance.tokens, so appearance.tokens lists them in the order to generate: the group's default (color/text/default, color/icon/default, color/border/default, with its subtle or strong variant), then the tokens that name no role, then neutral, brand, selected, success, danger, warning, info. A token directly under its group, such as color/icon/danger, counts as a sub-group of its own. The others belong to their Figma group, so color/text/default is listed with color/text/subtle. A token nested under another token belongs to that token's sub-group. Inside a sub-group, tokens follow emphasis, and tokens without an emphasis come after them in their appearance.tokens order.",
         categories: ["elevation", "bg", "text", "border", "icon"],
         emphasis: ["default", "strong", "subtle", "bolder", "bold", "accent", "soft", "softer", "softest"]
       },
@@ -727,22 +727,10 @@
         customRoleFollowingTokens: ["color/bg/{role}/softest", "color/bg/{role}/softer", "color/bg/{role}/soft"]
       },
       textFill: {
-        description: "The step of the strongest text and icons of an appearance: color/text/default, color/icon/default, and the strong text of every color role. The values in appearance.tokens are for the default steps (inputs.lightTextFillStep.default and inputs.darkTextFillStep.default). With another step, every token below uses that step in that mode, in its own color family. Only neutral has black and white: every other family uses the step in stepsWithoutColor. The other text and icon tokens (color/text/subtle, color/text/{role}/default) and color/bg/neutral/bolder do not change. ColorScheme tokens with sameAs follow these tokens as usual.",
-        tokens: [
-          "color/icon/brand/strong",
-          "color/icon/default",
-          "color/text/brand/strong",
-          "color/text/danger/strong",
-          "color/text/info/strong",
-          "color/text/default",
-          "color/text/selected/strong",
-          "color/text/success/strong",
-          "color/text/warning/strong"
-        ],
-        customRoleTokens: ["color/text/{role}/strong"],
+        description: "The step of the main text and icons of an appearance: color/text/default and color/icon/default. The values in appearance.tokens are for the default steps (inputs.lightTextFillStep.default and inputs.darkTextFillStep.default). With another step, both tokens use that neutral step in that mode. No other text or icon token changes, including the strong text of the color roles, except the fixed tokens below. ColorScheme tokens with sameAs follow these tokens as usual.",
+        tokens: ["color/icon/default", "color/text/default"],
         fixedTokens: { "color/text/fixed/dark": "Light", "color/text/fixed/light": "Dark", "color/icon/fixed/dark": "Light", "color/icon/fixed/light": "Dark" },
-        fixedTokensRule: "Each fixed token is the same Theme token as color/text/default (for icons, color/icon/default) in the named base mode, and keeps it in every mode: it uses the text fill step of that base (inputs.lightTextFillStep or inputs.darkTextFillStep), not the step of the mode it is in.",
-        stepsWithoutColor: { black: 950, white: 50 }
+        fixedTokensRule: "Each fixed token is the same Theme token as color/text/default (for icons, color/icon/default) in the named base mode, and keeps it in every mode: it uses the text fill step of that base (inputs.lightTextFillStep or inputs.darkTextFillStep), not the step of the mode it is in."
       },
       lightCanvas: {
         description: "The Light mode values in appearance.tokens are for the default canvas (inputs.lightCanvasStep.default, white). With canvas 50, canvasTokens use color/neutral/50 in Light, and the tokens in valuesByStep.50 take the listed values. No other token changes, and the contrast checks are unchanged.",
@@ -764,9 +752,10 @@
           "color/bg/{role}/soft": { Light: "color/{role}/150", Dark: "color/{role}/800" },
           "color/bg/{role}/softer": { Light: "color/{role}/100", Dark: "color/{role}/850" },
           "color/bg/{role}/softest": { Light: "color/{role}/50", Dark: "color/{role}/900" },
-          "color/text/{role}/strong": { Light: "color/{role}/900", Dark: "color/{role}/50" },
+          "color/text/{role}/strong": { Light: "color/{role}/600", Dark: "color/{role}/200" },
           "color/text/{role}/default": { Light: "color/{role}/500", Dark: "color/{role}/300" },
-          "color/border/{role}": { Light: "color/{role}/300", Dark: "color/{role}/500" },
+          "color/border/{role}/default": { Light: "color/{role}/300", Dark: "color/{role}/500" },
+          "color/border/{role}/strong": { Light: "color/{role}/400", Dark: "color/{role}/400" },
           "color/icon/{role}": { Light: "color/{role}/500", Dark: "color/{role}/300" }
         },
         contrastRequired: [
@@ -803,11 +792,106 @@
           "color/border/brand/heavy": "color/border/brand/strong",
           "color/elevation/surface/canvas": "color/elevation/surface/canvas/default",
           "color/elevation/surface/overlay": "color/elevation/surface/overlay/default",
-          "color/bg/action": "color/bg/action/secondary/default"
+          "color/bg/action": "color/bg/action/secondary/default",
+          "color/border/success": "color/border/success/default",
+          "color/border/danger": "color/border/danger/default",
+          "color/border/warning": "color/border/warning/default",
+          "color/border/info": "color/border/info/default"
         },
-        customRoleTokens: { "color/text/{role}/bold": "color/text/{role}/default", "color/text/{role}/bolder": "color/text/{role}/strong" }
+        customRoleTokens: { "color/text/{role}/bold": "color/text/{role}/default", "color/text/{role}/bolder": "color/text/{role}/strong", "color/border/{role}": "color/border/{role}/default" }
+      },
+      descriptions: {
+        description: "What each Appearance token is for. The plugin writes it as the Figma variable's description. roleTokens are for every status role and custom role, with {role} replaced by the role name.",
+        tokens: {
+          "color/elevation/shadow/card": "Shadow under cards. Transparent in Dark.",
+          "color/elevation/shadow/convex/top": "Light top edge of raised elements, such as buttons.",
+          "color/elevation/shadow/convex/bottom": "Shadow under raised elements, such as buttons.",
+          "color/elevation/shadow/concave/top": "Inner top shadow of sunken elements, such as fields.",
+          "color/elevation/shadow/concave/bottom": "Light bottom edge of sunken elements, such as fields.",
+          "color/elevation/surface/canvas/default": "Main page background.",
+          "color/elevation/surface/canvas/deep": "Page area one step deeper than the canvas.",
+          "color/elevation/surface/canvas/deeper": "Page area two steps deeper than the canvas.",
+          "color/elevation/surface/menu": "Menus and dropdowns. Colored text on it uses the strong variant.",
+          "color/elevation/surface/overlay/default": "Dialogs, sheets, and other layers above the page.",
+          "color/elevation/surface/overlay/deep": "Area inside an overlay, one step deeper.",
+          "color/elevation/surface/overlay/deeper": "Area inside an overlay, two steps deeper.",
+          "color/elevation/surface/raised": "Surface raised above the canvas. Colored text on it uses the strong variant.",
+          "color/elevation/surface/scrim": "Layer that covers the page behind an overlay.",
+          "color/bg/base": "Page background, the same color as the canvas.",
+          "color/bg/container": "Background of cards and other containers.",
+          "color/bg/disabled": "Background of disabled elements, such as buttons and fields.",
+          "color/bg/input": "Background of form fields.",
+          "color/bg/action/brand/default": "Primary button background. Text and icons on it use inverse.",
+          "color/bg/action/brand/hover": "Primary button background on hover.",
+          "color/bg/action/brand/pressed": "Primary button background while pressed.",
+          "color/bg/action/secondary/default": "Secondary button background. Text on it uses text/default.",
+          "color/bg/action/secondary/hover": "Secondary button background on hover.",
+          "color/bg/action/secondary/pressed": "Secondary button background while pressed.",
+          "color/bg/action/ghost/hover": "See-through hover background for ghost buttons and list rows. Colored text on it uses the strong variant.",
+          "color/bg/action/ghost/pressed": "See-through pressed background for ghost buttons and list rows. Colored text on it uses the strong variant.",
+          "color/bg/action/danger/default": "Background of buttons for destructive actions. Text and icons on it use inverse.",
+          "color/bg/action/danger/hover": "Destructive button background on hover.",
+          "color/bg/action/danger/pressed": "Destructive button background while pressed.",
+          "color/bg/neutral/bolder": "Strongest neutral background. Text and icons on it use inverse.",
+          "color/bg/neutral/soft": "Gray background, the strongest of the three tints. Colored text on it uses the strong variant.",
+          "color/bg/neutral/softer": "Gray background, the middle of the three tints. Colored text on it uses the strong variant.",
+          "color/bg/neutral/softest": "Gray background, the faintest of the three tints. Colored text on it uses the strong variant.",
+          "color/bg/brand/accent": "Brand color for graphic elements. Not for backgrounds with text.",
+          "color/bg/brand/bold": "Solid brand background. Text and icons on it use inverse.",
+          "color/bg/brand/soft": "Tinted brand background, the strongest of three. Text on it uses text/brand/strong.",
+          "color/bg/brand/softer": "Tinted brand background, the middle of three. Text on it uses text/brand/strong.",
+          "color/bg/brand/softest": "Tinted brand background, the faintest of three. Text on it uses text/brand/strong.",
+          "color/bg/selected/accent": "Graphic emphasis on selected elements. Not for backgrounds with text.",
+          "color/bg/selected/bold": "Solid background of selected elements. Text and icons on it use inverse.",
+          "color/bg/selected/soft": "Tinted background of selected elements, the strongest of three. Text on it uses text/selected/strong.",
+          "color/bg/selected/softer": "Tinted background of selected elements, the middle of three. Text on it uses text/selected/strong.",
+          "color/bg/selected/softest": "Tinted background of selected elements, the faintest of three. Text on it uses text/selected/strong.",
+          "color/text/default": "Main text on the canvas and neutral surfaces. Not for colored backgrounds.",
+          "color/text/subtle": "Secondary text, such as captions, help text, and placeholders in fields.",
+          "color/text/disabled": "Text of disabled elements.",
+          "color/text/inverse": "Text on solid colors, such as primary and danger buttons.",
+          "color/text/link": "Links in text.",
+          "color/text/fixed/dark": "Dark text that stays the same in every appearance.",
+          "color/text/fixed/light": "Light text that stays the same in every appearance.",
+          "color/text/brand/default": "Brand text on the canvas, cards, overlays, and fields.",
+          "color/text/brand/strong": "Brand text on tinted backgrounds, and on raised, menu, and deep surfaces.",
+          "color/text/selected/default": "Text of selected elements on the canvas, cards, overlays, and fields.",
+          "color/text/selected/strong": "Text of selected elements on tinted backgrounds, and on raised, menu, and deep surfaces.",
+          "color/border/default": "Main neutral border, for cards and dividers.",
+          "color/border/strong": "Neutral border with more contrast.",
+          "color/border/disabled": "Border of disabled elements.",
+          "color/border/input/default": "Border of form fields, strong enough to show where the field is.",
+          "color/border/input/hover": "Border of form fields on hover.",
+          "color/border/focus": "Border of a focused field, or the ring around a focused button, with a 2px gap.",
+          "color/border/inverse": "Border in the opposite color of the main text.",
+          "color/border/brand/default": "Decorative brand border.",
+          "color/border/brand/strong": "Brand border with more contrast.",
+          "color/border/selected": "Border of selected elements.",
+          "color/icon/default": "Main icons on the canvas and neutral surfaces.",
+          "color/icon/subtle": "Secondary icons.",
+          "color/icon/disabled": "Icons of disabled elements.",
+          "color/icon/inverse": "Icons on solid colors, such as primary and danger buttons.",
+          "color/icon/fixed/dark": "Dark icons that stay the same in every appearance.",
+          "color/icon/fixed/light": "Light icons that stay the same in every appearance.",
+          "color/icon/brand/default": "Brand icons on the canvas, cards, overlays, and fields.",
+          "color/icon/brand/strong": "Brand icons next to text/brand/strong, such as on tinted backgrounds.",
+          "color/icon/brand/accent": "Brand color for decorative icons."
+        },
+        roleTokens: {
+          "color/bg/{role}/bold": "Solid {role} background. Text and icons on it use inverse.",
+          "color/bg/{role}/soft": "Tinted {role} background, the strongest of three. Text on it uses text/{role}/strong.",
+          "color/bg/{role}/softer": "Tinted {role} background, such as an alert or a tag. Text on it uses text/{role}/strong.",
+          "color/bg/{role}/softest": "Tinted {role} background, the faintest of three. Text on it uses text/{role}/strong.",
+          "color/text/{role}/default": "Text in the {role} color, on the canvas, cards, overlays, and fields.",
+          "color/text/{role}/strong": "Text in the {role} color, on tinted backgrounds and on raised, menu, and deep surfaces.",
+          "color/border/{role}/default": "Decorative {role} border, such as around an alert.",
+          "color/border/{role}/strong": "Border in the {role} color that people must notice, such as on a field.",
+          "color/icon/{role}": "Icons in the {role} color, such as in an alert."
+        }
       },
       alphaDependentTokens: [
+        "color/bg/action/ghost/hover",
+        "color/bg/action/ghost/pressed",
         "color/bg/disabled",
         "color/border/brand/default",
         "color/border/disabled",
@@ -841,14 +925,16 @@
         "color/bg/disabled": { Light: "color/neutral/alpha/black/a12", Dark: "color/neutral/alpha/white/a16" },
         "color/bg/input": { Light: "color/neutral/white", Dark: "color/neutral/850" },
         "color/bg/action/brand/default": { Light: "color/brand/500", Dark: "color/brand/300" },
-        "color/bg/action/brand/hover": { Light: "color/brand/600", Dark: "color/brand/400" },
-        "color/bg/action/brand/pressed": { Light: "color/brand/700", Dark: "color/brand/500" },
+        "color/bg/action/brand/hover": { Light: "color/brand/600", Dark: "color/brand/200" },
+        "color/bg/action/brand/pressed": { Light: "color/brand/700", Dark: "color/brand/150" },
         "color/bg/action/secondary/default": { Light: "color/neutral/white", Dark: "color/neutral/850" },
         "color/bg/action/secondary/hover": { Light: "color/neutral/50", Dark: "color/neutral/800" },
         "color/bg/action/secondary/pressed": { Light: "color/neutral/100", Dark: "color/neutral/700" },
+        "color/bg/action/ghost/hover": { Light: "color/neutral/alpha/black/a04", Dark: "color/neutral/alpha/white/a08" },
+        "color/bg/action/ghost/pressed": { Light: "color/neutral/alpha/black/a08", Dark: "color/neutral/alpha/white/a12" },
         "color/bg/action/danger/default": { Light: "color/danger/500", Dark: "color/danger/300" },
-        "color/bg/action/danger/hover": { Light: "color/danger/600", Dark: "color/danger/400" },
-        "color/bg/action/danger/pressed": { Light: "color/danger/700", Dark: "color/danger/500" },
+        "color/bg/action/danger/hover": { Light: "color/danger/600", Dark: "color/danger/200" },
+        "color/bg/action/danger/pressed": { Light: "color/danger/700", Dark: "color/danger/150" },
         "color/bg/neutral/bolder": { Light: "color/neutral/700", Dark: "color/neutral/150" },
         "color/bg/neutral/soft": { Light: "color/neutral/150", Dark: "color/neutral/800" },
         "color/bg/neutral/softer": { Light: "color/neutral/100", Dark: "color/neutral/850" },
@@ -887,37 +973,43 @@
         "color/text/fixed/dark": { Light: "color/neutral/900", Dark: "color/neutral/900" },
         "color/text/fixed/light": { Light: "color/neutral/white", Dark: "color/neutral/white" },
         "color/text/brand/default": { Light: "color/brand/500", Dark: "color/brand/300" },
-        "color/text/brand/strong": { Light: "color/brand/900", Dark: "color/brand/50" },
+        "color/text/brand/strong": { Light: "color/brand/600", Dark: "color/brand/200" },
         "color/text/selected/default": { Light: "color/brand/500", Dark: "color/brand/300" },
-        "color/text/selected/strong": { Light: "color/brand/900", Dark: "color/brand/50" },
+        "color/text/selected/strong": { Light: "color/brand/600", Dark: "color/brand/200" },
         "color/text/success/default": { Light: "color/success/500", Dark: "color/success/300" },
-        "color/text/success/strong": { Light: "color/success/900", Dark: "color/success/50" },
+        "color/text/success/strong": { Light: "color/success/600", Dark: "color/success/200" },
         "color/text/danger/default": { Light: "color/danger/500", Dark: "color/danger/300" },
-        "color/text/danger/strong": { Light: "color/danger/900", Dark: "color/danger/50" },
+        "color/text/danger/strong": { Light: "color/danger/600", Dark: "color/danger/200" },
         "color/text/warning/default": { Light: "color/warning/500", Dark: "color/warning/300" },
-        "color/text/warning/strong": { Light: "color/warning/900", Dark: "color/warning/50" },
+        "color/text/warning/strong": { Light: "color/warning/600", Dark: "color/warning/200" },
         "color/text/info/default": { Light: "color/info/500", Dark: "color/info/300" },
-        "color/text/info/strong": { Light: "color/info/900", Dark: "color/info/50" },
+        "color/text/info/strong": { Light: "color/info/600", Dark: "color/info/200" },
         "color/border/default": { Light: "color/neutral/alpha/black/a16", Dark: "color/neutral/alpha/white/a16" },
         "color/border/strong": { Light: "color/neutral/400", Dark: "color/neutral/400" },
         "color/border/disabled": { Light: "color/neutral/alpha/black/a12", Dark: "color/neutral/alpha/white/a08" },
+        "color/border/input/default": { Light: "color/neutral/400", Dark: "color/neutral/400" },
+        "color/border/input/hover": { Light: "color/neutral/500", Dark: "color/neutral/300" },
         "color/border/focus": { Light: "color/brand/500", Dark: "color/brand/400" },
         "color/border/inverse": { Light: "color/neutral/white", Dark: "color/neutral/950" },
         "color/border/brand/default": { Light: "color/brand/alpha/a36", Dark: "color/brand/alpha/a36" },
         "color/border/brand/strong": { Light: "color/brand/400", Dark: "color/brand/400" },
         "color/border/selected": { Light: "color/brand/400", Dark: "color/brand/400" },
-        "color/border/success": { Light: "color/success/300", Dark: "color/success/500" },
-        "color/border/danger": { Light: "color/danger/300", Dark: "color/danger/500" },
-        "color/border/warning": { Light: "color/warning/300", Dark: "color/warning/500" },
-        "color/border/info": { Light: "color/info/300", Dark: "color/info/500" },
+        "color/border/success/default": { Light: "color/success/300", Dark: "color/success/500" },
+        "color/border/success/strong": { Light: "color/success/400", Dark: "color/success/400" },
+        "color/border/danger/default": { Light: "color/danger/300", Dark: "color/danger/500" },
+        "color/border/danger/strong": { Light: "color/danger/400", Dark: "color/danger/400" },
+        "color/border/warning/default": { Light: "color/warning/300", Dark: "color/warning/500" },
+        "color/border/warning/strong": { Light: "color/warning/400", Dark: "color/warning/400" },
+        "color/border/info/default": { Light: "color/info/300", Dark: "color/info/500" },
+        "color/border/info/strong": { Light: "color/info/400", Dark: "color/info/400" },
         "color/icon/default": { Light: "color/neutral/900", Dark: "color/neutral/white" },
         "color/icon/subtle": { Light: "color/neutral/500", Dark: "color/neutral/300" },
         "color/icon/disabled": { Light: "color/neutral/alpha/black/a24", Dark: "color/neutral/alpha/white/a16" },
-        "color/icon/inverse": { Light: "color/neutral/white", Dark: "color/neutral/950" },
+        "color/icon/inverse": { Light: "color/neutral/white", Dark: "color/neutral/900" },
         "color/icon/fixed/dark": { Light: "color/neutral/900", Dark: "color/neutral/900" },
         "color/icon/fixed/light": { Light: "color/neutral/white", Dark: "color/neutral/white" },
         "color/icon/brand/default": { Light: "color/brand/500", Dark: "color/brand/300" },
-        "color/icon/brand/strong": { Light: "color/brand/900", Dark: "color/brand/50" },
+        "color/icon/brand/strong": { Light: "color/brand/600", Dark: "color/brand/200" },
         "color/icon/brand/accent": { Light: "color/brand/400", Dark: "color/brand/400" },
         "color/icon/success": { Light: "color/success/500", Dark: "color/success/300" },
         "color/icon/danger": { Light: "color/danger/500", Dark: "color/danger/300" },
@@ -929,6 +1021,9 @@
         { text: "color/text/default", background: "color/elevation/surface/canvas/default", minimum: 7 },
         { text: "color/text/brand/default", background: "color/elevation/surface/canvas/default", minimum: 4.5 },
         { text: "color/text/brand/strong", background: "color/elevation/surface/canvas/default", minimum: 7 },
+        { text: "color/text/brand/strong", background: "color/bg/brand/softest", minimum: 7 },
+        { text: "color/text/brand/strong", background: "color/bg/brand/softer", minimum: 7 },
+        { text: "color/text/brand/strong", background: "color/bg/brand/soft", minimum: 4.5 },
         { text: "color/text/danger/default", background: "color/elevation/surface/canvas/default", minimum: 4.5 },
         { text: "color/text/danger/strong", background: "color/elevation/surface/canvas/default", minimum: 7 },
         { text: "color/text/info/default", background: "color/elevation/surface/canvas/default", minimum: 4.5 },
@@ -946,6 +1041,8 @@
         { text: "color/icon/success", background: "color/elevation/surface/canvas/default", minimum: 3 },
         { text: "color/icon/warning", background: "color/elevation/surface/canvas/default", minimum: 3 },
         { text: "color/border/focus", background: "color/elevation/surface/canvas/default", minimum: 3 },
+        { text: "color/border/input/default", background: "color/elevation/surface/canvas/default", minimum: 3, check: "contrast_target" },
+        { text: "color/border/input/default", background: "color/bg/input", minimum: 3, check: "contrast_target" },
         { text: "color/text/inverse", background: "color/bg/action/brand/default", minimum: 4.5 },
         { text: "color/text/inverse", background: "color/bg/action/brand/hover", minimum: 4.5, check: "contrast_target" },
         { text: "color/text/inverse", background: "color/bg/action/brand/pressed", minimum: 4.5, check: "contrast_target" },
@@ -955,10 +1052,22 @@
       ],
       statusPairings: {
         roles: ["danger", "success", "warning", "info"],
+        description: "Contrast checks on the colored backgrounds of each status role and custom role. Text on color/bg/{role}/softest, softer, and soft uses color/text/{role}/strong, never color/text/default: textStrong is its minimum contrast on each. Colored text also uses color/text/{role}/strong on the neutral surfaces in strongTextSurfaces, which share those steps; this is a usage rule, not a check that can stop generation. text and icon are the minimums for color/text/{role}/default and color/icon/{role} on each background in backgrounds.",
         backgrounds: ["softer"],
         text: 4.5,
-        "text/strong": 7,
-        icon: 3
+        icon: 3,
+        strongTextSurfaces: [
+          "color/bg/neutral/softest",
+          "color/bg/neutral/softer",
+          "color/bg/neutral/soft",
+          "color/elevation/surface/canvas/deep",
+          "color/elevation/surface/canvas/deeper",
+          "color/elevation/surface/menu",
+          "color/elevation/surface/raised",
+          "color/elevation/surface/overlay/deep",
+          "color/elevation/surface/overlay/deeper"
+        ],
+        textStrong: { softest: 7, softer: 7, soft: 4.5 }
       }
     },
     colorScheme: {
@@ -1047,7 +1156,7 @@
         { name: "outline", group: "outline", kind: "line", sameAs: "color/border/strong", description: "Subtle boundary color that adds contrast for accessibility." },
         { name: "outlineVariant", group: "outline", kind: "line", sameAs: "color/border/default", description: "Decorative boundary color, where strong contrast is not needed." },
         { name: "scrim", group: "outline", kind: "bg", sameAs: "color/elevation/surface/scrim", description: "Color of a scrim that covers content behind a layer." },
-        { name: "surfaceBright", group: "surface container", kind: "bg", Light: "color/neutral/white", Dark: "color/neutral/700", followsDarkCanvas: true, description: "Surface variant that is always brighter than surface." },
+        { name: "surfaceBright", group: "surface container", kind: "bg", Light: "color/neutral/white", Dark: "color/neutral/700", followsDarkCanvas: true, description: "Surface variant that is never darker than surface." },
         { name: "surfaceContainer", group: "surface container", kind: "bg", Light: "color/neutral/100", Dark: "color/neutral/850", followsDarkCanvas: true, description: "Surface variant for component containers, such as cards and menus." },
         { name: "surfaceContainerHigh", group: "surface container", kind: "bg", Light: "color/neutral/150", Dark: "color/neutral/800", followsDarkCanvas: true, description: "Surface container with more emphasis than surfaceContainer." },
         { name: "surfaceContainerHighest", group: "surface container", kind: "bg", Light: "color/neutral/200", Dark: "color/neutral/700", followsDarkCanvas: true, description: "Surface container with more emphasis than surfaceContainerHigh." },
@@ -1169,11 +1278,13 @@
         radius: "size/border-radius/full",
         borderWidth: "size/border/md",
         style: "button",
+        focusRing: { border: "color/border/focus", borderWidth: "size/border/lg", gap: "size/padding/3xs" },
         rows: [
           { name: "Primary", shadow: "convex", text: "color/text/inverse", states: [
             { label: "Default", bg: "color/bg/action/brand/default" },
             { label: "Hover", bg: "color/bg/action/brand/hover" },
-            { label: "Pressed", bg: "color/bg/action/brand/pressed" }
+            { label: "Pressed", bg: "color/bg/action/brand/pressed" },
+            { label: "Focus", bg: "color/bg/action/brand/default", focused: true }
           ] },
           { name: "Secondary", shadow: "convex", text: "color/text/default", border: "color/border/default", states: [
             { label: "Default", bg: "color/bg/action/secondary/default" },
@@ -1187,6 +1298,8 @@
           ] },
           { name: "Ghost and disabled", states: [
             { label: "Ghost", text: "color/text/brand/default" },
+            { label: "Hover", bg: "color/bg/action/ghost/hover", text: "color/text/brand/strong" },
+            { label: "Pressed", bg: "color/bg/action/ghost/pressed", text: "color/text/brand/strong" },
             { label: "Disabled", bg: "color/bg/disabled", text: "color/text/disabled" }
           ] }
         ]
@@ -1206,7 +1319,7 @@
       },
       fields: {
         bg: "color/bg/input",
-        border: "color/border/default",
+        border: "color/border/input/default",
         borderWidth: "size/border/md",
         shadow: "concave",
         radius: "size/border-radius/sm",
@@ -1218,27 +1331,28 @@
         helper: { color: "color/text/subtle", style: "helper" },
         states: [
           { label: "Default", value: "Placeholder" },
+          { label: "Hover", value: "Placeholder", border: "color/border/input/hover" },
           { label: "Focus", value: "Typing", valueColor: "color/text/default", border: "color/border/focus", borderWidth: "size/border/lg" },
-          { label: "Error", value: "Wrong value", valueColor: "color/text/default", border: "color/border/danger", helper: "This field needs a valid value.", helperColor: "color/text/danger/default" },
+          { label: "Error", value: "Wrong value", valueColor: "color/text/default", border: "color/border/danger/strong", helper: "This field needs a valid value.", helperColor: "color/text/danger/default" },
           { label: "Disabled", value: "Not editable", bg: "color/bg/disabled", border: "color/border/disabled", labelColor: "color/text/disabled", valueColor: "color/text/disabled", shadow: "none" }
         ]
       },
       alerts: {
         roles: ["success", "warning", "danger", "info"],
         bg: "color/bg/{role}/softer",
-        border: "color/border/{role}",
+        border: "color/border/{role}/default",
         borderWidth: "size/border/md",
         icon: "color/icon/{role}",
         radius: "size/border-radius/md",
         padding: "size/padding/md",
         gap: "size/padding/sm",
         title: { color: "color/text/{role}/strong", style: "label" },
-        body: { text: "Something to know about this {role} state.", color: "color/text/{role}/default", style: "body" }
+        body: { text: "Something to know about this {role} state.", color: "color/text/{role}/strong", style: "body" }
       },
       tags: {
         roles: ["success", "warning", "danger", "info"],
         bg: "color/bg/{role}/softer",
-        text: "color/text/{role}/default",
+        text: "color/text/{role}/strong",
         style: "tag",
         radius: "size/border-radius/full",
         paddingVertical: "size/padding/3xs",
@@ -1884,19 +1998,10 @@
   }
   function appearanceValueFor(spec, name, value, mode, customRoles) {
     const canvased = canvasValueFor(spec, name, value, mode.base, mode.canvasStep, customRoles);
-    return textFillValueFor(spec, name, canvased, mode.textFillStep, customRoles);
+    return textFillValueFor(spec, name, canvased, mode.textFillStep);
   }
-  function textFillValueFor(spec, name, value, step, customRoles) {
-    const rule = spec.appearance.textFill;
-    const listed = rule.tokens.includes(name) || customRoles.some((r) => rule.customRoleTokens.some((t) => t.replace("{role}", r) === name));
-    return listed ? withTextFillStep(spec, value, step) : value;
-  }
-  function withTextFillStep(spec, value, step) {
-    var _a;
-    const family = (_a = value.match(/^color\/([^/]+)\/(\d+|white|black)$/)) == null ? void 0 : _a[1];
-    if (!family) return value;
-    if (typeof step === "number") return `color/${family}/${step}`;
-    return family === "neutral" ? `color/neutral/${step}` : `color/${family}/${spec.appearance.textFill.stepsWithoutColor[step]}`;
+  function textFillValueFor(spec, name, value, step) {
+    return spec.appearance.textFill.tokens.includes(name) ? `color/neutral/${step}` : value;
   }
   function canvasValueFor(spec, name, value, base, step, customRoles) {
     var _a, _b, _c, _d;
@@ -2431,16 +2536,22 @@
       Light: canvasStepOf((_l = inputs.lightTextFillStep) != null ? _l : spec.inputs.lightTextFillStep.default),
       Dark: canvasStepOf((_m = inputs.darkTextFillStep) != null ? _m : spec.inputs.darkTextFillStep.default)
     };
+    const descriptions = new Map(Object.entries(spec.appearance.descriptions.tokens));
+    for (const role of [...spec.appearance.statusPairings.roles, ...customRoles]) {
+      for (const [name, words] of Object.entries(spec.appearance.descriptions.roleTokens)) {
+        descriptions.set(name.replace("{role}", role), words.split("{role}").join(role));
+      }
+    }
     for (const name of appearanceOrder(spec, appNames)) {
       const map = appMaps.get(name);
       const values = {};
       const fixedBase = fixedText[name];
       for (const m of modeBases) {
         values[m.name] = {
-          alias: fixedBase ? withTextFillStep(spec, map[fixedBase], baseTextFill[fixedBase]) : appearanceValueFor(spec, name, map[m.base], m, customRoles)
+          alias: fixedBase ? `color/neutral/${baseTextFill[fixedBase]}` : appearanceValueFor(spec, name, map[m.base], m, customRoles)
         };
       }
-      vars.push({ collection: "Appearance", name, type: "COLOR", scopes: scopesFor(name), values });
+      vars.push({ collection: "Appearance", name, type: "COLOR", scopes: scopesFor(name), values, description: descriptions.get(name) });
     }
     const cs = spec.colorScheme;
     const appearanceVar = new Map(vars.filter((v) => v.collection === "Appearance").map((v) => [v.name, v]));
@@ -2583,8 +2694,10 @@
           for (const bgName of sp.backgrounds) {
             const bg = `color/bg/${role}/${bgName}`;
             checkPair(`color/text/${role}/default`, bg, sp["text"], "status_pairing", i, m);
-            checkPair(`color/text/${role}/strong`, bg, sp["text/strong"], "status_pairing", i, m);
             checkPair(`color/icon/${role}`, bg, sp["icon"], "status_pairing", i, m);
+          }
+          for (const [bgName, minimum2] of Object.entries(sp.textStrong)) {
+            checkPair(`color/text/${role}/strong`, `color/bg/${role}/${bgName}`, minimum2, "status_pairing", i, m);
           }
         }
       }
@@ -4114,7 +4227,7 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
       const button2 = (row2, state) => {
         var _a, _b, _c;
         const border = (_a = state.border) != null ? _a : row2.border;
-        return {
+        return __spreadValues({
           box: {
             bg: state.bg,
             border,
@@ -4126,9 +4239,12 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
             shadow: shadowOf((_b = state.shadow) != null ? _b : row2.shadow)
           },
           label: { text: state.label, color: (_c = state.text) != null ? _c : row2.text, style: full[b.style] }
-        };
+        }, state.focused ? { ring: b.focusRing } : {});
       };
-      const okButton = (x) => has(...boxNames(x.box), x.label.color);
+      const okButton = (x) => {
+        var _a, _b, _c;
+        return has(...boxNames(x.box), x.label.color, (_a = x.ring) == null ? void 0 : _a.border, (_b = x.ring) == null ? void 0 : _b.borderWidth, (_c = x.ring) == null ? void 0 : _c.gap);
+      };
       const buttonRows = b.rows.map((row2) => ({ name: row2.name, buttons: row2.states.map((st) => button2(row2, st)).filter(okButton) })).filter((row2) => row2.buttons.length > 0);
       const c = sc.card;
       const cardBox = { bg: c.bg, border: c.border, borderWidth: c.borderWidth, radius: c.radius, padV: c.padding, padH: c.padding, gap: c.gap, shadow: shadowOf(c.shadow) };
@@ -4205,6 +4321,7 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
       for (const row2 of p.buttonRows) for (const x of row2.buttons) {
         box2(x.box);
         names.add(x.label.color);
+        if (x.ring) for (const n of [x.ring.border, x.ring.borderWidth, x.ring.gap]) names.add(n);
       }
       if (p.card) {
         box2(p.card.box);
@@ -4357,7 +4474,8 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
       for (const row2 of p.buttonRows) {
         const line = frame(sec, row2.name, "HORIZONTAL");
         bindNumber(line, ["itemSpacing"], ctx, "size/padding/md");
-        for (const b of row2.buttons) await button(line, b.box, b.label, ctx);
+        line.counterAxisAlignItems = "CENTER";
+        for (const b of row2.buttons) await button(b.ring ? ringFrame(line, b.ring, b.box.radius, ctx) : line, b.box, b.label, ctx);
       }
     }
     if (p.card) {
@@ -4394,6 +4512,7 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
           (await label(input, f.value, ctx)).layoutSizingHorizontal = "FILL";
           if (f.helper) (await label(field, f.helper, ctx)).layoutSizingHorizontal = "FILL";
         }
+        if (i > 0 && i + 1 === p.fields.length) frame(line, "Empty", "HORIZONTAL").layoutSizingHorizontal = "FILL";
       }
     }
     if (p.alerts.length || p.tags.length) {
@@ -4457,6 +4576,15 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     }
     return f;
   }
+  function ringFrame(parent, r, radius, ctx) {
+    const f = frame(parent, "Focus ring", "HORIZONTAL");
+    f.strokes = [paint(ctx, r.border)];
+    f.strokeAlign = "OUTSIDE";
+    bindNumber(f, ["strokeTopWeight", "strokeBottomWeight", "strokeLeftWeight", "strokeRightWeight"], ctx, r.borderWidth);
+    bindNumber(f, ["topLeftRadius", "topRightRadius", "bottomLeftRadius", "bottomRightRadius"], ctx, radius);
+    bindNumber(f, ["paddingTop", "paddingBottom", "paddingLeft", "paddingRight"], ctx, r.gap);
+    return f;
+  }
   async function button(parent, b, l, ctx) {
     const f = box(parent, l.text, "HORIZONTAL", b, ctx);
     await label(f, l, ctx);
@@ -4482,6 +4610,7 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
 
   // src/modes-figma.ts
   var MODE_KEYS = "mode-keys";
+  var OUR_COLLECTIONS = ["Primitives", "Theme", "Appearance", "ColorScheme"];
   function plannedModes(plan, inputs) {
     const out = [];
     for (const c of plan.collections) {
@@ -4518,7 +4647,7 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     const matched = new Set(modes.map((m) => m.modeId));
     const out = [];
     for (const col of collections) {
-      if (!["Primitives", "Theme", "Appearance", "ColorScheme"].includes(col.name)) continue;
+      if (!OUR_COLLECTIONS.includes(col.name)) continue;
       if (col.modes.length === 1 && col.modes[0].name === "Mode 1") continue;
       for (const m of col.modes) {
         if (matched.has(m.modeId)) continue;
@@ -4545,26 +4674,50 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
       }
     }
   }
-  function ensureModes(col, wanted) {
+  function addMissingModes(modes, collections, createCollection) {
+    const all = [...collections];
+    const undo = [];
+    const out = [];
+    let current = modes[0];
+    try {
+      for (const m of modes) {
+        current = m;
+        let col = all.find((c) => c.name === m.collection);
+        if (!col) {
+          const made = createCollection(m.collection);
+          undo.push(() => made.remove());
+          all.push(made);
+          col = made;
+        }
+        if (m.modeId) {
+          out.push(m);
+          continue;
+        }
+        const first = !out.some((x) => x.collection === m.collection);
+        if (first && col.modes.length === 1 && col.modes[0].name === "Mode 1") {
+          out.push(__spreadProps(__spreadValues({}, m), { modeId: col.modes[0].modeId }));
+          continue;
+        }
+        const taken = col.modes.some((x) => x.name === m.name);
+        const owner = col;
+        const modeId = owner.addMode(taken ? `${m.name} (new)` : m.name);
+        undo.push(() => owner.removeMode(modeId));
+        out.push(__spreadProps(__spreadValues({}, m), { modeId, added: true }));
+      }
+    } catch (e) {
+      for (const step of undo.reverse()) step();
+      throw new Error(
+        `Figma did not allow adding the mode "${current.name}" to the ${current.collection} collection. Your Figma plan may limit the number of modes per collection. Use fewer themes or appearances. Nothing was changed. (${e instanceof Error ? e.message : e})`
+      );
+    }
+    return { modes: out, collections: all };
+  }
+  function nameModes(col, wanted) {
     const ids = {};
     const keys = storedKeys(col);
-    for (const { name, key, modeId } of wanted) {
-      let mode = col.modes.find((m) => m.modeId === modeId);
-      if (mode && mode.name !== name) col.renameMode(mode.modeId, name);
-      if (!mode && col.modes.length === 1 && col.modes[0].name === "Mode 1" && Object.keys(ids).length === 0) {
-        col.renameMode(col.modes[0].modeId, name);
-        mode = col.modes[0];
-      }
-      if (!mode) {
-        try {
-          col.addMode(name);
-        } catch (e) {
-          throw new Error(
-            `Figma did not allow adding the mode "${name}" to the ${col.name} collection. Your Figma plan may limit the number of modes per collection. Token values were not updated, but some modes or palette names may have changed. (${e instanceof Error ? e.message : e})`
-          );
-        }
-        mode = col.modes.find((m) => m.name === name);
-      }
+    for (const { name, key, modeId } of [...wanted.filter((m) => !m.added), ...wanted.filter((m) => m.added)]) {
+      const mode = col.modes.find((m) => m.modeId === modeId);
+      if (mode.name !== name) col.renameMode(mode.modeId, name);
       ids[name] = mode.modeId;
       keys[key] = mode.modeId;
     }
@@ -4723,9 +4876,10 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
       let summary = null;
       if (plan.ok && msg.write) {
         checkRenames(modes, collections);
+        const ready = addMissingModes(modes, collections, (name) => figma.variables.createVariableCollection(name));
         const renamedPalettes = renamePalettes(renames, existing, collections);
         const renamedTokens = renameAppearanceTokens(tokenRenames, existing, collections);
-        summary = writePlan(plan, existing, collections, modes);
+        summary = writePlan(plan, existing, ready.collections, ready.modes);
         summary.renamed = [...renamedPalettes, ...renamedTokens];
         await storePaletteSources(plan);
         try {
@@ -4923,7 +5077,10 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
   function findOrphans(plan, existing, collections) {
     const planned = new Set(plan.variables.map((v) => `${v.collection}|${v.name}`));
     const nameOf = new Map(collections.map((c) => [c.id, c.name]));
-    return existing.filter((v) => !planned.has(`${nameOf.get(v.variableCollectionId)}|${v.name}`)).map((v) => {
+    return existing.filter((v) => {
+      var _a;
+      return OUR_COLLECTIONS.includes((_a = nameOf.get(v.variableCollectionId)) != null ? _a : "");
+    }).filter((v) => !planned.has(`${nameOf.get(v.variableCollectionId)}|${v.name}`)).map((v) => {
       var _a;
       return {
         check: "orphan_variable",
@@ -4933,19 +5090,18 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
         mode: "",
         expected: "in manifest",
         actual: "not in manifest",
-        message: "Not created by this plugin. Left untouched; the plugin never deletes variables."
+        message: "Not part of the tokens these settings make. Left untouched; the plugin never deletes variables."
       };
     });
   }
   function writePlan(plan, existing, allCollections, modes) {
-    var _a;
     const summary = { created: 0, updated: 0, unchanged: 0, problems: [], renamed: [] };
     const collectionOf = /* @__PURE__ */ new Map();
     const modeIds = /* @__PURE__ */ new Map();
     for (const c of plan.collections) {
-      const col = (_a = allCollections.find((x) => x.name === c.name)) != null ? _a : figma.variables.createVariableCollection(c.name);
+      const col = allCollections.find((x) => x.name === c.name);
       collectionOf.set(c.name, col);
-      modeIds.set(c.name, ensureModes(col, modes.filter((m) => m.collection === c.name)));
+      modeIds.set(c.name, nameModes(col, modes.filter((m) => m.collection === c.name)));
     }
     const nameOfCollection = new Map([...collectionOf.values()].map((c) => [c.id, c.name]));
     const byKey = /* @__PURE__ */ new Map();

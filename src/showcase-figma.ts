@@ -7,7 +7,7 @@
 import { C, loadFonts, solid, stack, text } from "./tables-figma.ts";
 import { fontLoader } from "./text-styles-figma.ts";
 import { buildShowcase, SECTIONS, showcaseVariables } from "./showcase.ts";
-import type { Box, Label, PlatformShowcase, Showcase } from "./showcase.ts";
+import type { Box, Label, PlatformShowcase, Ring, Showcase } from "./showcase.ts";
 import type { Spec } from "./foundations.ts";
 
 const PAGE_TAG = "showcase-page"; // marks the page, so it is found again even if renamed
@@ -152,7 +152,8 @@ async function drawPanel(parent: FrameNode, s: Showcase, p: PlatformShowcase, ct
     for (const row of p.buttonRows) {
       const line = frame(sec, row.name, "HORIZONTAL");
       bindNumber(line, ["itemSpacing"], ctx, "size/padding/md"); // 12, between buttons
-      for (const b of row.buttons) await button(line, b.box, b.label, ctx);
+      line.counterAxisAlignItems = "CENTER"; // a focused button is a little taller, because of its ring
+      for (const b of row.buttons) await button(b.ring ? ringFrame(line, b.ring, b.box.radius, ctx) : line, b.box, b.label, ctx);
     }
   }
 
@@ -192,6 +193,8 @@ async function drawPanel(parent: FrameNode, s: Showcase, p: PlatformShowcase, ct
         (await label(input, f.value, ctx)).layoutSizingHorizontal = "FILL";
         if (f.helper) (await label(field, f.helper, ctx)).layoutSizingHorizontal = "FILL";
       }
+      // A field alone on the last line keeps the width of the others: an empty frame takes the other half.
+      if (i > 0 && i + 1 === p.fields.length) frame(line, "Empty", "HORIZONTAL").layoutSizingHorizontal = "FILL";
     }
   }
 
@@ -260,6 +263,17 @@ function box(parent: FrameNode, name: string, dir: "HORIZONTAL" | "VERTICAL", b:
       return figma.variables.setBoundVariableForEffect(effect, "color", ctx.vars.get(l.color)!);
     });
   }
+  return f;
+}
+
+// The ring around a focused button: a frame with a border outside it, and padding that leaves the gap.
+function ringFrame(parent: FrameNode, r: Ring, radius: string, ctx: Ctx): FrameNode {
+  const f = frame(parent, "Focus ring", "HORIZONTAL");
+  f.strokes = [paint(ctx, r.border)];
+  f.strokeAlign = "OUTSIDE";
+  bindNumber(f, ["strokeTopWeight", "strokeBottomWeight", "strokeLeftWeight", "strokeRightWeight"], ctx, r.borderWidth);
+  bindNumber(f, ["topLeftRadius", "topRightRadius", "bottomLeftRadius", "bottomRightRadius"], ctx, radius);
+  bindNumber(f, ["paddingTop", "paddingBottom", "paddingLeft", "paddingRight"], ctx, r.gap);
   return f;
 }
 

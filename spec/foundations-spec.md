@@ -34,7 +34,7 @@ Sections 1 to 3 describe what the collections contain. Section 5 describes how t
 | Step | A shade of a palette, from 950 (darkest) to 50 (lightest). |
 | Anchor | The step of the brand palette that keeps the brand color's exact HEX (section 5.2). |
 | Canvas | The base surface of an appearance: color/elevation/surface/canvas/default and color/bg/base. |
-| Text fill | The step of the strongest text and icons of an appearance (section 5.1). |
+| Text fill | The step of the main neutral text and icons of an appearance (section 5.1). |
 | Alpha token | A Theme color token made of a color link and an opacity link (section 2.1). Never contrast-checked. |
 | Alias | A variable value that links to another variable instead of storing a raw value. |
 
@@ -548,13 +548,19 @@ Main pattern: `color/{category}/{role}/{emphasis}`
 
 **Text, icons, and borders.** These follow Atlassian's naming. Neutral is the default color, so its name has no role: `color/text/default`, `color/icon/default`, and `color/border/default`.
 
-- `default` names the main token of a set. It is a name of its own, so the token sits in the same Figma group as its variants: `color/text/default` next to `color/text/subtle`, and `color/text/brand/default` next to `color/text/brand/strong`. A token without variants, such as `color/border/danger`, has no `default`.
+- `default` names the main token of a set. It is a name of its own, so the token sits in the same Figma group as its variants: `color/text/default` next to `color/text/subtle`, and `color/text/brand/default` next to `color/text/brand/strong`. A token without variants, such as `color/icon/danger`, has no `default`.
 - `color/text/default` and `color/icon/default` are the main neutral text and icons. `color/text/subtle` and `color/icon/subtle` are the softer ones.
 - For a color role, `default` is the role's color: `color/text/brand/default`, `color/icon/brand/default`, and `color/border/brand/default`. `strong` is its higher-contrast variant, such as `color/text/brand/strong`.
+- For a status or custom role, `color/border/{role}/default` is a decorative border, and `color/border/{role}/strong` marks something people must notice, such as a field with an error.
+- Text on `color/bg/{role}/softest`, `color/bg/{role}/softer`, and `color/bg/{role}/soft` uses `color/text/{role}/strong`. It never uses `color/text/default`.
+- Colored text also uses `color/text/{role}/strong` on the neutral surfaces that share those steps: `color/bg/neutral/softest`, `color/bg/neutral/softer`, `color/bg/neutral/soft`, `color/elevation/surface/canvas/deep`, `color/elevation/surface/canvas/deeper`, `color/elevation/surface/menu`, `color/elevation/surface/raised`, `color/elevation/surface/overlay/deep`, and `color/elevation/surface/overlay/deeper`. Neutral text on them stays `color/text/default` or `color/text/subtle`.
+- `color/text/{role}/default` is for `color/elevation/surface/canvas/default`, `color/elevation/surface/overlay/default`, `color/bg/container`, and `color/bg/input`.
 - `color/border/default` is the light neutral border, and `color/border/strong` the strong one.
+- `color/border/input/default` and `color/border/input/hover` are the borders of form fields. They are stronger than `color/border/default`, so people can see where a field is.
+- `color/border/focus` is the border of a focused field. On a focused button it is a ring around the button, `size/border/lg` wide, with a gap of `size/padding/3xs` (2px) between the two. The gap shows the surface behind, so the ring stands out even when it has the same color as the button.
 - `subtle` and `strong` describe contrast, not lightness. In Dark, a `strong` token is lighter than its `default`.
 
-Examples: `color/bg/neutral/soft`, `color/text/default`, `color/text/subtle`, `color/text/brand/strong`, `color/border/danger`.
+Examples: `color/bg/neutral/soft`, `color/text/default`, `color/text/subtle`, `color/text/brand/strong`, `color/icon/danger`.
 
 Some tokens have no emphasis suffix. These are the only permitted exceptions:
 
@@ -562,14 +568,14 @@ Some tokens have no emphasis suffix. These are the only permitted exceptions:
 |---|---|
 | bg | base, container, input, disabled |
 | text | disabled, inverse, link, fixed/dark, fixed/light |
-| border | danger, disabled, focus, info, inverse, selected, success, warning |
+| border | disabled, focus, inverse, selected |
 | icon | danger, disabled, inverse, info, success, warning, fixed/dark, fixed/light |
 | elevation/surface | canvas/default, canvas/deep, canvas/deeper, menu, overlay/default, overlay/deep, overlay/deeper, raised, scrim |
 | elevation/shadow | card, convex/top, convex/bottom, concave/top, concave/bottom |
 
-**Action backgrounds.** Buttons and other actions use their own group: `color/bg/action/{family}/{state}`. The families are `brand`, `secondary`, and `danger`. The states are `default`, `hover`, and `pressed`. These states are used only in this group, so they do not mix with the `softest` through `bolder` scale.
+**Action backgrounds.** Buttons and other actions use their own group: `color/bg/action/{family}/{state}`. The families are `brand`, `secondary`, `ghost`, and `danger`. The states are `default`, `hover`, and `pressed`. `ghost` is for ghost buttons and list rows. It has no `default`, because they have no background at rest, and its colors are see-through, so they work on any surface. Colored text on them uses the `strong` variant. These states are used only in this group and in `color/border/input`, so they do not mix with the `softest` through `bolder` scale.
 
-Do not create additional no-emphasis variants. Do not mix emphasis systems within a category. `bg` uses `softest` through `bolder`. `text` and `icon` use `default`, `subtle`, and `strong`, and `border` uses `default` and `strong`. `accent` is reserved for selected graphic emphasis and for the brand accent tokens.
+Do not create additional no-emphasis variants. Do not mix emphasis systems within a category. `bg` uses `softest` through `bolder`. `text` and `icon` use `default`, `subtle`, and `strong`, and `border` uses `default` and `strong`, plus `hover` for form fields. `accent` is reserved for selected graphic emphasis and for the brand accent tokens.
 
 **Renamed tokens.** Earlier versions named the text, icon, border, canvas, and overlay tokens differently, such as `color/text/neutral/bolder` for `color/text/default`, `color/border/neutral/light` for `color/border/default`, `color/elevation/surface/canvas` for `color/elevation/surface/canvas/default`, and `color/bg/action` for `color/bg/action/secondary/default`. In a file that has an old name and not the new one, the plugin renames the variable in place, so layers that use it keep working. The full list is in `tokens.json`, under `appearance.renamedTokens`.
 
@@ -582,12 +588,12 @@ The table is sorted alphabetically for reading. In Figma, and in the color table
 - Groups, from top to bottom: elevation, bg, text, border, icon.
 - Inside a group, the default comes first: `color/text/default`, `color/icon/default`, or `color/border/default`, followed by its `subtle` or `strong` variant.
 - Then come the tokens that name no role (such as base, disabled, inverse, link, or focus).
-- Then the roles, in this order: neutral, brand, selected, success, danger, warning, info. This covers both sub-groups, such as `color/bg/brand`, and single tokens, such as `color/border/danger`.
+- Then the roles, in this order: neutral, brand, selected, success, danger, warning, info. This covers both sub-groups, such as `color/bg/brand`, and single tokens, such as `color/icon/danger`.
 - Inside a sub-group, tokens follow the emphasis hierarchy, from top to bottom: default, strong, subtle, bolder, bold, accent, soft, softer, softest. Tokens in the same Figma group stay together, such as `canvas/default`, `canvas/deep`, and `canvas/deeper`. Tokens without an emphasis (such as base, disabled, deep, or deeper) come after them, in table order.
 
 > Note: Figma lists variables in the order they were created, and plugins cannot reorder existing variables. The order applies when the plugin creates the variables.
 
-**Custom roles.** Each custom role (section 5.1) adds 8 tokens, with `{role}` replaced by the role name. Inside each group they come after the tokens of the table below.
+**Custom roles.** Each custom role (section 5.1) adds 9 tokens, with `{role}` replaced by the role name. Inside each group they come after the tokens of the table below.
 
 | Token name | Light value | Dark value |
 |---|---|---|
@@ -595,21 +601,24 @@ The table is sorted alphabetically for reading. In Figma, and in the color table
 | color/bg/{role}/soft | color/{role}/150 | color/{role}/800 |
 | color/bg/{role}/softer | color/{role}/100 | color/{role}/850 |
 | color/bg/{role}/softest | color/{role}/50 | color/{role}/900 |
-| color/border/{role} | color/{role}/300 | color/{role}/500 |
+| color/border/{role}/default | color/{role}/300 | color/{role}/500 |
+| color/border/{role}/strong | color/{role}/400 | color/{role}/400 |
 | color/icon/{role} | color/{role}/500 | color/{role}/300 |
 | color/text/{role}/default | color/{role}/500 | color/{role}/300 |
-| color/text/{role}/strong | color/{role}/900 | color/{role}/50 |
+| color/text/{role}/strong | color/{role}/600 | color/{role}/200 |
 
 Their `softest`, `softer`, and `soft` backgrounds follow the dark canvas like the other backgrounds (section 5.1).
 
 | Token name | Light value | Dark value |
 |---|---|---|
 | color/bg/action/brand/default | color/brand/500 | color/brand/300 |
-| color/bg/action/brand/hover | color/brand/600 | color/brand/400 |
-| color/bg/action/brand/pressed | color/brand/700 | color/brand/500 |
+| color/bg/action/brand/hover | color/brand/600 | color/brand/200 |
+| color/bg/action/brand/pressed | color/brand/700 | color/brand/150 |
 | color/bg/action/danger/default | color/danger/500 | color/danger/300 |
-| color/bg/action/danger/hover | color/danger/600 | color/danger/400 |
-| color/bg/action/danger/pressed | color/danger/700 | color/danger/500 |
+| color/bg/action/danger/hover | color/danger/600 | color/danger/200 |
+| color/bg/action/danger/pressed | color/danger/700 | color/danger/150 |
+| color/bg/action/ghost/hover | color/neutral/alpha/black/a04 | color/neutral/alpha/white/a08 |
+| color/bg/action/ghost/pressed | color/neutral/alpha/black/a08 | color/neutral/alpha/white/a12 |
 | color/bg/action/secondary/default | color/neutral/white | color/neutral/850 |
 | color/bg/action/secondary/hover | color/neutral/50 | color/neutral/800 |
 | color/bg/action/secondary/pressed | color/neutral/100 | color/neutral/700 |
@@ -649,16 +658,22 @@ Their `softest`, `softer`, and `soft` backgrounds follow the dark canvas like th
 | color/bg/warning/softest | color/warning/50 | color/warning/900 |
 | color/border/brand/default | color/brand/alpha/a36 | color/brand/alpha/a36 |
 | color/border/brand/strong | color/brand/400 | color/brand/400 |
-| color/border/danger | color/danger/300 | color/danger/500 |
+| color/border/danger/default | color/danger/300 | color/danger/500 |
+| color/border/danger/strong | color/danger/400 | color/danger/400 |
 | color/border/default | color/neutral/alpha/black/a16 | color/neutral/alpha/white/a16 |
 | color/border/disabled | color/neutral/alpha/black/a12 | color/neutral/alpha/white/a08 |
 | color/border/focus | color/brand/500 | color/brand/400 |
-| color/border/info | color/info/300 | color/info/500 |
+| color/border/info/default | color/info/300 | color/info/500 |
+| color/border/info/strong | color/info/400 | color/info/400 |
+| color/border/input/default | color/neutral/400 | color/neutral/400 |
+| color/border/input/hover | color/neutral/500 | color/neutral/300 |
 | color/border/inverse | color/neutral/white | color/neutral/950 |
 | color/border/selected | color/brand/400 | color/brand/400 |
 | color/border/strong | color/neutral/400 | color/neutral/400 |
-| color/border/success | color/success/300 | color/success/500 |
-| color/border/warning | color/warning/300 | color/warning/500 |
+| color/border/success/default | color/success/300 | color/success/500 |
+| color/border/success/strong | color/success/400 | color/success/400 |
+| color/border/warning/default | color/warning/300 | color/warning/500 |
+| color/border/warning/strong | color/warning/400 | color/warning/400 |
 | color/elevation/shadow/card | color/neutral/alpha/black/a12 | color/neutral/alpha/white/a00 |
 | color/elevation/shadow/concave/bottom | color/neutral/alpha/white/a48 | color/neutral/alpha/white/a04 |
 | color/elevation/shadow/concave/top | color/neutral/alpha/black/a04 | color/neutral/alpha/black/a12 |
@@ -675,44 +690,138 @@ Their `softest`, `softer`, and `soft` backgrounds follow the dark canvas like th
 | color/elevation/surface/scrim | color/neutral/alpha/black/a48 | color/neutral/alpha/black/a80 |
 | color/icon/brand/accent | color/brand/400 | color/brand/400 |
 | color/icon/brand/default | color/brand/500 | color/brand/300 |
-| color/icon/brand/strong | color/brand/900 | color/brand/50 |
+| color/icon/brand/strong | color/brand/600 | color/brand/200 |
 | color/icon/danger | color/danger/500 | color/danger/300 |
 | color/icon/default | color/neutral/900 | color/neutral/white |
 | color/icon/disabled | color/neutral/alpha/black/a24 | color/neutral/alpha/white/a16 |
 | color/icon/fixed/dark | color/neutral/900 | color/neutral/900 |
 | color/icon/fixed/light | color/neutral/white | color/neutral/white |
 | color/icon/info | color/info/500 | color/info/300 |
-| color/icon/inverse | color/neutral/white | color/neutral/950 |
+| color/icon/inverse | color/neutral/white | color/neutral/900 |
 | color/icon/subtle | color/neutral/500 | color/neutral/300 |
 | color/icon/success | color/success/500 | color/success/300 |
 | color/icon/warning | color/warning/500 | color/warning/300 |
 | color/text/brand/default | color/brand/500 | color/brand/300 |
-| color/text/brand/strong | color/brand/900 | color/brand/50 |
+| color/text/brand/strong | color/brand/600 | color/brand/200 |
 | color/text/danger/default | color/danger/500 | color/danger/300 |
-| color/text/danger/strong | color/danger/900 | color/danger/50 |
+| color/text/danger/strong | color/danger/600 | color/danger/200 |
 | color/text/default | color/neutral/900 | color/neutral/white |
 | color/text/disabled | color/neutral/alpha/black/a24 | color/neutral/alpha/white/a16 |
 | color/text/fixed/dark | color/neutral/900 | color/neutral/900 |
 | color/text/fixed/light | color/neutral/white | color/neutral/white |
 | color/text/info/default | color/info/500 | color/info/300 |
-| color/text/info/strong | color/info/900 | color/info/50 |
+| color/text/info/strong | color/info/600 | color/info/200 |
 | color/text/inverse | color/neutral/white | color/neutral/900 |
 | color/text/link | color/brand/500 | color/brand/300 |
 | color/text/selected/default | color/brand/500 | color/brand/300 |
-| color/text/selected/strong | color/brand/900 | color/brand/50 |
+| color/text/selected/strong | color/brand/600 | color/brand/200 |
 | color/text/subtle | color/neutral/500 | color/neutral/300 |
 | color/text/success/default | color/success/500 | color/success/300 |
-| color/text/success/strong | color/success/900 | color/success/50 |
+| color/text/success/strong | color/success/600 | color/success/200 |
 | color/text/warning/default | color/warning/500 | color/warning/300 |
-| color/text/warning/strong | color/warning/900 | color/warning/50 |
+| color/text/warning/strong | color/warning/600 | color/warning/200 |
 
 > Note: `color/elevation/shadow/card` is fully transparent in Dark (`a00`) on purpose.
+
+#### Token descriptions
+
+Each Appearance token has a description of what it is for. The plugin writes it as the Figma variable's description, so a description edited by hand in Figma is set back on the next run. The color tables show it under the token name, in at most two lines. The list is in `tokens.json`, under `appearance.descriptions`.
+
+| Token name | Description |
+|---|---|
+| color/elevation/shadow/card | Shadow under cards. Transparent in Dark. |
+| color/elevation/shadow/convex/top | Light top edge of raised elements, such as buttons. |
+| color/elevation/shadow/convex/bottom | Shadow under raised elements, such as buttons. |
+| color/elevation/shadow/concave/top | Inner top shadow of sunken elements, such as fields. |
+| color/elevation/shadow/concave/bottom | Light bottom edge of sunken elements, such as fields. |
+| color/elevation/surface/canvas/default | Main page background. |
+| color/elevation/surface/canvas/deep | Page area one step deeper than the canvas. |
+| color/elevation/surface/canvas/deeper | Page area two steps deeper than the canvas. |
+| color/elevation/surface/menu | Menus and dropdowns. Colored text on it uses the strong variant. |
+| color/elevation/surface/overlay/default | Dialogs, sheets, and other layers above the page. |
+| color/elevation/surface/overlay/deep | Area inside an overlay, one step deeper. |
+| color/elevation/surface/overlay/deeper | Area inside an overlay, two steps deeper. |
+| color/elevation/surface/raised | Surface raised above the canvas. Colored text on it uses the strong variant. |
+| color/elevation/surface/scrim | Layer that covers the page behind an overlay. |
+| color/bg/base | Page background, the same color as the canvas. |
+| color/bg/container | Background of cards and other containers. |
+| color/bg/disabled | Background of disabled elements, such as buttons and fields. |
+| color/bg/input | Background of form fields. |
+| color/bg/action/brand/default | Primary button background. Text and icons on it use inverse. |
+| color/bg/action/brand/hover | Primary button background on hover. |
+| color/bg/action/brand/pressed | Primary button background while pressed. |
+| color/bg/action/secondary/default | Secondary button background. Text on it uses text/default. |
+| color/bg/action/secondary/hover | Secondary button background on hover. |
+| color/bg/action/secondary/pressed | Secondary button background while pressed. |
+| color/bg/action/ghost/hover | See-through hover background for ghost buttons and list rows. Colored text on it uses the strong variant. |
+| color/bg/action/ghost/pressed | See-through pressed background for ghost buttons and list rows. Colored text on it uses the strong variant. |
+| color/bg/action/danger/default | Background of buttons for destructive actions. Text and icons on it use inverse. |
+| color/bg/action/danger/hover | Destructive button background on hover. |
+| color/bg/action/danger/pressed | Destructive button background while pressed. |
+| color/bg/neutral/bolder | Strongest neutral background. Text and icons on it use inverse. |
+| color/bg/neutral/soft | Gray background, the strongest of the three tints. Colored text on it uses the strong variant. |
+| color/bg/neutral/softer | Gray background, the middle of the three tints. Colored text on it uses the strong variant. |
+| color/bg/neutral/softest | Gray background, the faintest of the three tints. Colored text on it uses the strong variant. |
+| color/bg/brand/accent | Brand color for graphic elements. Not for backgrounds with text. |
+| color/bg/brand/bold | Solid brand background. Text and icons on it use inverse. |
+| color/bg/brand/soft | Tinted brand background, the strongest of three. Text on it uses text/brand/strong. |
+| color/bg/brand/softer | Tinted brand background, the middle of three. Text on it uses text/brand/strong. |
+| color/bg/brand/softest | Tinted brand background, the faintest of three. Text on it uses text/brand/strong. |
+| color/bg/selected/accent | Graphic emphasis on selected elements. Not for backgrounds with text. |
+| color/bg/selected/bold | Solid background of selected elements. Text and icons on it use inverse. |
+| color/bg/selected/soft | Tinted background of selected elements, the strongest of three. Text on it uses text/selected/strong. |
+| color/bg/selected/softer | Tinted background of selected elements, the middle of three. Text on it uses text/selected/strong. |
+| color/bg/selected/softest | Tinted background of selected elements, the faintest of three. Text on it uses text/selected/strong. |
+| color/text/default | Main text on the canvas and neutral surfaces. Not for colored backgrounds. |
+| color/text/subtle | Secondary text, such as captions, help text, and placeholders in fields. |
+| color/text/disabled | Text of disabled elements. |
+| color/text/inverse | Text on solid colors, such as primary and danger buttons. |
+| color/text/link | Links in text. |
+| color/text/fixed/dark | Dark text that stays the same in every appearance. |
+| color/text/fixed/light | Light text that stays the same in every appearance. |
+| color/text/brand/default | Brand text on the canvas, cards, overlays, and fields. |
+| color/text/brand/strong | Brand text on tinted backgrounds, and on raised, menu, and deep surfaces. |
+| color/text/selected/default | Text of selected elements on the canvas, cards, overlays, and fields. |
+| color/text/selected/strong | Text of selected elements on tinted backgrounds, and on raised, menu, and deep surfaces. |
+| color/border/default | Main neutral border, for cards and dividers. |
+| color/border/strong | Neutral border with more contrast. |
+| color/border/disabled | Border of disabled elements. |
+| color/border/input/default | Border of form fields, strong enough to show where the field is. |
+| color/border/input/hover | Border of form fields on hover. |
+| color/border/focus | Border of a focused field, or the ring around a focused button, with a 2px gap. |
+| color/border/inverse | Border in the opposite color of the main text. |
+| color/border/brand/default | Decorative brand border. |
+| color/border/brand/strong | Brand border with more contrast. |
+| color/border/selected | Border of selected elements. |
+| color/icon/default | Main icons on the canvas and neutral surfaces. |
+| color/icon/subtle | Secondary icons. |
+| color/icon/disabled | Icons of disabled elements. |
+| color/icon/inverse | Icons on solid colors, such as primary and danger buttons. |
+| color/icon/fixed/dark | Dark icons that stay the same in every appearance. |
+| color/icon/fixed/light | Light icons that stay the same in every appearance. |
+| color/icon/brand/default | Brand icons on the canvas, cards, overlays, and fields. |
+| color/icon/brand/strong | Brand icons next to text/brand/strong, such as on tinted backgrounds. |
+| color/icon/brand/accent | Brand color for decorative icons. |
+
+Every status role (danger, success, warning, info) and every custom role uses these, with `{role}` replaced by the role name:
+
+| Token name | Description |
+|---|---|
+| color/bg/{role}/bold | Solid {role} background. Text and icons on it use inverse. |
+| color/bg/{role}/soft | Tinted {role} background, the strongest of three. Text on it uses text/{role}/strong. |
+| color/bg/{role}/softer | Tinted {role} background, such as an alert or a tag. Text on it uses text/{role}/strong. |
+| color/bg/{role}/softest | Tinted {role} background, the faintest of three. Text on it uses text/{role}/strong. |
+| color/text/{role}/default | Text in the {role} color, on the canvas, cards, overlays, and fields. |
+| color/text/{role}/strong | Text in the {role} color, on tinted backgrounds and on raised, menu, and deep surfaces. |
+| color/border/{role}/default | Decorative {role} border, such as around an alert. |
+| color/border/{role}/strong | Border in the {role} color that people must notice, such as on a field. |
+| color/icon/{role} | Icons in the {role} color, such as in an alert. |
 
 ### 3.4 Required contrast pairings
 
 Validate the following pairings in every theme and every appearance (Light, Dark, and each extra appearance). Contrast is calculated on the fully resolved, opaque HEX values (section 5.7).
 
-Alpha-based tokens are excluded. Any Appearance token that references an alpha Theme token is excluded, and it is not resolved, composited, or reported. This includes `color/bg/disabled`, `color/border/brand/default`, `color/border/disabled`, `color/border/default`, `color/elevation/shadow/card`, `color/elevation/shadow/concave/bottom`, `color/elevation/shadow/concave/top`, `color/elevation/shadow/convex/bottom`, `color/elevation/shadow/convex/top`, `color/elevation/surface/scrim`, `color/icon/disabled`, and `color/text/disabled`.
+Alpha-based tokens are excluded. Any Appearance token that references an alpha Theme token is excluded, and it is not resolved, composited, or reported. This includes `color/bg/action/ghost/hover`, `color/bg/action/ghost/pressed`, `color/bg/disabled`, `color/border/brand/default`, `color/border/disabled`, `color/border/default`, `color/elevation/shadow/card`, `color/elevation/shadow/concave/bottom`, `color/elevation/shadow/concave/top`, `color/elevation/shadow/convex/bottom`, `color/elevation/shadow/convex/top`, `color/elevation/surface/scrim`, `color/icon/disabled`, and `color/text/disabled`.
 
 | Foreground token | Background token | Minimum contrast |
 |---|---|---|
@@ -720,6 +829,9 @@ Alpha-based tokens are excluded. Any Appearance token that references an alpha T
 | color/text/default | color/elevation/surface/canvas/default | 7:1 |
 | color/text/brand/default | color/elevation/surface/canvas/default | 4.5:1 |
 | color/text/brand/strong | color/elevation/surface/canvas/default | 7:1 |
+| color/text/brand/strong | color/bg/brand/softest | 7:1 |
+| color/text/brand/strong | color/bg/brand/softer | 7:1 |
+| color/text/brand/strong | color/bg/brand/soft | 4.5:1 |
 | color/text/danger/default | color/elevation/surface/canvas/default | 4.5:1 |
 | color/text/danger/strong | color/elevation/surface/canvas/default | 7:1 |
 | color/text/info/default | color/elevation/surface/canvas/default | 4.5:1 |
@@ -742,17 +854,20 @@ Alpha-based tokens are excluded. Any Appearance token that references an alpha T
 
 Button text is also checked on the hover and pressed backgrounds (`color/bg/action/brand/hover`, `color/bg/action/brand/pressed`, and the same for danger), against 4.5:1. A failure there is a `contrast_target` warning, not an error, so it does not stop generation.
 
+The border of form fields, `color/border/input/default`, is checked in the same way against 3:1, on `color/elevation/surface/canvas/default` and on `color/bg/input`. A failure there is a `contrast_target` warning too.
+
 Pairings that use a status role that is not in use (section 5.1) are skipped.
 
 For each custom role, also validate `color/text/{role}/default` (4.5:1), `color/text/{role}/strong` (7:1), and `color/icon/{role}` (3:1) against `color/elevation/surface/canvas/default`.
 
 #### Status pairings
 
-For each status role (danger, success, warning, info) and each custom role, validate against `color/bg/{role}/softer` only:
+For each status role (danger, success, warning, info) and each custom role, validate:
 
-- `color/text/{role}/default`: at least 4.5:1.
-- `color/text/{role}/strong`: at least 7:1.
-- `color/icon/{role}`: at least 3:1.
+- `color/text/{role}/default` on `color/bg/{role}/softer`: at least 4.5:1.
+- `color/text/{role}/strong` on `color/bg/{role}/softest` and `color/bg/{role}/softer`: at least 7:1.
+- `color/text/{role}/strong` on `color/bg/{role}/soft`: at least 4.5:1.
+- `color/icon/{role}` on `color/bg/{role}/softer`: at least 3:1.
 
 Status pairings are validated after generation. A failure stops generation and is reported. The plugin does not remap tokens to fix it, because remapping can silently change the design.
 
@@ -809,7 +924,7 @@ In the table, a token either names the Appearance token it copies (its Light and
 | outline | — | color/border/strong | — | — | Subtle boundary color that adds contrast for accessibility. |
 | outlineVariant | — | color/border/default | — | — | Decorative boundary color, where strong contrast is not needed. |
 | scrim | — | color/elevation/surface/scrim | — | — | Color of a scrim that covers content behind a layer. |
-| surfaceBright | — | — | color/neutral/white | color/neutral/700 (follows the dark canvas) | Surface variant that is always brighter than surface. |
+| surfaceBright | — | — | color/neutral/white | color/neutral/700 (follows the dark canvas) | Surface variant that is never darker than surface. |
 | surfaceContainer | — | — | color/neutral/100 | color/neutral/850 (follows the dark canvas) | Surface variant for component containers, such as cards and menus. |
 | surfaceContainerHigh | — | — | color/neutral/150 | color/neutral/800 (follows the dark canvas) | Surface container with more emphasis than surfaceContainer. |
 | surfaceContainerHighest | — | — | color/neutral/200 | color/neutral/700 (follows the dark canvas) | Surface container with more emphasis than surfaceContainerHigh. |
@@ -922,7 +1037,7 @@ The plugin asks for each input below. Every palette input is a HEX value. The pl
 Rules for inputs:
 
 - The neutral color is optional, one per theme. Only its hue is used. A plain gray (R, G, and B equal), the default, gives the fixed Color/Gray palette. Any other color gives a tinted neutral (section 1.1.9). An invalid HEX stops generation as `invalid_hex`.
-- Status roles choose which of success, danger, warning, and info exist, for all themes at once. Brand and neutral always exist. For a status role that is not in use, no status color is asked for and nothing is generated for it: no Primitive palette, no Theme `color/{role}/...` tokens or alpha tokens, and no Appearance tokens whose name contains the role (such as `color/bg/warning/soft`, `color/text/warning/default`, `color/border/warning`, and `color/icon/warning`) or whose value points to it. The contrast and status pairings in section 3.4 that use those tokens are skipped. Variables already in the file from an earlier run are not deleted; they are reported as `orphan_variable`.
+- Status roles choose which of success, danger, warning, and info exist, for all themes at once. Brand and neutral always exist. For a status role that is not in use, no status color is asked for and nothing is generated for it: no Primitive palette, no Theme `color/{role}/...` tokens or alpha tokens, and no Appearance tokens whose name contains the role (such as `color/bg/warning/soft`, `color/text/warning/default`, `color/border/warning/default`, and `color/icon/warning`) or whose value points to it. The contrast and status pairings in section 3.4 that use those tokens are skipped. Variables already in the file from an earlier run are not deleted; they are reported as `orphan_variable`.
 - Palette names are not inputs. The plugin chooses them from the list in section 1.1.8. A missing or invalid HEX stops generation as `missing_input` or `invalid_hex`.
 - Defaults apply only to optional inputs. A missing mandatory input stops generation (section 6.2).
 - Per-theme inputs must be supplied for every theme. Each theme needs a brand color, a color for each status role in use, a color for each custom role, and a font family.
@@ -933,7 +1048,7 @@ Rules for inputs:
 - Text style platforms choose which groups of text styles are written (section 6.1.3). A group that is not chosen is not written, and its warnings are skipped. Its text styles already in the file are left as they are. With no platform chosen, no text style is written.
 - Font weights are chosen from the styles that the theme's font family has in Figma. Italic styles are not offered. Every selected style becomes a Primitive `Typography/Font-weight/{Style}`. Each weight slot in section 2.2 uses the selected style whose name matches the slot when spaces and letter case are ignored. A slot that matches in no theme is not created. A slot that matches in some themes but not in others stops generation as `missing_input`; the report names the slot and the font families without a match. A selected style that the family does not have also stops generation as `missing_input`.
 - Extra appearances are named by the user. One the user does not name is named Custom appearance, then Custom appearance 2, Custom appearance 3, and so on, with the lowest number that is free. A name uses letters, numbers, and single spaces, is unique, and is not Light or Dark. An invalid or duplicated name stops generation as `missing_input`.
-- An extra appearance copies the value of every Appearance token from its base. It also has its own canvas step: white or 50 for a Light base (default white), and 950, 900, 850, or black for a Dark base (default 900). The light or dark canvas rule below applies to it with that step. The light and dark canvas step inputs apply to Light and Dark themselves. It has its own text fill step too (default 700 for a Light base and 150 for a Dark base), and the text fill rules below apply to it with that step.
+- An extra appearance copies the value of every Appearance token from its base. It also has its own canvas step: white or 50 for a Light base (default white), and 950, 900, 850, or black for a Dark base (default 900). The light or dark canvas rule below applies to it with that step. The light and dark canvas step inputs apply to Light and Dark themselves. It has its own text fill step too (default 900 for a Light base and white for a Dark base), and the text fill rules below apply to it with that step.
 - The dark canvas step changes `color/bg/base` (Dark) and `color/elevation/surface/canvas/default` (Dark). Both use the chosen step. With black, both use `color/neutral/black`.
 - The Dark backgrounds and surfaces above the canvas follow it, so they always stay lighter than the canvas. The Dark values in section 3.3 are for step 950. With another step, each following token moves its Dark step lighter by the same number of steps along the shade scale (section 1.1.3) as the canvas moved from 950. With black, which is not on the shade scale, they keep the values they have at 950. The following tokens are `color/bg/{role}/softest`, `color/bg/{role}/softer`, and `color/bg/{role}/soft` for brand, danger, info, neutral, selected, success, warning, and every custom role, plus `color/elevation/surface/overlay/default`, `color/elevation/surface/menu`, `color/elevation/surface/raised`, and the three `color/bg/action/secondary` states. The brand and danger action states do not follow it. The full list is in `tokens.json`, under `appearance.darkCanvas`.
 
@@ -970,21 +1085,21 @@ Light values for each light canvas step:
 
 Text fill rules:
 
-- The text fill step sets how strong the strongest text and icons are in an appearance. Each appearance has its own step. The values in section 3.3 are for the default steps, 900 in Light and white in Dark.
-- With another step, these tokens use it in that mode, in their own color family: `color/text/default` and `color/icon/default` (neutral), `color/text/{role}/strong` for brand, danger, info, selected, success, warning, and every custom role, and `color/icon/brand/strong`. The list is in `tokens.json`, under `appearance.textFill`.
-- Only neutral has black and white. Where neutral uses black, the other families use step 950. Where neutral uses white, they use step 50.
+- The text fill step sets how strong the main text and icons are in an appearance. Each appearance has its own step. The values in section 3.3 are for the default steps, 900 in Light and white in Dark.
+- With another step, `color/text/default` and `color/icon/default` use that neutral step in that mode. The list is in `tokens.json`, under `appearance.textFill`.
+- The strong text and icons of the color roles, such as `color/text/{role}/strong`, do not follow it. They keep the values in section 3.3, so they always show their color.
 - The fixed text and icon tokens keep one value in every mode. `color/text/fixed/dark` is the same Theme token as `color/text/default` in Light, so it uses the Light text fill step. `color/text/fixed/light` is the same as `color/text/default` in Dark, so it uses the Dark text fill step. `color/icon/fixed/dark` and `color/icon/fixed/light` do the same with `color/icon/default`. The list is in `tokens.json`, under `appearance.textFill.fixedTokens`.
-- Bold tokens and `color/bg/neutral/bolder` do not change. ColorScheme tokens that are the same as a bolder token follow it (section 3.5). The contrast checks in section 3.4 run on the chosen values.
+- No other token changes. ColorScheme tokens that are the same as `color/text/default` follow it (section 3.5). The contrast checks in section 3.4 run on the chosen values.
 
 Values for each text fill step:
 
-| Text fill step | color/text/default | Other families |
-|---|---|---|
-| 900 (Light default) | color/neutral/900 | color/{role}/900 |
-| 700, 800, 850, or 950 | color/neutral/{step} | color/{role}/{step} |
-| black | color/neutral/black | color/{role}/950 |
-| white (Dark default) | color/neutral/white | color/{role}/50 |
-| 150, 100, or 50 | color/neutral/{step} | color/{role}/{step} |
+| Text fill step | color/text/default, color/icon/default |
+|---|---|
+| 900 (Light default) | color/neutral/900 |
+| 700, 800, 850, or 950 | color/neutral/{step} |
+| black | color/neutral/black |
+| white (Dark default) | color/neutral/white |
+| 150, 100, or 50 | color/neutral/{step} |
 
 ### 5.2 Brand palette
 
@@ -1166,6 +1281,7 @@ Contrast is WCAG 2.x contrast on sRGB. Compute it from the rounded HEX values th
 
 - **Shared modes.** The ColorScheme collection has the same modes as Appearance and follows the same rules below.
 - **Renamed modes.** When the user renames a theme or an extra appearance, the plugin renames its existing Figma mode in place. Its values, and any layer that uses the mode, are kept. The plugin never creates a second mode for a renamed one. Light and Dark cannot be renamed.
+- **New modes.** The plugin adds every missing collection and mode before it writes or renames anything. A Figma plan can limit the number of modes per collection. If Figma refuses one, the plugin takes away the empty modes and collections it has just added, stops, and says so. Nothing in the file has changed. It never takes away a mode or a collection that was there before.
 - **Removed modes.** A mode that the inputs no longer list (a removed theme, Dark, or a removed extra appearance) is never deleted. It is reported as `orphan_mode`, and the user can delete it by hand in Figma.
 
 ---
@@ -1418,10 +1534,10 @@ The plugin draws example components on a page called "Components showcase", so p
 
 | Component | What it shows | Main tokens |
 |---|---|---|
-| Buttons | Primary, secondary, and danger in their default, hover, and pressed states, then a ghost and a disabled button | color/bg/action/{family}/{state}, color/text/inverse, color/border/default, color/text/brand/default, color/bg/disabled, color/text/disabled |
+| Buttons | Primary, secondary, and danger in their default, hover, and pressed states, a focused primary button with its ring, then a ghost button in the same states and a disabled button | color/bg/action/{family}/{state}, color/text/inverse, color/border/default, color/border/focus, color/text/brand/default, color/text/brand/strong, color/bg/disabled, color/text/disabled |
 | Card | A raised card with a title, body text, a divider, and a primary button | color/bg/container, color/border/default, color/text/default, color/text/subtle |
-| Form fields | Default, focus, error, and disabled text fields | color/bg/input, color/border/default, color/border/focus, color/border/danger, color/text/danger/default |
-| Alerts and tags | One alert and one tag per status role in use | color/bg/{role}/softer, color/border/{role}, color/icon/{role}, color/text/{role}/strong, color/text/{role}/default |
+| Form fields | Default, hover, focus, error, and disabled text fields | color/bg/input, color/border/input/{state}, color/border/focus, color/border/danger/strong, color/text/danger/default |
+| Alerts and tags | One alert and one tag per status role in use | color/bg/{role}/softer, color/border/{role}/default, color/icon/{role}, color/text/{role}/strong |
 
 Each part uses one text style per platform:
 
@@ -1487,7 +1603,7 @@ Steps are sequential.
 1. Read `tokens.json`. Collect the inputs in section 5.1 and validate them. Name the palettes (section 1.1.8).
 2. Build every palette and every variable definition, and run all the checks in section 6.1 on them. Nothing has been written to the file yet.
 3. If any check is an error, stop: show only the validation report (section 6.2). The check that runs when the Generate tab opens always stops here, and shows the report without writing.
-4. Find or create each collection by name, and its modes (section 5.8). Rename palettes whose name changed (section 1.1.8, rule 5). Find existing variables by collection and name, then update them. Never create duplicates.
+4. Find or create each collection by name, and its modes (section 5.8). This comes before any other change, so nothing has changed if Figma refuses a mode. Rename palettes whose name changed (section 1.1.8, rule 5). Find existing variables by collection and name, then update them. Never create duplicates.
 5. Create or update Primitives, since they have no references.
 6. Create or update Theme tokens, with `VARIABLE_ALIAS` values pointing to Primitive IDs.
 7. Create or update alpha tokens (section 2.1).
@@ -1499,7 +1615,7 @@ Steps are sequential.
 13. Save the form's settings in the file (see "Saved settings" below).
 14. Show the manifest, the report, and a summary of what was created, updated, unchanged, and renamed.
 
-Variables in the file that are not in the manifest are reported as `orphan_variable`. Modes that the inputs do not list are reported as `orphan_mode`. Neither is reported in a collection that was not chosen (section 5.1). The plugin never deletes either.
+Variables in the Primitives, Theme, Appearance, and ColorScheme collections that are not in the manifest are reported as `orphan_variable`. Variables in any other collection are not listed. Modes that the inputs do not list are reported as `orphan_mode`. Neither is reported in a collection that was not chosen (section 5.1). The plugin never deletes either.
 
 #### Saved settings
 

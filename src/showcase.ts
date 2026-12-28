@@ -22,7 +22,10 @@ export type Box = {
 // A text: what it says, its color variable and its full text style name (such as web/body/medium).
 export type Label = { text: string; color: string; style: string };
 
-export type Button = { box: Box; label: Label };
+// The ring around a focused button: its color, its width, and the gap that separates it from the button.
+export type Ring = { border: string; borderWidth: string; gap: string };
+
+export type Button = { box: Box; label: Label; ring?: Ring };
 export type Field = { label: Label; box: Box; value: Label; helper?: Label };
 export type Alert = { box: Box; icon: string; title: Label; body: Label };
 export type Tag = { box: Box; label: Label };
@@ -87,9 +90,10 @@ export function buildShowcase(spec: Spec, source: ShowcaseSource): Showcase {
           radius: b.radius, padV: b.paddingVertical, padH: b.paddingHorizontal, gap: b.gap, shadow: shadowOf(state.shadow ?? row.shadow),
         },
         label: { text: state.label, color: state.text ?? row.text, style: full[b.style] },
+        ...(state.focused ? { ring: b.focusRing as Ring } : {}),
       };
     };
-    const okButton = (x: Button): boolean => has(...boxNames(x.box), x.label.color);
+    const okButton = (x: Button): boolean => has(...boxNames(x.box), x.label.color, x.ring?.border, x.ring?.borderWidth, x.ring?.gap);
     const buttonRows = (b.rows as any[])
       .map((row) => ({ name: row.name as string, buttons: (row.states as any[]).map((st) => button(row, st)).filter(okButton) }))
       .filter((row) => row.buttons.length > 0);
@@ -161,7 +165,10 @@ export function showcaseVariables(s: Showcase): string[] {
   };
   for (const p of s.platforms) {
     names.add(p.heading.color);
-    for (const row of p.buttonRows) for (const x of row.buttons) { box(x.box); names.add(x.label.color); }
+    for (const row of p.buttonRows) for (const x of row.buttons) {
+      box(x.box); names.add(x.label.color);
+      if (x.ring) for (const n of [x.ring.border, x.ring.borderWidth, x.ring.gap]) names.add(n);
+    }
     if (p.card) {
       box(p.card.box);
       names.add(p.card.title.color); names.add(p.card.body.color); names.add(p.card.divider);

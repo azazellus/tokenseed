@@ -9,8 +9,11 @@ import type { Inputs, Plan, ReportEntry } from "./foundations.ts";
 // A theme or appearance keeps its key when renamed, so its mode is found again and renamed in place.
 const MODE_KEYS = "mode-keys";
 
+// The collections this plugin makes. Everything else in the file belongs to the user.
+export const OUR_COLLECTIONS = ["Primitives", "Theme", "Appearance", "ColorScheme"];
+
 // One planned mode and the existing Figma mode it maps to (none yet when it will be added).
-export type ModeMatch = { collection: string; name: string; key: string; modeId?: string };
+export type ModeMatch = { collection: string; name: string; key: string; modeId?: string; added?: boolean };
 
 // The key of every planned mode: Light and Dark by name, themes and extra appearances by the key the
 // form gives them (so a rename keeps the key), or by name when the form sent none.
@@ -57,7 +60,7 @@ export function findOrphanModes(modes: ModeMatch[], collections: VariableCollect
   const matched = new Set(modes.map((m) => m.modeId));
   const out: ReportEntry[] = [];
   for (const col of collections) {
-    if (!["Primitives", "Theme", "Appearance", "ColorScheme"].includes(col.name)) continue;
+    if (!OUR_COLLECTIONS.includes(col.name)) continue;
     // A new collection's untouched "Mode 1" is reused, so it is not an orphan.
     if (col.modes.length === 1 && col.modes[0].name === "Mode 1") continue;
     for (const m of col.modes) {
@@ -89,30 +92,59 @@ export function checkRenames(modes: ModeMatch[], collections: VariableCollection
   }
 }
 
-// Makes sure the collection has every mode the plan needs, renaming matched modes whose theme or
-// appearance was renamed (section 5.8). Returns mode name -> mode id, and stores each key's mode id.
-// A new collection starts with one mode called "Mode 1"; that one is renamed instead of adding a mode.
-export function ensureModes(col: VariableCollection, wanted: ModeMatch[]): Record<string, string> {
+// Adds every collection and mode the plan needs, before anything else is written (section 5.8). A Figma plan can
+// limit the number of modes, and only adding one tells. If Figma refuses, the empty modes and collections added
+// here are taken away again, so the file is as it was. createCollection makes a new, empty collection.
+// Returns the collections, and the modes with the id of the Figma mode each one now has.
+export function addMissingModes(
+  modes: ModeMatch[], collections: VariableCollection[], createCollection: (name: string) => VariableCollection,
+): { modes: ModeMatch[]; collections: VariableCollection[] } {
+  const all = [...collections];
+  const undo: (() => void)[] = [];
+  const out: ModeMatch[] = [];
+  let current = modes[0];
+  try {
+    for (const m of modes) {
+      current = m;
+      let col = all.find((c) => c.name === m.collection);
+      if (!col) {
+        const made = createCollection(m.collection);
+        undo.push(() => made.remove());
+        all.push(made);
+        col = made;
+      }
+      if (m.modeId) { out.push(m); continue; }
+      // A new collection starts with one mode called "Mode 1": the first planned mode takes it (renamed later).
+      const first = !out.some((x) => x.collection === m.collection);
+      if (first && col.modes.length === 1 && col.modes[0].name === "Mode 1") {
+        out.push({ ...m, modeId: col.modes[0].modeId });
+        continue;
+      }
+      // Another mode may still have this name until it is renamed, so the new one gets its final name later.
+      const taken = col.modes.some((x) => x.name === m.name);
+      const owner = col;
+      const modeId = owner.addMode(taken ? `${m.name} (new)` : m.name);
+      undo.push(() => owner.removeMode(modeId));
+      out.push({ ...m, modeId, added: true });
+    }
+  } catch (e) {
+    for (const step of undo.reverse()) step();
+    throw new Error(
+      `Figma did not allow adding the mode "${current.name}" to the ${current.collection} collection. ` +
+      `Your Figma plan may limit the number of modes per collection. Use fewer themes or appearances. Nothing was changed. (${e instanceof Error ? e.message : e})`,
+    );
+  }
+  return { modes: out, collections: all };
+}
+
+// Gives every mode of a collection its planned name (section 5.8): modes whose theme or appearance was renamed
+// first, then the ones just added. Returns mode name -> mode id, and stores each key's mode id.
+export function nameModes(col: VariableCollection, wanted: ModeMatch[]): Record<string, string> {
   const ids: Record<string, string> = {};
   const keys = storedKeys(col);
-  for (const { name, key, modeId } of wanted) {
-    let mode = col.modes.find((m) => m.modeId === modeId);
-    if (mode && mode.name !== name) col.renameMode(mode.modeId, name);
-    if (!mode && col.modes.length === 1 && col.modes[0].name === "Mode 1" && Object.keys(ids).length === 0) {
-      col.renameMode(col.modes[0].modeId, name);
-      mode = col.modes[0];
-    }
-    if (!mode) {
-      try {
-        col.addMode(name);
-      } catch (e) {
-        throw new Error(
-          `Figma did not allow adding the mode "${name}" to the ${col.name} collection. ` +
-          `Your Figma plan may limit the number of modes per collection. Token values were not updated, but some modes or palette names may have changed. (${e instanceof Error ? e.message : e})`,
-        );
-      }
-      mode = col.modes.find((m) => m.name === name)!;
-    }
+  for (const { name, key, modeId } of [...wanted.filter((m) => !m.added), ...wanted.filter((m) => m.added)]) {
+    const mode = col.modes.find((m) => m.modeId === modeId)!;
+    if (mode.name !== name) col.renameMode(mode.modeId, name);
     ids[name] = mode.modeId;
     keys[key] = mode.modeId;
   }

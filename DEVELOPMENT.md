@@ -39,6 +39,7 @@ After a rebuild, close and run the plugin again to load the new `code.js`.
 tokenseed/
 ├── README.md            ← the guide for people who use the plugin
 ├── DEVELOPMENT.md       ← this guide
+├── LICENSE              ← the MIT License
 ├── manifest.json        ← tells Figma the plugin's name and files
 ├── ui.html              ← the plugin window (the form and the report)
 ├── code.js              ← the built plugin that Figma runs (made by "npm run build")

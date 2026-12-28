@@ -54,7 +54,7 @@
     --line-outside: 0 0 0 0.5px var(--border);     /* a thin line outside the shape */
     --brand-line-outside: 0 0 0 0.5px var(--brand-line);
     /* Colors of an appearance card. These show until the plugin sends the real ones (showPreviews). */
-    --icon: #131416; --text-bold: #646a72; --brand-bolder: #111124; --brand-bold: #553adf;
+    --icon: #131416; --text-bold: #646a72; --brand-bolder: #412dad; --brand-bold: #553adf;
     --soft-neutral: #f9f9fa; --soft-brand: #f5f6ff;
   }
   :root.ui-dark, .panel.dark {
@@ -98,7 +98,7 @@
     --line: inset 0 0 0 0.5px var(--border);
     --line-outside: 0 0 0 0.5px var(--border);
     --brand-line-outside: 0 0 0 0.5px var(--brand-line);
-    --icon: #ffffff; --text-bold: #adb2b9; --brand-bolder: #f5f6ff; --brand-bold: #a3a7ff;
+    --icon: #ffffff; --text-bold: #adb2b9; --brand-bolder: #c5c9ff; --brand-bold: #a3a7ff;
     --soft-neutral: #1b1d20; --soft-brand: #171730;
   }
   /* Fonts, the same in both modes. */
@@ -297,6 +297,7 @@
   .preview .brand .quiet { color: var(--brand-bold); }
   .preview .soft .neutral { background: var(--soft-neutral); }
   .preview .soft .brand { background: var(--soft-brand); }
+  .preview .soft .brand .quiet { color: var(--brand-bolder); } /* text on a colored background is always the strong variant (spec section 3.2) */
 
   /* Export: two panels side by side. The button sits under the options, on the right. */
   .export-grid { align-self: stretch; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
@@ -401,21 +402,27 @@
   .tabs .pill.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
   textarea { width: 100%; height: 160px; padding: 8px; font: 11px/1.3 var(--mono); font-variant-ligatures: none; border: 0; border-radius: 8px; background: var(--field); box-shadow: var(--line), var(--concave); color: var(--text); }
   /* ---------- Edit tab (last, so these rules win over the general ones above) ---------- */
-  /* Edit tab: one box per section (Themes, Color modes), with smaller boxes inside. */
-  #tabEdit { display: flex; flex-direction: column; gap: 16px; }
+  /* Edit tab (design node 215:4897): each section (Themes, Color modes) is a big title on the window, then a card. */
+  #tabEdit { display: flex; flex-direction: column; gap: 24px; }
+  #tabEdit .box { gap: 16px; padding: 0; border-radius: 0; background: none; box-shadow: none; }
+  #tabEdit .box-title { padding: 8px 0 0 32px; font-size: 48px; line-height: 56px; }
+  /* The card of a section: 32px corners, a thin outline and the raised shading. */
+  #themes, #tabEdit .mode-grid { padding: 16px; border-radius: 32px; background: var(--panel); box-shadow: var(--line-outside), var(--convex); }
+  .themes-block { display: flex; flex-direction: column; } /* the theme bar sits right on top of the theme card */
   .box { display: flex; flex-direction: column; gap: 24px; padding: 16px; border-radius: 32px; background: var(--panel); box-shadow: var(--line-outside), var(--convex); }
   .box-title { margin: 0; padding: 8px 0 0 16px; font-size: 28px; line-height: 40px; font-weight: 700; }
   /* Theme bar: underlined tabs and "+" on the left, Delete and Rename on the right. */
-  .theme-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; scroll-margin-top: 16px; }
+  .theme-bar { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; padding: 0 16px; scroll-margin-top: 16px; }
   .theme-bar-side { display: flex; align-items: center; gap: 8px; min-width: 0; }
-  .theme-tabs { display: flex; gap: 16px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .theme-bar-side:first-child { gap: 32px; } /* the tabs, then the "+" 32px away */
+  .theme-tabs { display: flex; gap: 16px; min-width: 0; overflow-x: auto; overflow-y: visible; scrollbar-width: none; padding-bottom: 4px; margin-bottom: -4px; } /* room for the pill below the tabs */
   .theme-tab:not(.on):hover .name { color: var(--accent); }
   .theme-tabs::-webkit-scrollbar { display: none; }
-  .theme-tab { position: relative; flex-shrink: 0; height: 48px; padding: 0 16px; align-self: auto; cursor: pointer; }
-  .theme-tab .name, .theme-tab input { font-size: 20px; line-height: 28px; font-weight: 600; white-space: nowrap; }
-  .theme-tab input { width: 200px; }
+  .theme-tab { position: relative; flex-shrink: 0; height: 68px; padding: 16px; align-self: auto; cursor: pointer; }
+  .theme-tab .name, .theme-tab input { font-size: 28px; line-height: 36px; font-weight: 600; white-space: nowrap; }
+  .theme-tab input { width: 280px; field-sizing: content; min-width: 160px; max-width: 480px; } /* the box grows with the name */
   .theme-tab.on { cursor: default; }
-  .theme-tab.on::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; border-radius: 1024px; background: var(--tab-line); }
+  .theme-tab.on::after { content: ""; position: absolute; left: 50%; bottom: -4px; width: 48px; height: 8px; margin-left: -24px; border-radius: 1024px; background: var(--tab-line); }
   .theme-tab.on .name { color: var(--accent); }
   .theme-tab .icons { display: none; }
   .theme-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
@@ -426,6 +433,9 @@
   /* A theme: only the selected one shows. */
   .panel.theme { display: flex; flex-direction: column; align-items: stretch; gap: 24px; padding: 0; background: none; border-radius: 0; box-shadow: none; }
   .panel.theme:not(.active) { display: none; }
+  /* Switching theme slides the themes sideways inside the card: the old one stays visible, on top, while it leaves. */
+  #themes.sliding { position: relative; overflow: hidden; }
+  #themes .panel.theme.leaving { display: flex; position: absolute; top: 16px; left: 16px; right: 16px; pointer-events: none; }
   /* Saturation: a label, a recessed track with a mark at the usual level (5), and the level as a number. */
   /* "Color palettes" on the left of its title row, the saturation slider (622px) on the right. */
   .group-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-left: 16px; }
@@ -444,16 +454,17 @@
   .sat-control .slider input:focus-visible ~ .thumb { outline: 2px solid var(--action); outline-offset: 2px; }
   .sat-value { width: 69px; flex-shrink: 0; padding: 2px 12px; }
   /* A group: its title, then a box with rounded corners. */
-  .group { display: flex; flex-direction: column; gap: 8px; }
-  .group h2 { margin: 0; padding-left: 16px; font: 600 16px/24px var(--sans); }
+  .group { display: flex; flex-direction: column; gap: 16px; }
+  .group h2 { margin: 0; padding-left: 16px; font: 600 20px/28px var(--sans); }
   .group-box { display: flex; flex-direction: column; gap: 16px; padding: 16px; border-radius: 20px; background: var(--panel); box-shadow: var(--line-outside), var(--convex); min-width: 0; }
   .group-box h3 { margin: 0; font: 600 14px/20px var(--sans); }
   .group-box .rows { display: flex; flex-direction: column; gap: 16px; }
   /* "Add color": a recessed strip as tall as a palette, with the button in the middle. */
   .add-row { display: flex; align-items: center; justify-content: center; height: 48px; border-radius: 8px; background: var(--add-bg); box-shadow: var(--line), var(--concave); }
-  .typo-row { display: flex; gap: 12px; align-items: stretch; }
-  .typo-row .family { width: 288px; flex-shrink: 0; gap: 8px; }
-  .typo-row .weights { flex: 1; gap: 8px; }
+  .typo-box { flex-direction: row; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+  .typo-box .col { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .typo-box .col.weights { flex: 1; }
+  .typo-box .chips { gap: 4px; }
   /* A color: its name over its HEX field, then its palette with the step numbers in the tiles. */
   .color-row { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
   .label-col { width: 104px; flex-shrink: 0; display: flex; flex-direction: column; gap: 4px; }
@@ -462,6 +473,7 @@
   .palette > span { position: relative; flex: 1 0 0; min-width: 0; padding: 6px; display: block; font: 500 14px/20px var(--sans); overflow: hidden; white-space: nowrap; }
   .palette .star { position: absolute; top: 8px; right: 6px; }
   .similar-note { padding-left: 116px; }
+  .scheme-note { flex-basis: 100%; padding-left: 116px; font-size: 12px; line-height: 16px; color: var(--text-bold); }
   /* A custom color's name: plain text until Rename is pressed (or while a new one waits for its name). */
   .role-field { width: 104px; height: 20px; padding: 0 !important; border: 0; background: none; box-shadow: none; color: var(--text); font: 600 14px/20px var(--sans); outline: none; text-overflow: ellipsis; }
   .role-field:not([readonly]) { height: 24px; padding: 2px 8px !important; border-radius: 8px; background: var(--field); box-shadow: var(--line), var(--concave); font-weight: 400; }
@@ -480,7 +492,8 @@
   .pill.primary:not(:disabled):hover { background: var(--btn-primary-hover); }
   .pill.primary:not(:disabled):active { background: var(--btn-primary-pressed); }
   /* Font weight pills (the Pill component): 12px on both sides, selected or not. */
-  .chip, .chip.on { padding: 0 12px; }
+  .chip, .chip.on { padding: 0 12px; font-weight: 600; }
+  .chip.on .x { display: none; }
   /* The slider is dragged by its knob (or anywhere on the track); the hidden range input keeps the keyboard. */
   .sat-control .slider { cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; }
   .sat-control .slider input { pointer-events: none; }
@@ -503,6 +516,7 @@
   .check-item:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
   .check-item input.cb:focus-visible { outline: none; }
   #tabGenerate .action-row { padding: 0 24px; margin-bottom: 0; }
+  .redraw-note { align-self: stretch; margin: 0; padding: 0 24px; font: 14px/20px var(--sans); color: var(--text-bold); text-align: right; }
   #tabGenerate .report-card { border-radius: 20px; padding: 24px; }
 
   /* ---------- Export tab: one box with the two export panels, then the result ---------- */
@@ -516,7 +530,7 @@
   #tabGenerate .report-card:has(.report-head[aria-expanded="true"]) { flex: 1; } /* open, it fills the rest of the box */
 </style>
 
-<!-- Side bar: the logo (opens the landing page), the three pages, settings (no feature behind it yet) and the light or dark switch. -->
+<!-- Side bar: the logo (opens the landing page), the three pages, settings (hidden: no feature behind it yet) and the light or dark switch. -->
 <nav class="nav" aria-label="Tokenseed">
   <div class="side-top">
     <button type="button" class="home" id="home" aria-label="Tokenseed: open the landing page" title="Tokenseed"><span class="side-logo" data-svg="logoLarge"></span></button>
@@ -527,7 +541,7 @@
     </div>
   </div>
   <div class="nav-buttons">
-    <button type="button" class="pill icon-only" id="settings" aria-label="Settings" title="Settings"><span class="icon i24" data-icon="tune"></span></button>
+    <button type="button" class="pill icon-only hidden" id="settings" aria-label="Settings" title="Settings"><span class="icon i24" data-icon="tune"></span></button>
     <button type="button" class="pill icon-only ui-mode" aria-label="Dark mode"><span class="icon i24" data-icon="contrast"></span></button>
   </div>
 </nav>
@@ -538,6 +552,7 @@
 <section class="box" aria-labelledby="themesTitle">
   <h1 class="box-title" id="themesTitle">Themes</h1>
   <!-- One tab per theme (added by the script), the "+" that adds a theme, and the selected theme's Delete and Rename. -->
+  <div class="themes-block">
   <div class="theme-bar" id="themeBar">
     <div class="theme-bar-side">
       <div class="theme-tabs" id="themeTabs" role="tablist" aria-label="Themes"></div>
@@ -550,6 +565,7 @@
   </div>
   <!-- Every theme is here; only the selected one shows. -->
   <div id="themes"></div>
+  </div>
 </section>
 
 <section class="box" aria-labelledby="appearancesTitle">
@@ -594,6 +610,8 @@
       <button type="button" class="pill text-only primary" id="create">Generate tokens</button>
     </div>
   </div>
+  <!-- Shown with Update tables: both buttons draw the tables and the showcase again. -->
+  <p class="redraw-note hidden" id="redrawNote">Updating redraws the tables and the showcase. Changes you made inside them by hand will be lost.</p>
   <div class="panel report-card" id="reportCard">
     <button type="button" class="report-head" id="reportToggle" aria-expanded="false" aria-controls="reportBody">
       <span class="report-title">
@@ -1261,6 +1279,7 @@
   const selectedTheme = () => themePanels().find((p) => p.classList.contains("active"));
   // Shows one theme and marks its tab as selected. The first theme cannot be deleted, so Delete hides for it.
   function selectTheme(panel) {
+    const before = selectedTheme();
     for (const p of themePanels()) {
       const on = p === panel;
       p.classList.toggle("active", on);
@@ -1269,6 +1288,30 @@
     }
     deleteThemeButton.classList.toggle("hidden", !panel || panel === themePanels()[0]);
     placeThumb();
+    slideThemes(before, panel);
+  }
+  // The slide: a theme to the right of the old one comes in from the right, one to the left from the left.
+  // Skipped when there is nothing to slide from (a deleted theme) or when the computer asks for less motion.
+  let slideRun = null; // the slide in progress, so a quick second click ends it first
+  function slideThemes(from, to) {
+    slideRun?.forEach((a) => a.finish());
+    if (!from || !to || from === to || !from.isConnected) return;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const panels = themePanels();
+    const dir = panels.indexOf(to) > panels.indexOf(from) ? 1 : -1;
+    const distance = `calc(${dir * 100}% + ${dir * 32}px)`; // a whole card width, plus the padding on both sides
+    const back = `calc(${-dir * 100}% - ${dir * 32}px)`;
+    const timing = { duration: 360, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" };
+    themesBox.classList.add("sliding");
+    from.classList.add("leaving");
+    slideRun = [
+      from.animate([{ transform: "translateX(0)" }, { transform: `translateX(${back})` }], timing),
+      to.animate([{ transform: `translateX(${distance})` }, { transform: "translateX(0)" }], timing),
+    ];
+    Promise.all(slideRun.map((a) => a.finished.catch(() => {}))).then(() => {
+      from.classList.remove("leaving");
+      if (!slideRun.some((a) => a.playState === "running")) themesBox.classList.remove("sliding");
+    });
   }
   deleteThemeButton.onclick = () => { const p = selectedTheme(); if (p && p !== themePanels()[0]) deleteTheme(p); };
   document.getElementById("renameTheme").onclick = () => selectedTheme()?.head.edit?.();
@@ -1339,10 +1382,10 @@
         </div>
       </div>
       <div class="group typography"><h2>Typography</h2>
-        <div class="typo-row">
-          <div class="group-box family"><h3>Font family</h3>
+        <div class="group-box typo-box">
+          <div class="col family"><h3>Font family</h3>
             <div class="picker font"><span class="text"></span>${icon("arrow", 16)}<select aria-label="Font family"></select></div></div>
-          <div class="group-box weights"><h3>Font weights</h3><div class="chips"></div></div>
+          <div class="col weights"><h3>Font weights</h3><div class="chips"></div></div>
         </div>
       </div>`);
     const paletteRows = panel.querySelector(".group.palettes .rows"); // every color of the theme, in one list
@@ -1511,6 +1554,20 @@
     row.querySelector(".label-col").append(fields);
     row.append(paletteStrip());
     panel.querySelector(".group.palettes .rows").append(row);
+    showSchemeNotes();
+  }
+  // ColorScheme has room for two custom colors, secondary and tertiary (spec section 3.5). Every one after them says so.
+  const SCHEME_CUSTOM_COLORS = 2;
+  function showSchemeNotes() {
+    for (const el of themesBox.querySelectorAll(".scheme-note")) el.remove();
+    for (const id of customIds.slice(SCHEME_CUSTOM_COLORS)) {
+      for (const row of themesBox.querySelectorAll(`[data-custom="${id}"]`)) {
+        const note = document.createElement("div");
+        note.className = "scheme-note";
+        note.textContent = "Not in ColorScheme (Android), which only uses your first two added colors. It is in every other collection.";
+        row.append(note);
+      }
+    }
   }
   const roleOf = (id) => themesBox.querySelector(`[data-custom="${id}"] .role-field`)?.value.trim() ?? "";
   // Copies the role name typed in one theme to the same color row in every other theme.
@@ -1520,6 +1577,7 @@
   function removeCustomColor(id) {
     customIds = customIds.filter((x) => x !== id);
     for (const row of themesBox.querySelectorAll(`[data-custom="${id}"]`)) row.remove();
+    showSchemeNotes(); // the third color may be the second now
     askNames();
   }
 
@@ -1637,7 +1695,7 @@
     return row;
   }
 
-  // The preview words of a card: bold and regular in the bolder color, then regular in the bold color.
+  // The preview words of a card: bold and regular in the strong color, then regular in the softer one (on the soft brand background, strong too).
   const previewSide = (cls) => `<div class="side ${cls}">
     <div class="sample neutral"><b>Neutral</b><span>Neutral</span><span class="quiet">Neutral</span></div>
     <div class="sample brand"><b>Brand</b><span>Brand</span><span class="quiet">Brand</span></div></div>`;
@@ -1853,6 +1911,7 @@
   function showTokenButtons() {
     document.getElementById("create").textContent = hasTokens ? "Update tokens" : "Generate tokens";
     document.getElementById("tables").classList.toggle("hidden", !hasTokens);
+    document.getElementById("redrawNote").classList.toggle("hidden", !hasTokens);
   }
   function openReport(open) {
     document.getElementById("reportToggle").setAttribute("aria-expanded", String(open));

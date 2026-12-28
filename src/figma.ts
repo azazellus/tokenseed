@@ -20,7 +20,7 @@ import { drawTextStyleTables } from "./text-style-tables-figma.ts";
 import { drawShowcase } from "./showcase-figma.ts";
 import type { TextStyleSummary } from "./text-styles-figma.ts";
 import { buildColorMaps } from "./color-maps.ts";
-import { checkRenames, ensureModes, findOrphanModes, matchModes } from "./modes-figma.ts";
+import { checkRenames, addMissingModes, nameModes, OUR_COLLECTIONS, findOrphanModes, matchModes } from "./modes-figma.ts";
 import type { ModeMatch } from "./modes-figma.ts";
 import { plannedPaletteRenames, renamePalettes, storePaletteSources } from "./palettes-figma.ts";
 
@@ -159,9 +159,11 @@ figma.ui.onmessage = async (msg: {
     let summary: WriteSummary | null = null;
     if (plan.ok && msg.write) {
       checkRenames(modes, collections); // stops before anything is written
+      // Collections and modes come first: Figma may refuse a mode, and then nothing has changed yet.
+      const ready = addMissingModes(modes, collections, (name) => figma.variables.createVariableCollection(name));
       const renamedPalettes = renamePalettes(renames, existing, collections);
       const renamedTokens = renameAppearanceTokens(tokenRenames, existing, collections);
-      summary = writePlan(plan, existing, collections, modes);
+      summary = writePlan(plan, existing, ready.collections, ready.modes);
       summary.renamed = [...renamedPalettes, ...renamedTokens];
       await storePaletteSources(plan);
       // The variables are already written, so a problem with a text style is reported but does not undo anything.
@@ -402,11 +404,13 @@ function renameAppearanceTokens(renames: Record<string, string>, existing: Varia
   return done;
 }
 
-// Every local variable that is not in the plan is reported, and left alone.
+// Every variable of the plugin's own collections that is not in the plan is reported, and left alone.
+// Variables in the user's other collections are none of the plugin's business, so they are not listed.
 function findOrphans(plan: Plan, existing: Variable[], collections: VariableCollection[]): ReportEntry[] {
   const planned = new Set(plan.variables.map((v) => `${v.collection}|${v.name}`));
   const nameOf = new Map(collections.map((c) => [c.id, c.name]));
   return existing
+    .filter((v) => OUR_COLLECTIONS.includes(nameOf.get(v.variableCollectionId) ?? ""))
     .filter((v) => !planned.has(`${nameOf.get(v.variableCollectionId)}|${v.name}`))
     .map((v) => ({
       check: "orphan_variable",
@@ -416,7 +420,7 @@ function findOrphans(plan: Plan, existing: Variable[], collections: VariableColl
       mode: "",
       expected: "in manifest",
       actual: "not in manifest",
-      message: "Not created by this plugin. Left untouched; the plugin never deletes variables.",
+      message: "Not part of the tokens these settings make. Left untouched; the plugin never deletes variables.",
     }));
 }
 
@@ -426,13 +430,13 @@ function findOrphans(plan: Plan, existing: Variable[], collections: VariableColl
 function writePlan(plan: Plan, existing: Variable[], allCollections: VariableCollection[], modes: ModeMatch[]): WriteSummary {
   const summary: WriteSummary = { created: 0, updated: 0, unchanged: 0, problems: [], renamed: [] };
 
-  // Step 2: find or create each collection and its modes.
+  // Step 2: each collection and its modes, already added by addMissingModes. Modes get their final names here.
   const collectionOf = new Map<string, VariableCollection>();
   const modeIds = new Map<string, Record<string, string>>(); // collection name -> mode name -> mode id
   for (const c of plan.collections) {
-    const col = allCollections.find((x) => x.name === c.name) ?? figma.variables.createVariableCollection(c.name);
+    const col = allCollections.find((x) => x.name === c.name)!;
     collectionOf.set(c.name, col);
-    modeIds.set(c.name, ensureModes(col, modes.filter((m) => m.collection === c.name)));
+    modeIds.set(c.name, nameModes(col, modes.filter((m) => m.collection === c.name)));
   }
 
   // Index existing variables by collection and name, so nothing is created twice.

@@ -2,6 +2,7 @@
   "name": "tokenseed",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "description": "Figma plugin that creates design foundation variables from spec/tokens.json.",
   "scripts": {

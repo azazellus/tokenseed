@@ -1,6 +1,6 @@
 // Logic tests. Run with: node --experimental-strip-types test/logic.test.ts
 import assert from "node:assert/strict";
-import { hexToOklch, oklchToHex, contrast, inGamut, maxChroma } from "../src/color.ts";
+import { hexToOklch, oklchToHex, contrast, inGamut, maxChroma, clampChroma } from "../src/color.ts";
 import { ANCHOR_CHROMA_REFERENCE, MAX_ADJUSTMENTS, MIN_CHROMA, CHROMA_MULT, buildPalette, STEPS, CONTRAST_PAIRS, pairBackgroundHex, buildHuePalette, closestStep, tableChroma,
   SATURATION_FACTORS, DEFAULT_SATURATION, CHROMA_CEILING, CHROMA_TABLE, SHIFT_NOTICE_DISTANCE, placeAnchor, TARGET_L, RESPACE_FROM_500_TO_400,
   buildNeutralPalette, NEUTRAL_CHROMA, NEUTRAL_FADE, NEUTRAL_GREEN_DIP, neutralGreenFactor, GRAY_HEX, neutralOf } from "../src/palette.ts";
@@ -13,6 +13,7 @@ import { buildTables } from "../src/tables.ts";
 import { buildShowcase, showcaseVariables } from "../src/showcase.ts";
 import { buildTextStyles, buildTextStyleTables, findOrphanTextStyles, shortNumber } from "../src/text-styles.ts";
 import { appearancePreviews, brandStar } from "../src/previews.ts";
+import { addMissingModes, nameModes } from "../src/modes-figma.ts";
 import { fileHasTokens, inputsToShow, readSavedInputs } from "../src/saved-inputs.ts";
 import { clampWindowSize, WINDOW_SIZE } from "../src/window-size.ts";
 import { buildColorMaps, MAP_BLOCKS, MAP_HEIGHT, MAP_WIDTH } from "../src/color-maps.ts";
@@ -185,8 +186,8 @@ for (const step of [950, 900, 850]) {
   const actionSteps: Record<number, string[]> = { 950: ["800", "700"], 900: ["700", "600"], 850: ["600", "500"] };
   assert.deepEqual(["hover", "pressed"].map((st) => dark(`color/bg/action/secondary/${st}`)), actionSteps[step].map((x) => `color/neutral/${x}`));
   // The brand and danger action states do not follow it.
-  assert.equal(dark("color/bg/action/brand/pressed"), "color/brand/500");
-  assert.equal(dark("color/bg/action/danger/hover"), "color/danger/400");
+  assert.equal(dark("color/bg/action/brand/pressed"), "color/brand/150");
+  assert.equal(dark("color/bg/action/danger/hover"), "color/danger/200");
 }
 // Surfaces around the canvas and the overlay, for every dark canvas step. Black counts as one step darker than 950.
 const expectedDeep: Record<string, string[]> = {
@@ -237,19 +238,28 @@ for (const [step, want] of Object.entries(expectedDeep)) {
     "color/bg/container": [n + "white", n + "850"],
     "color/bg/input": [n + "white", n + "800"],
     "color/bg/action/brand/default": ["color/brand/500", "color/brand/300"],
-    "color/bg/action/brand/hover": ["color/brand/600", "color/brand/400"],
-    "color/bg/action/brand/pressed": ["color/brand/700", "color/brand/500"],
+    "color/bg/action/brand/hover": ["color/brand/600", "color/brand/200"],
+    "color/bg/action/brand/pressed": ["color/brand/700", "color/brand/150"],
     "color/bg/action/danger/default": ["color/danger/500", "color/danger/300"],
-    "color/bg/action/danger/hover": ["color/danger/600", "color/danger/400"],
-    "color/bg/action/danger/pressed": ["color/danger/700", "color/danger/500"],
+    "color/bg/action/danger/hover": ["color/danger/600", "color/danger/200"],
+    "color/bg/action/danger/pressed": ["color/danger/700", "color/danger/150"],
     "color/bg/action/secondary/default": [n + "white", n + "800"],
     "color/bg/action/secondary/hover": [n + "50", n + "700"],
     "color/bg/action/secondary/pressed": [n + "100", n + "600"],
+    "color/bg/action/ghost/hover": [n + "alpha/black/a04", n + "alpha/white/a08"],
+    "color/bg/action/ghost/pressed": [n + "alpha/black/a08", n + "alpha/white/a12"],
+    "color/border/input/default": [n + "400", n + "400"],
+    "color/border/input/hover": [n + "500", n + "300"],
   };
   for (const [name, values] of Object.entries(want)) assert.deepEqual(two(name), values, name);
   assert.deepEqual(two("color/text/default"), [n + "900", n + "white"]);
   assert.deepEqual(two("color/icon/default"), [n + "900", n + "white"]);
-  assert.deepEqual(two("color/text/brand/strong"), ["color/brand/900", "color/brand/50"]);
+  assert.deepEqual(two("color/text/brand/strong"), ["color/brand/600", "color/brand/200"]);
+  assert.deepEqual(two("color/icon/brand/strong"), ["color/brand/600", "color/brand/200"]);
+  assert.deepEqual(two("color/border/danger/default"), ["color/danger/300", "color/danger/500"]);
+  assert.deepEqual(two("color/border/danger/strong"), ["color/danger/400", "color/danger/400"]);
+  // Icons and text on a solid background are the same color.
+  assert.deepEqual(two("color/icon/inverse"), two("color/text/inverse"));
   // Tokens in the same Figma group are listed together: canvas, the surfaces, then overlay.
   const names = p.variables.filter((v) => v.collection === "Appearance").map((v) => v.name);
   const e = "color/elevation/";
@@ -259,9 +269,9 @@ for (const [step, want] of Object.entries(expectedDeep)) {
     "surface/overlay/default", "surface/overlay/deep", "surface/overlay/deeper",
   ].map((x) => e + x));
   assert.deepEqual(names.filter((x) => /^color\/bg\/[a-z]+$/.test(x)), ["color/bg/base", "color/bg/container", "color/bg/disabled", "color/bg/input"]);
-  // The action backgrounds are listed by family, each family default, hover, pressed.
-  assert.deepEqual(names.filter((x) => x.startsWith("color/bg/action/")), ["brand", "secondary", "danger"].flatMap((f) =>
-    ["default", "hover", "pressed"].map((st) => `color/bg/action/${f}/${st}`)));
+  // The action backgrounds are listed by family, each family default, hover, pressed. Ghost has no default.
+  assert.deepEqual(names.filter((x) => x.startsWith("color/bg/action/")), ["brand", "secondary", "ghost", "danger"].flatMap((f) =>
+    (f === "ghost" ? ["hover", "pressed"] : ["default", "hover", "pressed"]).map((st) => `color/bg/action/${f}/${st}`)));
   // Button text on hover and pressed is a warning (contrast_target), never an error.
   assert.ok(!p.report.some((r) => r.severity === "error" && r.token === "color/text/inverse"));
   // The old single token is renamed in place.
@@ -321,7 +331,7 @@ assert.equal(planSD.variables.filter((v) => /warning|info|Yellow|Blue/.test(v.na
 const countSD = (c: string) => planSD.variables.filter((v) => v.collection === c).length;
 assert.equal(countSD("Primitives"), count("Primitives") - 2 * 13); // two palettes fewer
 assert.equal(countSD("Theme"), count("Theme") - 2 * (13 + 15)); // two roles and their alpha tokens fewer
-assert.equal(countSD("Appearance"), count("Appearance") - 2 * 8); // bg ×4, text ×2, border, icon per role
+assert.equal(countSD("Appearance"), count("Appearance") - 2 * 9); // bg ×4, text ×2, border ×2, icon per role
 assert.ok(!planSD.manifest.some((e) => e.contrast?.some((c) => /warning|info/.test(c.against))));
 assert.ok(!buildTables(spec, planSD)[2].groups.some((g) => g.rows.some((r) => /warning|info/.test(r.name))));
 // All four off: only brand and neutral remain, and the plan still passes.
@@ -415,7 +425,7 @@ assert.equal(appNames.indexOf("color/border/brand/strong"), appNames.indexOf("co
   assert.deepEqual(rolesIn("color/bg/"), ["base", "container", "disabled", "input", "action", "neutral", "brand", "selected", "success", "danger", "warning", "info"]);
   // The neutral default and its variant come first: color/text/default and color/text/subtle, and so on.
   assert.deepEqual(rolesIn("color/text/"), ["default", "subtle", "disabled", "inverse", "link", "fixed", "brand", "selected", "success", "danger", "warning", "info"]);
-  assert.deepEqual(rolesIn("color/border/"), ["default", "strong", "disabled", "focus", "inverse", "brand", "selected", "success", "danger", "warning", "info"]);
+  assert.deepEqual(rolesIn("color/border/"), ["default", "strong", "disabled", "input", "focus", "inverse", "brand", "selected", "success", "danger", "warning", "info"]);
   assert.deepEqual(rolesIn("color/icon/"), ["default", "subtle", "disabled", "inverse", "fixed", "brand", "success", "danger", "warning", "info"]);
 }
 // Renamed tokens (section 3.2, appearance.renamedTokens): every new name exists, no old name does, and a file
@@ -433,6 +443,9 @@ assert.equal(appNames.indexOf("color/border/brand/strong"), appNames.indexOf("co
   // Custom roles are renamed too.
   assert.deepEqual(appearanceRenames(spec, ["promo"], ["color/text/promo/bold", "color/text/promo/bolder"]),
     { "color/text/promo/bold": "color/text/promo/default", "color/text/promo/bolder": "color/text/promo/strong" });
+  // The status borders got a strong variant, so the old border became the default.
+  assert.deepEqual(appearanceRenames(spec, ["promo"], ["color/border/danger", "color/border/promo"]),
+    { "color/border/danger": "color/border/danger/default", "color/border/promo": "color/border/promo/default" });
   assert.deepEqual(appearanceRenames(spec, [], []), {});
   // Canvas and overlay moved into their own groups, next to deep and deeper.
   assert.deepEqual(appearanceRenames(spec, [], ["color/elevation/surface/canvas", "color/elevation/surface/canvas/deep", "color/elevation/surface/overlay"]), {
@@ -558,7 +571,7 @@ const countC = (c: string) => planC.variables.filter((v) => v.collection === c).
 const count2 = (c: string) => plan2.variables.filter((v) => v.collection === c).length;
 assert.equal(countC("Primitives"), count2("Primitives") + 2 * 13); // Cerise and Persimmon
 assert.equal(countC("Theme"), count2("Theme") + 13 + 15);
-assert.equal(countC("Appearance"), count2("Appearance") + 8);
+assert.equal(countC("Appearance"), count2("Appearance") + 9);
 assert.deepEqual(findC("Theme", "color/promo/500")!.values, { "Main theme": { alias: "Color/Cerise/500" }, "Custom theme": { alias: "Color/Persimmon/500" } });
 assert.deepEqual(findC("Theme", "color/promo/alpha/a08")!.values["Custom theme"], { alias: "Color/Persimmon/500", opacityAlias: "Opacity/8" });
 assert.deepEqual(findC("Appearance", "color/bg/promo/softer")!.values, { Light: { alias: "color/promo/100" }, Dark: { alias: "color/promo/800" } });
@@ -1166,7 +1179,17 @@ for (const t of spec.colorScheme.tokens as { name: string; description: string }
 }
 assert.equal(schemeVar(twoCustom, "primary").description, spec.colorScheme.tokens.find((t: any) => t.name === "primary").description);
 assert.ok(scheme(twoCustom).every((v) => v.description));
-assert.ok(twoCustom.variables.filter((v) => v.collection === "Appearance").every((v) => v.description === undefined));
+// Appearance descriptions (section 3.3): every token has one, custom roles included, with the role filled in.
+for (const v of twoCustom.variables.filter((x) => x.collection === "Appearance")) {
+  assert.ok(v.description, `${v.name} has a description`);
+  assert.ok(!v.description!.includes("{"), v.name);
+  // The color tables have room for two lines of about 60 characters, or one when a long name takes two lines.
+  assert.ok(v.description!.length <= (v.name.length > 36 ? 60 : 120), `${v.name}'s description is too long`);
+}
+assert.equal(appVar(twoCustom, "color/text/sea/strong").description, "Text in the sea color, on tinted backgrounds and on raised, menu, and deep surfaces.");
+for (const list of [spec.appearance.descriptions.tokens, spec.appearance.descriptions.roleTokens]) {
+  for (const [name, words] of Object.entries(list)) assert.ok(specMd.includes(`| ${name} | ${words} |`), `${name}'s description is in section 3.3`);
+}
 
 // 21. Text fill (section 5.1, tokens.json appearance.textFill): the bolder text and icon step of each appearance.
 {
@@ -1179,26 +1202,25 @@ assert.ok(twoCustom.variables.filter((v) => v.collection === "Appearance").every
   const plain = planOf({});
   assert.equal(value(plain, "color/text/default", "Light"), "color/neutral/900");
   assert.equal(value(plain, "color/text/default", "Dark"), "color/neutral/white");
-  assert.equal(value(plain, "color/text/brand/strong", "Dark"), "color/brand/50");
-  // Another step moves every bolder text and icon token, in its own family, in that mode only.
+  assert.equal(value(plain, "color/text/brand/strong", "Dark"), "color/brand/200");
+  // Another step moves the main neutral text and icons, in that mode only. Role colors keep their step.
   // Dark's stored neutral value is white, which is not a number: the rule must still move it.
   const p150 = planOf({ darkTextFillStep: 150 });
   assert.equal(value(p150, "color/text/default", "Dark"), "color/neutral/150");
   assert.equal(value(p150, "color/icon/default", "Dark"), "color/neutral/150");
-  assert.equal(value(p150, "color/text/brand/strong", "Dark"), "color/brand/150");
+  assert.equal(value(p150, "color/text/brand/strong", "Dark"), "color/brand/200");
   const p700 = planOf({ lightTextFillStep: 700 });
   assert.equal(p700.ok, true);
-  for (const [name, family] of [["color/text/default", "neutral"], ["color/text/brand/strong", "brand"], ["color/text/selected/strong", "brand"],
-    ["color/text/danger/strong", "danger"], ["color/icon/default", "neutral"], ["color/icon/brand/strong", "brand"]]) {
-    assert.equal(value(p700, name, "Light"), `color/${family}/700`, name);
+  for (const name of ["color/text/default", "color/icon/default"]) {
+    assert.equal(value(p700, name, "Light"), "color/neutral/700", name);
     assert.equal(value(p700, name, "Dark"), value(plain, name, "Dark"), name);
   }
-  // Nothing else changes: not the bold tokens, and not the bolder background. Fixed dark text and icons follow Light's step.
+  // Nothing else changes, the strong text of the color roles included. Fixed dark text and icons follow Light's step.
   const moved = new Set([...spec.appearance.textFill.tokens, "color/text/fixed/dark", "color/icon/fixed/dark"]);
   for (const v of p700.variables.filter((x) => x.collection === "Appearance" && !moved.has(x.name))) {
     assert.deepEqual(v.values, plain.variables.find((x) => x.collection === "Appearance" && x.name === v.name)!.values, v.name);
   }
-  // The fixed text and icon tokens are the bolder neutral of one base, at that base's step, in every mode.
+  // The fixed text and icon tokens are the main neutral of one base, at that base's step, in every mode.
   for (const [inputs, dark, light] of [[{}, "900", "white"], [{ lightTextFillStep: 800, darkTextFillStep: 100 }, "800", "100"],
     [{ lightTextFillStep: "black", darkTextFillStep: 50, extraAppearances: [{ name: "Dim", base: "Dark", canvasStep: 850, textFillStep: 150 }, { name: "Paper", base: "Light", textFillStep: 700 }] }, "black", "50"],
     [{ includeDark: false, darkTextFillStep: 150 }, "900", "150"]] as [Partial<Inputs>, string, string][]) {
@@ -1213,24 +1235,25 @@ assert.ok(twoCustom.variables.filter((v) => v.collection === "Appearance").every
       if (modes.includes("Dark")) assert.equal(value(p, `color/${kind}/fixed/light`, "Dark"), value(p, `color/${kind}/default`, "Dark"));
     }
   }
-  // Black and white exist only in neutral.
+  // Black and white reach only the neutral text.
   const ends = planOf({ lightTextFillStep: "black", darkTextFillStep: "white" });
   assert.equal(ends.ok, true);
   assert.equal(value(ends, "color/text/default", "Light"), "color/neutral/black");
-  assert.equal(value(ends, "color/text/brand/strong", "Light"), "color/brand/950");
+  assert.equal(value(ends, "color/text/brand/strong", "Light"), "color/brand/600");
   assert.equal(value(ends, "color/text/default", "Dark"), "color/neutral/white");
-  assert.equal(value(ends, "color/text/brand/strong", "Dark"), "color/brand/50");
-  // ColorScheme tokens that are the same as a bolder token follow it.
+  assert.equal(value(ends, "color/text/brand/strong", "Dark"), "color/brand/200");
+  // ColorScheme tokens that are the same as an Appearance token follow it.
   assert.equal(value(ends, "onSurface", "Light"), "color/neutral/black");
-  assert.equal(value(ends, "onPrimaryContainer", "Dark"), "color/brand/50");
-  // Each extra appearance has its own step, with the default of its base; custom roles follow too.
+  assert.equal(value(ends, "onPrimaryContainer", "Dark"), "color/brand/200");
+  // Each extra appearance has its own step, with the default of its base; custom roles do not follow it.
   const extra = buildPlan(spec, { numberOfThemes: 1, themes: [{ ...themeA, custom: { promo: { hex: "#127681" } } }], customRoles: ["promo"],
     extraAppearances: [{ name: "Oled", base: "Dark", canvasStep: "black", textFillStep: "white" }, { name: "Dim", base: "Dark" }, { name: "Paper", base: "Light", textFillStep: "850" }] });
   assert.equal(extra.ok, true, JSON.stringify(extra.report.filter((r) => r.severity === "error")));
   assert.equal(value(extra, "color/text/default", "Oled"), "color/neutral/white");
-  assert.equal(value(extra, "color/text/promo/strong", "Oled"), "color/promo/50");
+  assert.equal(value(extra, "color/text/promo/strong", "Oled"), "color/promo/200");
   assert.equal(value(extra, "color/text/default", "Dim"), "color/neutral/white"); // the default
-  assert.equal(value(extra, "color/text/promo/strong", "Paper"), "color/promo/850");
+  assert.equal(value(extra, "color/text/default", "Paper"), "color/neutral/850");
+  assert.equal(value(extra, "color/text/promo/strong", "Paper"), "color/promo/600");
   // A step from the other list, or an unknown one, stops generation.
   for (const bad of [{ lightTextFillStep: 150 }, { lightTextFillStep: "white" }, { darkTextFillStep: 700 }, { darkTextFillStep: "black" },
     { extraAppearances: [{ name: "Oled", base: "Dark", textFillStep: 700 }] }, { extraAppearances: [{ name: "Paper", base: "Light", textFillStep: 150 }] }]) {
@@ -1279,7 +1302,7 @@ assert.ok(twoCustom.variables.filter((v) => v.collection === "Appearance").every
   assert.equal(light.text, "#000000");
   assert.equal(light.icon, "#000000");
   assert.equal(light.textBold, neutral[500]);
-  assert.equal(light.brandBolder, brand[950]);
+  assert.equal(light.brandBolder, brand[600]);
   assert.equal(light.brandBold, brand[500]);
   assert.equal(light.softNeutral, neutral[50]);
   assert.equal(light.softBrand, brand[50]);
@@ -1289,12 +1312,41 @@ assert.ok(twoCustom.variables.filter((v) => v.collection === "Appearance").every
   assert.equal(dark.border, "#FFFFFF29");
   assert.equal(oled.canvas, "#000000");
   assert.equal(oled.text, "#FFFFFF");
-  assert.equal(oled.brandBolder, brand[50]);
+  assert.equal(oled.brandBolder, brand[200]);
   assert.equal(oled.softNeutral, neutral[900]);
   // The card shows exactly what the plan writes.
   const planned = buildPlan(spec, inputs);
   assert.equal(value(planned, "color/bg/neutral/softest", "Oled"), "color/neutral/900");
-  assert.equal(value(planned, "color/text/brand/strong", "Light"), "color/brand/950");
+  assert.equal(value(planned, "color/text/brand/strong", "Light"), "color/brand/600");
+}
+
+// 23b. Colored backgrounds, buttons and status borders stay readable for many colors, on every canvas.
+{
+  const lowestBorder: Record<string, number> = { Light: 99, Dark: 99 };
+  for (let H = 0; H < 360; H += 30) for (const [L, C] of [[0.35, 0.12], [0.5, 0.2], [0.8, 0.14]]) {
+    const hex = oklchToHex(clampChroma({ L, C, H }));
+    for (const darkCanvasStep of spec.inputs.darkCanvasStep.allowed) for (const lightCanvasStep of spec.inputs.lightCanvasStep.allowed) {
+      const p = buildPlan(spec, { numberOfThemes: 1, darkCanvasStep, lightCanvasStep, customRoles: ["promo"],
+        themes: [{ ...themeA, brand: { hex }, success: { hex }, danger: { hex }, warning: { hex }, info: { hex }, custom: { promo: { hex } } }] });
+      const where = `${hex} ${lightCanvasStep} ${darkCanvasStep}`;
+      // Every strong text check is in the plan's own rules, so an error here means text that is hard to read.
+      assert.equal(p.ok, true, `${where}: ${JSON.stringify(p.report.filter((r) => r.severity === "error"))}`);
+      // Button text on hover and pressed, and field borders, also pass, though a failure is only a warning.
+      assert.deepEqual(p.report.filter((r) => r.check === "contrast_target" && ["color/text/inverse", "color/border/input/default"].includes(r.token)), [], where);
+      const hexOf = (name: string, mode: string) => p.manifest.find((e) => e.collection === "Appearance" && e.name === name && e.mode === mode)!.resolved_hex as string;
+      for (const m of ["Light", "Dark"]) for (const r of ["success", "danger", "warning", "info", "promo"]) {
+        // Strong text is readable on every neutral surface where the spec asks for it.
+        for (const surface of spec.appearance.statusPairings.strongTextSurfaces) {
+          assert.ok(contrast(hexOf(`color/text/${r}/strong`, m), hexOf(surface, m)) >= 4.5, `${where} ${m} ${r} on ${surface}`);
+        }
+        lowestBorder[m] = Math.min(lowestBorder[m], contrast(hexOf(`color/border/${r}/strong`, m), hexOf("color/elevation/surface/canvas/default", m)));
+      }
+    }
+  }
+  // The strong status border aims for 3:1 on the canvas. Dark always reaches it. In Light, a few very light colors
+  // land just under it, mostly on the canvas of 50.
+  assert.ok(lowestBorder.Dark >= 3, String(lowestBorder.Dark));
+  assert.ok(lowestBorder.Light >= 2.8, String(lowestBorder.Light));
 }
 
 // 24. Light steps (sections 1.1.4 and 5.5): the code and tokens.json hold the same curves. Colored palettes get
@@ -1715,16 +1767,18 @@ assert.ok(checksOf({ numberOfThemes: 1, themes: [{ ...themeA, custom: { action: 
   const names = new Set(vars.map((v) => v.name));
   for (const n of showcaseVariables(sc)) assert.ok(names.has(n), n);
   const web = sc.platforms.find((p) => p.platform === "web")!;
-  assert.deepEqual(web.buttonRows.map((r) => [r.name, r.buttons.length]), [["Primary", 3], ["Secondary", 3], ["Danger", 3], ["Ghost and disabled", 2]]);
-  assert.deepEqual(web.buttonRows[0].buttons.map((b) => b.box.bg), ["default", "hover", "pressed"].map((s) => `color/bg/action/brand/${s}`));
+  assert.deepEqual(web.buttonRows.map((r) => [r.name, r.buttons.length]), [["Primary", 4], ["Secondary", 3], ["Danger", 3], ["Ghost and disabled", 4]]);
+  assert.deepEqual(web.buttonRows[0].buttons.map((b) => b.box.bg), ["default", "hover", "pressed", "default"].map((s) => `color/bg/action/brand/${s}`));
+  // Only the focused button has a ring.
+  assert.deepEqual(web.buttonRows.flatMap((r) => r.buttons).filter((b) => b.ring).map((b) => [b.label.text, b.ring!.border]), [["Focus", "color/border/focus"]]);
   assert.equal(web.buttonRows[0].buttons[0].label.style, "web/label/medium-emphasized");
   assert.equal(web.buttonRows[1].buttons[0].box.border, "color/border/default"); // the secondary row's border
   assert.equal(web.buttonRows[3].buttons[0].box.bg, undefined); // ghost: no background
   assert.equal(web.card?.button?.label.text, "Continue");
   assert.equal(web.card?.box.shadow[0].color, "color/elevation/shadow/card");
-  assert.deepEqual(web.fields.map((f) => f.label.text), ["Default", "Focus", "Error", "Disabled"]);
-  assert.deepEqual(web.fields[3].box.shadow, []); // a disabled field has no shadow
-  assert.equal(web.fields[2].helper?.color, "color/text/danger/default");
+  assert.deepEqual(web.fields.map((f) => f.label.text), ["Default", "Hover", "Focus", "Error", "Disabled"]);
+  assert.deepEqual(web.fields[4].box.shadow, []); // a disabled field has no shadow
+  assert.equal(web.fields[3].helper?.color, "color/text/danger/default");
   assert.deepEqual(web.alerts.map((a) => a.box.bg), ["success", "warning", "danger", "info"].map((r) => `color/bg/${r}/softer`));
   assert.deepEqual(web.tags.map((t) => t.label.text), ["Success", "Warning", "Danger", "Info"]);
   const allUsedStyles = sc.platforms.flatMap((p) => [p.heading.style, ...p.buttonRows.flatMap((r) => r.buttons.map((b) => b.label.style)), ...p.fields.map((f) => f.value.style)]);
@@ -1736,7 +1790,7 @@ assert.ok(checksOf({ numberOfThemes: 1, themes: [{ ...themeA, custom: { action: 
   // Danger turned off: no danger buttons, no error field, and three alerts and tags.
   const noDanger = showcaseOf({ numberOfThemes: 1, themes: [themeA], statusRoles: ["success", "warning", "info"] }).sc.platforms[0];
   assert.deepEqual(noDanger.buttonRows.map((r) => r.name), ["Primary", "Secondary", "Ghost and disabled"]);
-  assert.deepEqual(noDanger.fields.map((f) => f.label.text), ["Default", "Focus", "Disabled"]);
+  assert.deepEqual(noDanger.fields.map((f) => f.label.text), ["Default", "Hover", "Focus", "Disabled"]);
   assert.equal(noDanger.alerts.length, 3);
   assert.equal(noDanger.tags.length, 3);
   // Only the web text styles: only web is drawn, and nothing is reported.
@@ -1750,6 +1804,48 @@ assert.ok(checksOf({ numberOfThemes: 1, themes: [{ ...themeA, custom: { action: 
   assert.ok(partial.problems[0].includes("ios/footnote"));
   // No text styles at all: nothing to draw.
   assert.deepEqual(showcaseOf({ numberOfThemes: 1, themes: [themeA] }, () => false).sc.platforms, []);
+}
+
+// Modes (section 5.8): all are added before anything else changes, and a refusal leaves the file as it was.
+// A pretend Figma collection, which allows only so many modes, stands in for the real one.
+{
+  let nextId = 0;
+  const removed: string[] = [];
+  const fake = (name: string, modeNames: string[], limit: number): any => {
+    const col: any = {
+      name, modes: modeNames.map((n) => ({ modeId: `m${nextId++}`, name: n })), data: "",
+      addMode(n: string) {
+        if (col.modes.length >= limit) throw new Error("limited");
+        if (col.modes.some((m: any) => m.name === n)) throw new Error("duplicate name");
+        const m = { modeId: `m${nextId++}`, name: n };
+        col.modes = [...col.modes, m];
+        return m.modeId;
+      },
+      removeMode(id: string) { col.modes = col.modes.filter((m: any) => m.modeId !== id); },
+      renameMode(id: string, n: string) { col.modes = col.modes.map((m: any) => (m.modeId === id ? { ...m, name: n } : m)); },
+      getPluginData: () => col.data, setPluginData: (_k: string, v: string) => { col.data = v; },
+      remove() { removed.push(name); },
+    };
+    return col;
+  };
+  const wanted = (collection: string, ...names: string[]) => names.map((name) => ({ collection, name, key: name }));
+  // A new file: "Mode 1" becomes the first mode, and the others are added.
+  const fresh = addMissingModes([...wanted("Theme", "A", "B")], [], (n) => fake(n, ["Mode 1"], 4));
+  nameModes(fresh.collections[0], fresh.modes);
+  assert.deepEqual(fresh.collections[0].modes.map((m) => m.name), ["A", "B"]);
+  // Figma refuses the third mode: what was added is taken away, and what was there stays.
+  const old = fake("Theme", ["A"], 2);
+  const oldId = old.modes[0].modeId;
+  assert.throws(() => addMissingModes([{ ...wanted("Theme", "A")[0], modeId: oldId }, ...wanted("Theme", "B", "C")], [old], (n) => fake(n, ["Mode 1"], 2)), /mode "C" to the Theme collection.*Nothing was changed/);
+  assert.deepEqual(old.modes, [{ modeId: oldId, name: "A" }]);
+  // A collection made in the same run is taken away too. One that was there never is.
+  assert.throws(() => addMissingModes([{ ...wanted("Theme", "A")[0], modeId: oldId }, ...wanted("Appearance", "Light", "Dark")], [old], (n) => fake(n, ["Mode 1"], 1)));
+  assert.deepEqual(removed, ["Appearance"]);
+  // A theme gives up its name to a new theme: the old mode is renamed, and the new one gets the name.
+  const swap = addMissingModes([{ collection: "Theme", name: "Z", key: "k1", modeId: oldId }, { collection: "Theme", name: "A", key: "k2" }], [old], () => assert.fail());
+  nameModes(old, swap.modes);
+  assert.deepEqual(old.modes.map((m: any) => m.name), ["Z", "A"]);
+  assert.equal(JSON.parse(old.data).k1, oldId);
 }
 
 console.log("All logic tests passed.");

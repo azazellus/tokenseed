@@ -79,7 +79,7 @@ export type VariableDef = {
   scopes: string[];
   values: Record<string, Value>; // mode name -> value
   alpha?: boolean; // true for alpha tokens (section 2.1): color link plus opacity link; never contrast-checked
-  description?: string; // written as the Figma variable's description (ColorScheme tokens, section 3.5)
+  description?: string; // written as the Figma variable's description (Appearance tokens, section 3.3; ColorScheme tokens, section 3.5)
 };
 
 export type ReportEntry = {
@@ -151,24 +151,13 @@ export function appearanceModes(spec: Spec, inputs: Inputs): AppearanceMode[] {
 // rules, then the text fill rule (section 5.1).
 export function appearanceValueFor(spec: Spec, name: string, value: string, mode: AppearanceMode, customRoles: string[]): string {
   const canvased = canvasValueFor(spec, name, value, mode.base, mode.canvasStep, customRoles);
-  return textFillValueFor(spec, name, canvased, mode.textFillStep, customRoles);
+  return textFillValueFor(spec, name, canvased, mode.textFillStep);
 }
 
-// Section 5.1, appearance.textFill in tokens.json: a bolder text or icon token uses the mode's text fill
-// step, in its own color family. Black and white exist only in neutral; other families use a step instead.
-function textFillValueFor(spec: Spec, name: string, value: string, step: number | string, customRoles: string[]): string {
-  const rule = spec.appearance.textFill;
-  const listed = rule.tokens.includes(name) || customRoles.some((r) => rule.customRoleTokens.some((t: string) => t.replace("{role}", r) === name));
-  return listed ? withTextFillStep(spec, value, step) : value;
-}
-
-// A value moved to a text fill step, in its own color family. Black and white exist only in neutral;
-// other families use the step in appearance.textFill.stepsWithoutColor instead.
-function withTextFillStep(spec: Spec, value: string, step: number | string): string {
-  const family = value.match(/^color\/([^/]+)\/(\d+|white|black)$/)?.[1];
-  if (!family) return value;
-  if (typeof step === "number") return `color/${family}/${step}`;
-  return family === "neutral" ? `color/neutral/${step}` : `color/${family}/${spec.appearance.textFill.stepsWithoutColor[step]}`;
+// Section 5.1, appearance.textFill in tokens.json: the main neutral text and icons use the mode's text
+// fill step. The strong text of the color roles does not follow it, so it always shows its color.
+function textFillValueFor(spec: Spec, name: string, value: string, step: number | string): string {
+  return spec.appearance.textFill.tokens.includes(name) ? `color/neutral/${step}` : value;
 }
 
 // Section 5.1, appearance.lightCanvas and appearance.darkCanvas in tokens.json: the value of an
@@ -697,7 +686,7 @@ export function buildPlan(spec: Spec, inputs: Inputs): Plan {
     return cat ? spec.appearance.scopesByCategory[cat] : [];
   };
   // Appearance tokens of the roles in use. A token belongs to a role when its third name segment is the
-  // role (color/bg/warning/soft, color/border/warning) or when one of its values points to color/{role}/.
+  // role (color/bg/warning/soft, color/border/warning/default) or when one of its values points to color/{role}/.
   const usesInactiveRole = (name: string): boolean => {
     const map = spec.appearance.tokens[name] as Record<string, string>;
     return inactiveRoles.some((r: string) =>
@@ -724,6 +713,13 @@ export function buildPlan(spec: Spec, inputs: Inputs): Plan {
     Light: canvasStepOf(inputs.lightTextFillStep ?? spec.inputs.lightTextFillStep.default),
     Dark: canvasStepOf(inputs.darkTextFillStep ?? spec.inputs.darkTextFillStep.default),
   };
+  // What each token is for (appearance.descriptions). Status and custom roles share one text, with {role} filled in.
+  const descriptions = new Map<string, string>(Object.entries(spec.appearance.descriptions.tokens) as [string, string][]);
+  for (const role of [...spec.appearance.statusPairings.roles, ...customRoles] as string[]) {
+    for (const [name, words] of Object.entries(spec.appearance.descriptions.roleTokens) as [string, string][]) {
+      descriptions.set(name.replace("{role}", role), words.split("{role}").join(role));
+    }
+  }
   // Created in appearance.order, so a new collection lists them in that order in Figma.
   for (const name of appearanceOrder(spec, appNames)) {
     const map = appMaps.get(name)!;
@@ -732,11 +728,11 @@ export function buildPlan(spec: Spec, inputs: Inputs): Plan {
     for (const m of modeBases) {
       values[m.name] = {
         alias: fixedBase
-          ? withTextFillStep(spec, map[fixedBase], baseTextFill[fixedBase])
+          ? `color/neutral/${baseTextFill[fixedBase]}`
           : appearanceValueFor(spec, name, map[m.base], m, customRoles),
       };
     }
-    vars.push({ collection: "Appearance", name, type: "COLOR", scopes: scopesFor(name), values });
+    vars.push({ collection: "Appearance", name, type: "COLOR", scopes: scopesFor(name), values, description: descriptions.get(name) });
   }
 
   // ColorScheme (section 3.5): Material 3 roles for Android, with the same modes as Appearance.
@@ -880,8 +876,11 @@ export function buildPlan(spec: Spec, inputs: Inputs): Plan {
         for (const bgName of sp.backgrounds) {
           const bg = `color/bg/${role}/${bgName}`;
           checkPair(`color/text/${role}/default`, bg, sp["text"], "status_pairing", i, m);
-          checkPair(`color/text/${role}/strong`, bg, sp["text/strong"], "status_pairing", i, m);
           checkPair(`color/icon/${role}`, bg, sp["icon"], "status_pairing", i, m);
+        }
+        // Text on a colored background uses the role's strong color, so it is checked on all three.
+        for (const [bgName, minimum] of Object.entries(sp.textStrong) as [string, number][]) {
+          checkPair(`color/text/${role}/strong`, `color/bg/${role}/${bgName}`, minimum, "status_pairing", i, m);
         }
       }
     }
@@ -948,7 +947,7 @@ export function buildPlan(spec: Spec, inputs: Inputs): Plan {
 // Appearance token names in the order of appearance.order (section 3.3): group (elevation, bg, text,
 // border, icon), then sub-group in order of first appearance in appearance.tokens, then emphasis
 // (bolder ... softest), then tokens without an emphasis in appearance.tokens order. A token directly under
-// its group (color/border/danger) is a sub-group of its own, so the list alone sets its place. A token nested
+// its group (color/icon/danger) is a sub-group of its own, so the list alone sets its place. A token nested
 // under another token (canvas/deep under canvas) stays in that token's sub-group, so they are listed together.
 // Names that the spec does not know (added by hand in Figma) keep their relative order after the known
 // ones of their sub-group.
@@ -958,7 +957,7 @@ export function appearanceOrder(spec: Spec, names: string[]): string[] {
   const reference = [...specNames, ...names.filter((n) => !specNames.includes(n))];
   const pos = new Map(reference.map((n, i) => [n, i]));
   const up = (n: string): string => n.split("/").slice(0, -1).join("/");
-  // A token directly under its group (color/border/danger) is a sub-group of its own. Every other token belongs to
+  // A token directly under its group (color/icon/danger) is a sub-group of its own. Every other token belongs to
   // its Figma group (color/text/default with color/text/subtle), or to the token it is nested under.
   const subGroupOf = (n: string): string => {
     if (n.split("/").length <= 3) return n;
