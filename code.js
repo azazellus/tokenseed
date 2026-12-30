@@ -22,7 +22,7 @@
 
   // spec/tokens.json
   var tokens_default = {
-    version: "1.48.0",
+    version: "1.49.0",
     description: "Source of truth for the design foundations specification (foundations-spec.md). Palette HEX values are user inputs and palette names come from primitives.paletteNaming; this file defines the rules, inputs, Theme mappings, alpha tokens, Appearance mappings, and ColorScheme mappings.",
     collections: {
       Primitives: { modes: ["Default"] },
@@ -1573,17 +1573,19 @@
         border: "color/border/default",
         radius: "size/border-radius/lg",
         padding: "size/padding/2xl",
-        gap: "size/padding/md",
+        gap: "size/padding/lg",
+        textGap: "size/padding/2xs",
         title: "color/text/default",
         body: "color/text/subtle"
       },
       dialog: {
         bg: "color/elevation/surface/overlay/default",
         border: "color/border/default",
-        radius: "size/border-radius/lg",
-        padding: "size/padding/2xl",
+        radius: "size/border-radius/5xl",
+        padding: { top: "size/padding/xl", right: "size/padding/xl", bottom: "size/padding/xl", left: "size/padding/2xl" },
         gap: "size/padding/2xl",
-        textGap: "size/padding/md",
+        textGap: "size/padding/none",
+        headerGap: "size/padding/md",
         buttonGap: "size/padding/sm",
         title: "color/text/default",
         body: "color/text/subtle",
@@ -5410,8 +5412,10 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
         gap: c.card.gap,
         effect: effect("lifted"),
         children: [
-          words("Title", "Card title", c.card.title, "title", { fill: true }),
-          words("Body", "Cards group related content on a raised surface.", c.card.body, "body", { fill: true }),
+          { kind: "frame", name: "Content", dir: "VERTICAL", cross: "MIN", width: "fill", gap: c.card.textGap, children: [
+            words("Title", "Card title", c.card.title, "title", { fill: true }),
+            words("Body", "Cards group related content on a raised surface.", c.card.body, "body", { fill: true })
+          ] },
           { kind: "use", name: "Button", set: "Button", variant: { Size: "Medium", Style: "Brand", Hierarchy: "Primary", State: "Default" }, texts: { Label: "Continue" }, optional: true }
         ]
       }
@@ -5431,13 +5435,12 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
           border: d.border,
           borderWidth: stroke,
           radius: d.radius,
-          padV: d.padding,
-          padH: d.padding,
+          pad: d.padding,
           gap: d.gap,
           effect: effect("menu"),
           children: [
             { kind: "frame", name: "Content", dir: "VERTICAL", cross: "MIN", width: "fill", gap: d.textGap, children: [
-              { kind: "frame", name: "Header", dir: "HORIZONTAL", cross: "MIN", width: "fill", gap: d.textGap, children: [
+              { kind: "frame", name: "Header", dir: "HORIZONTAL", width: "fill", gap: d.headerGap, children: [
                 words("Title", "Dialog title", d.title, "title", { fill: true }),
                 { kind: "use", name: "Close", set: "Icon button", variant: { Size: "Medium", Style: "Brand", Hierarchy: "Ghost", State: "Default" }, texts: {}, icon: "close", optional: true, shownBy: "Show close" }
               ] },
@@ -5584,8 +5587,26 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     return { set: __spreadProps(__spreadValues({}, set), { variants: variants.map((v) => __spreadProps(__spreadValues({}, v), { root: trim(v.root) })) }), missing: [...missing] };
   }
   function layerVariables(root) {
-    const names = allLayers(root).flatMap((l) => l.kind === "frame" ? [l.bg, l.border, l.borderWidth, l.radius, l.padV, l.padH, l.gap] : l.kind === "ring" ? [l.border, l.borderWidth, l.gap, l.radius] : l.kind === "use" ? [l.bg] : [l.color]);
+    const names = allLayers(root).flatMap((l) => {
+      var _a;
+      return l.kind === "frame" ? [l.bg, l.border, l.borderWidth, l.radius, l.padV, l.padH, ...Object.values((_a = l.pad) != null ? _a : {}), l.gap] : l.kind === "ring" ? [l.border, l.borderWidth, l.gap, l.radius] : l.kind === "use" ? [l.bg] : [l.color];
+    });
     return [...new Set(names.filter((n) => n !== void 0))];
+  }
+  function propertyOrder(set) {
+    const names = set.variants.flatMap((v) => allLayers(v.root)).flatMap((l) => [
+      "shownBy" in l ? l.shownBy : void 0,
+      l.kind === "text" ? l.prop : l.kind === "icon" ? l.swap : void 0
+    ]);
+    const order = [];
+    let last = -1;
+    for (const n of names) {
+      if (n === void 0) continue;
+      const at = order.indexOf(n);
+      if (at < 0) order.splice(last + 1, 0, n);
+      last = at < 0 ? last + 1 : at;
+    }
+    return order;
   }
   var variantName = (props) => Object.entries(props).map(([k, v]) => `${k}=${v}`).join(", ");
   function alreadyThere(spec, names, theirs) {
@@ -5880,6 +5901,7 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
       }
       setTag(owner, SET_TAG, def.name);
       linkProperties(owner, def, links, ctx);
+      if (old && owner.type === "COMPONENT_SET") await orderProperties(owner, def);
       if (owner.type === "COMPONENT_SET" && !single) arrange(owner, def, nodes);
       await linkClicks(def, nodes);
       ctx.made.set(def.name, owner);
@@ -5970,11 +5992,49 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
   function sameVariant(name, props) {
     return name.split(", ").sort().join() === variantName(props).split(", ").sort().join();
   }
+  async function orderProperties(owner, def) {
+    var _a;
+    const nameOf = (key) => key.split("#")[0];
+    const wanted = propertyOrder(def);
+    const defs = Object.entries(owner.componentPropertyDefinitions).filter(([k, d]) => d.type !== "VARIANT" && wanted.includes(nameOf(k)));
+    const place = ([k]) => wanted.indexOf(nameOf(k));
+    const right = [...defs].sort((a, b) => place(a) - place(b));
+    if (right.every((d, i) => d === defs[i])) return;
+    if (defs.some(([, d]) => {
+      var _a2;
+      return Object.keys((_a2 = d.boundVariables) != null ? _a2 : {}).length;
+    })) return;
+    const variants = owner.children.filter((c) => c.type === "COMPONENT");
+    const instances = (await Promise.all(variants.map((v) => v.getInstancesAsync()))).flat();
+    const inOwnComponent = (n) => {
+      if (n.id.startsWith("I")) return false;
+      for (let p = n.parent; p; p = p.parent) if (getTag(p, SET_TAG)) return true;
+      return false;
+    };
+    if (!instances.every(inOwnComponent) || await isPublished(owner)) return;
+    const keysNow = new Set(defs.map(([k]) => k));
+    const typed = instances.map((node) => ({ node, values: Object.entries(node.componentProperties).filter(([k]) => keysNow.has(k)).map(([k, p]) => [k, p.value]) }));
+    const linked = variants.flatMap((v) => v.findAll((n) => !n.id.startsWith("I"))).map((node) => {
+      var _a2;
+      return { node, refs: Object.entries((_a2 = node.componentPropertyReferences) != null ? _a2 : {}) };
+    }).filter(({ refs }) => refs.some(([, key]) => keysNow.has(key)));
+    const keys = /* @__PURE__ */ new Map();
+    for (const [k] of defs) owner.deleteComponentProperty(k);
+    for (const [k, d] of right) {
+      keys.set(k, owner.addComponentProperty(nameOf(k), d.type, d.defaultValue, ((_a = d.preferredValues) == null ? void 0 : _a.length) ? { preferredValues: d.preferredValues } : void 0));
+    }
+    for (const { node, refs } of linked) node.componentPropertyReferences = Object.fromEntries(refs.map(([field, key]) => {
+      var _a2;
+      return [field, (_a2 = keys.get(key)) != null ? _a2 : key];
+    }));
+    for (const { node, values } of typed) node.setProperties(Object.fromEntries(values.map(([k, value]) => [keys.get(k), value])));
+  }
   function linkProperties(owner, def, links, ctx) {
     var _a;
     const known = new Map(Object.keys(owner.componentPropertyDefinitions).map((k) => [k.split("#")[0], k]));
     const byNode = /* @__PURE__ */ new Map();
-    for (const { node, field, prop } of links) {
+    const order = propertyOrder(def);
+    for (const { node, field, prop } of [...links].sort((a, b) => order.indexOf(a.prop) - order.indexOf(b.prop))) {
       let key = known.get(prop);
       if (!key) {
         if (field === "characters") key = owner.addComponentProperty(prop, "TEXT", node.characters);
@@ -6011,7 +6071,7 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     set.resizeWithoutConstraints(right - GAP3 + PAD, bottom - GAP3 + PAD);
   }
   async function drawFrame(node, f, ctx, links) {
-    var _a, _b, _c;
+    var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k;
     node.layoutMode = f.dir;
     node.clipsContent = clipsContent(f);
     node.primaryAxisAlignItems = (_a = f.main) != null ? _a : "MIN";
@@ -6024,12 +6084,15 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     bind(node, ["strokeBottomWeight"], ctx, width);
     bind(node, ["strokeTopWeight", "strokeLeftWeight", "strokeRightWeight"], ctx, f.bottomOnly ? void 0 : width);
     bind(node, ["topLeftRadius", "topRightRadius", "bottomLeftRadius", "bottomRightRadius"], ctx, f.radius);
-    bind(node, ["paddingTop", "paddingBottom"], ctx, f.padV);
-    bind(node, ["paddingLeft", "paddingRight"], ctx, f.padH);
+    bind(node, ["paddingTop"], ctx, (_d = (_c = f.pad) == null ? void 0 : _c.top) != null ? _d : f.padV);
+    bind(node, ["paddingBottom"], ctx, (_f = (_e = f.pad) == null ? void 0 : _e.bottom) != null ? _f : f.padV);
+    bind(node, ["paddingLeft"], ctx, (_h = (_g = f.pad) == null ? void 0 : _g.left) != null ? _h : f.padH);
+    bind(node, ["paddingRight"], ctx, (_j = (_i = f.pad) == null ? void 0 : _i.right) != null ? _j : f.padH);
     bind(node, ["itemSpacing"], ctx, f.gap);
     await node.setEffectStyleIdAsync(f.effect ? ctx.effects.get(f.effect).id : "");
     if (!f.effect) node.effects = [];
     const wanted = new Set(f.children.map((c) => c.name));
+    for (const c of f.children) if (c.kind === "frame") regroup(node, c, wanted);
     for (const old of [...node.children]) if (getTag(old, LAYER_TAG) && !wanted.has(getTag(old, LAYER_TAG))) old.remove();
     let index = 0;
     for (const child of f.children) {
@@ -6039,7 +6102,7 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
       if (node.children[index] !== made) node.insertChild(Math.min(index, node.children.length - 1), made);
       index++;
     }
-    node.minHeight = (_c = f.minHeight) != null ? _c : null;
+    node.minHeight = (_k = f.minHeight) != null ? _k : null;
     const fixedW = typeof f.width === "number", fixedH = typeof f.height === "number";
     if (fixedW || fixedH) node.resize(fixedW ? f.width : node.width, fixedH ? f.height : node.height);
     node.layoutSizingHorizontal = fixedW ? "FIXED" : f.width === "fill" ? "FILL" : "HUG";
@@ -6048,6 +6111,21 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     const arrow = f.children.find((c) => c.kind === "arrow");
     if ((arrow == null ? void 0 : arrow.kind) === "arrow") placeArrow(node.children.find((n) => getTag(n, LAYER_TAG) === arrow.name), node, arrow);
     if ((ring == null ? void 0 : ring.kind) === "ring") placeRing(node.children.find((n) => getTag(n, LAYER_TAG) === ring.name), node, ctx.vars.get(ring.gap));
+  }
+  function regroup(node, group, wanted) {
+    if (node.children.some((n) => getTag(n, LAYER_TAG) === group.name)) return;
+    const inside = new Set(group.children.map((c) => c.name));
+    const belongs = (n) => inside.has(getTag(n, LAYER_TAG));
+    let frame2 = node.children.find((n) => n.type === "FRAME" && !getTag(n, LAYER_TAG) && n.children.length > 0 && n.children.every(belongs));
+    if (!frame2) {
+      const loose = node.children.filter((n) => belongs(n) && !wanted.has(getTag(n, LAYER_TAG)));
+      if (!loose.length) return;
+      frame2 = figma.createFrame();
+      node.appendChild(frame2);
+      for (const n of loose) frame2.appendChild(n);
+    }
+    frame2.name = group.name;
+    setTag(frame2, LAYER_TAG, group.name);
   }
   async function drawLayer(parent, l, old, ctx, links) {
     var _a;

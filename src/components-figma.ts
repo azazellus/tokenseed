@@ -3,7 +3,7 @@
 // Made again, a component is updated in place: it keeps its identity, so the instances in the file stay linked.
 // It finds its own components and layers by a plugin tag. Components and layers made by the user are never touched.
 
-import { alreadyThere, buildComponents, clipsContent, componentNames, figmaName, ICONS, variantName, withWhatIsThere } from "./components.ts";
+import { alreadyThere, buildComponents, clipsContent, componentNames, figmaName, ICONS, propertyOrder, variantName, withWhatIsThere } from "./components.ts";
 import type { Arrow, ComponentChoices, ComponentSet, Frame, Icon, Layer, Words } from "./components.ts";
 import { loadStyleFonts, shadowEffect } from "./showcase-figma.ts";
 import type { Spec } from "./foundations.ts";
@@ -305,6 +305,7 @@ async function writeSet(page: PageNode, def: ComponentSet, ctx: Ctx, problems: s
     }
     setTag(owner, SET_TAG, def.name);
     linkProperties(owner, def, links, ctx);
+    if (old && owner.type === "COMPONENT_SET") await orderProperties(owner, def);
     if (owner.type === "COMPONENT_SET" && !single) arrange(owner, def, nodes);
     await linkClicks(def, nodes);
     ctx.made.set(def.name, owner);
@@ -405,11 +406,49 @@ function sameVariant(name: string, props: Record<string, string>): boolean {
   return name.split(", ").sort().join() === variantName(props).split(", ").sort().join();
 }
 
+// Puts the properties of a component made earlier in the right order. Figma cannot move a property, so they are removed and
+// made again with the same default values. An instance would lose what was typed in it, so this is done only when the
+// component is not published and is used nowhere but inside the plugin's own components, where the values are put back.
+async function orderProperties(owner: ComponentSetNode, def: ComponentSet): Promise<void> {
+  const nameOf = (key: string): string => key.split("#")[0];
+  const wanted = propertyOrder(def);
+  const defs = Object.entries(owner.componentPropertyDefinitions).filter(([k, d]) => d.type !== "VARIANT" && wanted.includes(nameOf(k)));
+  const place = ([k]: (typeof defs)[number]): number => wanted.indexOf(nameOf(k));
+  const right = [...defs].sort((a, b) => place(a) - place(b));
+  if (right.every((d, i) => d === defs[i])) return;
+  if (defs.some(([, d]) => Object.keys(d.boundVariables ?? {}).length)) return; // the user linked a default value to a variable
+
+  const variants = owner.children.filter((c): c is ComponentNode => c.type === "COMPONENT");
+  const instances = (await Promise.all(variants.map((v) => v.getInstancesAsync()))).flat();
+  const inOwnComponent = (n: InstanceNode): boolean => {
+    if (n.id.startsWith("I")) return false; // inside another instance, so it is used in a design
+    for (let p: BaseNode | null = n.parent; p; p = p.parent) if (getTag(p, SET_TAG)) return true;
+    return false;
+  };
+  if (!instances.every(inOwnComponent) || (await isPublished(owner))) return;
+
+  // What the instances and the layers have now.
+  const keysNow = new Set(defs.map(([k]) => k));
+  const typed = instances.map((node) => ({ node, values: Object.entries(node.componentProperties).filter(([k]) => keysNow.has(k)).map(([k, p]) => [k, p.value] as const) }));
+  const linked = variants.flatMap((v) => v.findAll((n) => !n.id.startsWith("I")))
+    .map((node) => ({ node, refs: Object.entries(node.componentPropertyReferences ?? {}) as [string, string][] }))
+    .filter(({ refs }) => refs.some(([, key]) => keysNow.has(key)));
+
+  const keys = new Map<string, string>(); // old key -> new key
+  for (const [k] of defs) owner.deleteComponentProperty(k);
+  for (const [k, d] of right) {
+    keys.set(k, owner.addComponentProperty(nameOf(k), d.type, d.defaultValue as string | boolean, d.preferredValues?.length ? { preferredValues: d.preferredValues } : undefined));
+  }
+  for (const { node, refs } of linked) node.componentPropertyReferences = Object.fromEntries(refs.map(([field, key]) => [field, keys.get(key) ?? key]));
+  for (const { node, values } of typed) node.setProperties(Object.fromEntries(values.map(([k, value]) => [keys.get(k)!, value])));
+}
+
 // Adds the properties a component needs and does not have yet, and connects the layers to them.
 function linkProperties(owner: Main, def: ComponentSet, links: Link[], ctx: Ctx): void {
   const known = new Map(Object.keys(owner.componentPropertyDefinitions).map((k) => [k.split("#")[0], k]));
   const byNode = new Map<SceneNode, NonNullable<SceneNode["componentPropertyReferences"]>>();
-  for (const { node, field, prop } of links) {
+  const order = propertyOrder(def);
+  for (const { node, field, prop } of [...links].sort((a, b) => order.indexOf(a.prop) - order.indexOf(b.prop))) {
     let key = known.get(prop);
     if (!key) {
       if (field === "characters") key = owner.addComponentProperty(prop, "TEXT", (node as TextNode).characters);
@@ -464,14 +503,17 @@ async function drawFrame(node: FrameNode | ComponentNode, f: Frame, ctx: Ctx, li
   bind(node, ["strokeBottomWeight"], ctx, width);
   bind(node, ["strokeTopWeight", "strokeLeftWeight", "strokeRightWeight"], ctx, f.bottomOnly ? undefined : width);
   bind(node, ["topLeftRadius", "topRightRadius", "bottomLeftRadius", "bottomRightRadius"], ctx, f.radius);
-  bind(node, ["paddingTop", "paddingBottom"], ctx, f.padV);
-  bind(node, ["paddingLeft", "paddingRight"], ctx, f.padH);
+  bind(node, ["paddingTop"], ctx, f.pad?.top ?? f.padV);
+  bind(node, ["paddingBottom"], ctx, f.pad?.bottom ?? f.padV);
+  bind(node, ["paddingLeft"], ctx, f.pad?.left ?? f.padH);
+  bind(node, ["paddingRight"], ctx, f.pad?.right ?? f.padH);
   bind(node, ["itemSpacing"], ctx, f.gap);
   await node.setEffectStyleIdAsync(f.effect ? ctx.effects.get(f.effect)!.id : "");
   if (!f.effect) node.effects = [];
 
-  // Layers from an earlier run that this version does not have any more go. Layers added by the user stay.
   const wanted = new Set(f.children.map((c) => c.name));
+  for (const c of f.children) if (c.kind === "frame") regroup(node, c, wanted);
+  // Layers from an earlier run that this version does not have any more go. Layers added by the user stay.
   for (const old of [...node.children]) if (getTag(old, LAYER_TAG) && !wanted.has(getTag(old, LAYER_TAG))) old.remove();
   let index = 0;
   for (const child of f.children) {
@@ -493,6 +535,24 @@ async function drawFrame(node: FrameNode | ComponentNode, f: Frame, ctx: Ctx, li
   const arrow = f.children.find((c) => c.kind === "arrow");
   if (arrow?.kind === "arrow") placeArrow(node.children.find((n) => getTag(n, LAYER_TAG) === arrow.name) as RectangleNode, node, arrow);
   if (ring?.kind === "ring") placeRing(node.children.find((n) => getTag(n, LAYER_TAG) === ring.name) as FrameNode, node, ctx.vars.get(ring.gap)!);
+}
+
+// A group that is new in this version, around layers that are already there. When the user has put the same layers in a
+// group, that group is used, so nothing is there twice. Otherwise the layers move into a new group and keep their text.
+function regroup(node: FrameNode | ComponentNode, group: Frame, wanted: Set<string>): void {
+  if (node.children.some((n) => getTag(n, LAYER_TAG) === group.name)) return;
+  const inside = new Set(group.children.map((c) => c.name));
+  const belongs = (n: SceneNode): boolean => inside.has(getTag(n, LAYER_TAG));
+  let frame = node.children.find((n): n is FrameNode => n.type === "FRAME" && !getTag(n, LAYER_TAG) && n.children.length > 0 && n.children.every(belongs));
+  if (!frame) {
+    const loose = node.children.filter((n) => belongs(n) && !wanted.has(getTag(n, LAYER_TAG)));
+    if (!loose.length) return;
+    frame = figma.createFrame();
+    node.appendChild(frame);
+    for (const n of loose) frame.appendChild(n);
+  }
+  frame.name = group.name;
+  setTag(frame, LAYER_TAG, group.name);
 }
 
 async function drawLayer(parent: FrameNode | ComponentNode, l: Layer, old: SceneNode | undefined, ctx: Ctx, links: Link[]): Promise<SceneNode | null> {

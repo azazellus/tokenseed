@@ -21,6 +21,7 @@ export type Frame = {
   bg?: string; border?: string; borderWidth?: string;
   bottomOnly?: boolean; // the border is drawn on the bottom edge only
   radius?: string; padV?: string; padH?: string; gap?: string;
+  pad?: Record<"top" | "right" | "bottom" | "left", string>; // instead of padV and padH, when the sides differ
   effect?: string; // the name of an effect style
   clip?: boolean; // what is larger than the frame is cut at its edge
   shownBy?: string; // the on/off property that shows it
@@ -354,8 +355,10 @@ export function buildComponents(spec: Spec, choices: ComponentChoices, source: {
       kind: "frame", name: "", dir: "VERTICAL", cross: "MIN", width: lay.cardWidth, bg: c.card.bg, border: c.card.border, borderWidth: stroke,
       radius: c.card.radius, padV: c.card.padding, padH: c.card.padding, gap: c.card.gap, effect: effect("lifted"),
       children: [
-        words("Title", "Card title", c.card.title, "title", { fill: true }),
-        words("Body", "Cards group related content on a raised surface.", c.card.body, "body", { fill: true }),
+        { kind: "frame", name: "Content", dir: "VERTICAL", cross: "MIN", width: "fill", gap: c.card.textGap, children: [
+          words("Title", "Card title", c.card.title, "title", { fill: true }),
+          words("Body", "Cards group related content on a raised surface.", c.card.body, "body", { fill: true }),
+        ] },
         { kind: "use", name: "Button", set: "Button", variant: { Size: "Medium", Style: "Brand", Hierarchy: "Primary", State: "Default" }, texts: { Label: "Continue" }, optional: true },
       ],
     },
@@ -370,10 +373,10 @@ export function buildComponents(spec: Spec, choices: ComponentChoices, source: {
       props: { Type },
       root: {
         kind: "frame", name: "", dir: "VERTICAL", cross: "MIN", width: lay.dialogWidth, bg: d.bg, border: d.border, borderWidth: stroke,
-        radius: d.radius, padV: d.padding, padH: d.padding, gap: d.gap, effect: effect("menu"),
+        radius: d.radius, pad: d.padding, gap: d.gap, effect: effect("menu"),
         children: [
           { kind: "frame", name: "Content", dir: "VERTICAL", cross: "MIN", width: "fill", gap: d.textGap, children: [
-            { kind: "frame", name: "Header", dir: "HORIZONTAL", cross: "MIN", width: "fill", gap: d.textGap, children: [
+            { kind: "frame", name: "Header", dir: "HORIZONTAL", width: "fill", gap: d.headerGap, children: [
               words("Title", "Dialog title", d.title, "title", { fill: true }),
               { kind: "use", name: "Close", set: "Icon button", variant: { Size: "Medium", Style: "Brand", Hierarchy: "Ghost", State: "Default" }, texts: {}, icon: "close", optional: true, shownBy: "Show close" },
             ] },
@@ -505,10 +508,29 @@ export function withWhatIsThere(set: ComponentSet, has: (name: string) => boolea
 // Every variable name a layer and the layers inside it use.
 export function layerVariables(root: Layer): string[] {
   const names = allLayers(root).flatMap((l) =>
-    l.kind === "frame" ? [l.bg, l.border, l.borderWidth, l.radius, l.padV, l.padH, l.gap]
+    l.kind === "frame" ? [l.bg, l.border, l.borderWidth, l.radius, l.padV, l.padH, ...Object.values(l.pad ?? {}), l.gap]
       : l.kind === "ring" ? [l.border, l.borderWidth, l.gap, l.radius]
       : l.kind === "use" ? [l.bg] : [l.color]);
   return [...new Set(names.filter((n): n is string => n !== undefined))];
+}
+
+// The order of a component's properties, variants aside: from its first layer to its last, and each on/off property
+// right before the text or icon it shows.
+export function propertyOrder(set: ComponentSet): string[] {
+  const names = set.variants.flatMap((v) => allLayers(v.root)).flatMap((l) => [
+    "shownBy" in l ? l.shownBy : undefined,
+    l.kind === "text" ? l.prop : l.kind === "icon" ? l.swap : undefined,
+  ]);
+  // Every variant lists its own layers, so a name found in a later variant only goes after the ones before it.
+  const order: string[] = [];
+  let last = -1;
+  for (const n of names) {
+    if (n === undefined) continue;
+    const at = order.indexOf(n);
+    if (at < 0) order.splice(last + 1, 0, n);
+    last = at < 0 ? last + 1 : at;
+  }
+  return order;
 }
 
 // The name Figma shows for a variant: "Size=Small, State=Hover".

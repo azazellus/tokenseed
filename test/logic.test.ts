@@ -12,7 +12,7 @@ import { appearanceRenames, themeRenames, buildPlan, namePalettes, themeModeName
 import type { Inputs, Plan, ThemeInput } from "../src/foundations.ts";
 import { buildTables } from "../src/tables.ts";
 import { buildShowcase, showcaseVariables } from "../src/showcase.ts";
-import { allLayers, alreadyThere, buildComponents, clipsContent, componentNames, figmaName, ICONS, layerVariables, readChoices, variantName, withWhatIsThere } from "../src/components.ts";
+import { allLayers, alreadyThere, buildComponents, clipsContent, componentNames, figmaName, ICONS, layerVariables, readChoices, propertyOrder, variantName, withWhatIsThere } from "../src/components.ts";
 import { buildTextStyles, buildTextStyleTables, findOrphanTextStyles, shortNumber, spacingUnit } from "../src/text-styles.ts";
 import { appearancePreviews, brandStar } from "../src/previews.ts";
 import { addMissingModes, nameModes } from "../src/modes-figma.ts";
@@ -2141,6 +2141,20 @@ assert.ok(checksOf({ numberOfThemes: 1, themes: [{ ...themeA, custom: { action: 
     const avatar = v.root.children.find((l) => l.name === "Avatar") as { bg?: string };
     assert.equal(avatar.bg, v.props.State === "Selected" ? "color/bg/selected/soft" : undefined);
   }
+  // Both dialogs have the same shape, with more padding on the side of the text.
+  for (const v of set(all, "Dialog").variants) {
+    assert.deepEqual([v.root.radius, v.root.pad], ["size/border-radius/5xl", { top: "size/padding/xl", right: "size/padding/xl", bottom: "size/padding/xl", left: "size/padding/2xl" }]);
+    assert.ok(layerVariables(v.root).includes("size/padding/xl"));
+  }
+  // The card keeps its title and text close together, apart from the button.
+  const cardRoot = set(all, "Card").variants[0].root;
+  assert.deepEqual([cardRoot.gap, cardRoot.children.map((l) => l.name)], ["size/padding/lg", ["Content", "Button"]]);
+  assert.equal((cardRoot.children[0] as { gap?: string }).gap, "size/padding/2xs");
+  // Properties follow the layers, and an on/off property is right before what it shows.
+  assert.deepEqual(propertyOrder(set(all, "List item")), ["Show icon", "Icon", "Show avatar", "Title", "Show description", "Description"]);
+  assert.deepEqual(propertyOrder(set(all, "Button")), ["Show left icon", "Left icon", "Label", "Show right icon", "Right icon"]);
+  assert.deepEqual(propertyOrder(set(all, "Dialog")), ["Title", "Show close", "Show body", "Body", "Show cancel"]);
+  for (const name of ["Input field", "Text area", "Select"]) assert.deepEqual(propertyOrder(set(all, name)), ["Show label", "Label", "Value", "Show helper", "Helper"], name);
   // The tooltip's arrow is on the side opposite to its position.
   assert.deepEqual(set(all, "Tooltip").variants.map((v) => v.root.children.flatMap((l) => (l.kind === "arrow" ? [l.side] : [])).join()), ["", "bottom", "top", "right", "left"]);
   // With nothing else in the file, a list item has no Switch and no Tag, and a dialog has no row of buttons.

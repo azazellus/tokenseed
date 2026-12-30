@@ -1620,24 +1620,25 @@ The plugin makes Figma components from the tokens, each on its own page. The use
 - **One set for everything.** A component is one component set for every theme and appearance, because its values are variables. No set is made per mode.
 - **Tokens.** Every color, padding, gap, corner radius, border width, and text is bound to an Appearance or Theme variable or to a text style. Strokes use `color/border` tokens only. Heights, widths, and icon sizes are plain values, in `tokens.json` under `components.sizes` and `components.layout`.
 - **Updating.** Generating again updates a component in place, so instances stay linked and keep their edits. The words in a component are kept. Values set by the plugin are set back. Components, variants, and layers added by the user are not touched, and no component is deleted. Input field and Select had three sizes in an earlier version: Medium is the one that stays, and a Small or Large variant is removed only when the plugin made it, no instance in the file uses it, and it is not published in a library. Otherwise it stays and is reported. When the user added a variant property to the component, no size is removed. When the user adds a variant property, the plugin updates the variants that have its default value.
+- **Order of the properties.** From the first layer to the last, and each Show property right before the text or icon it shows. Figma cannot move a property, so a component made earlier gets this order by removing its properties and adding them again. That happens only when the component is not published in a library and is used nowhere but inside the plugin's own components. Otherwise the order stays as it is, so no typed text is lost.
 - **Missing tokens.** A variant that needs a token that is not in the file, such as danger when danger is turned off, is left out. When a text style of the chosen platform is missing, nothing is made and the problem is reported.
 
 | Group | Component | Variants | Properties |
 |---|---|---|---|
-| Actions | Button | Size (Small, Medium, Large), Style (Brand, Danger), Hierarchy (Primary, Secondary, Ghost), State (Default, Hover, Pressed, Focus, Disabled) | Label, Left icon, Show left icon, Right icon, Show right icon |
+| Actions | Button | Size (Small, Medium, Large), Style (Brand, Danger), Hierarchy (Primary, Secondary, Ghost), State (Default, Hover, Pressed, Focus, Disabled) | Show left icon, Left icon, Label, Show right icon, Right icon |
 | Actions | Icon button | The same as Button | Icon |
-| Forms | Input field | Label position (Outside, Inside), Filled (Off, On), Error (Off, On), State (Default, Hover, Focus, Disabled) | Label, Show label, Value, Helper, Show helper |
-| Forms | Text area, Select | Filled (Off, On), Error (Off, On), State (Default, Hover, Focus, Disabled) | Label, Show label, Value, Helper, Show helper |
-| Forms | Checkbox, Radio button, Switch | Selected (Off, On), State (Default, Focus, Disabled) | Label, Show label |
+| Forms | Input field | Label position (Outside, Inside), Filled (Off, On), Error (Off, On), State (Default, Hover, Focus, Disabled) | Show label, Label, Value, Show helper, Helper |
+| Forms | Text area, Select | Filled (Off, On), Error (Off, On), State (Default, Hover, Focus, Disabled) | Show label, Label, Value, Show helper, Helper |
+| Forms | Checkbox, Radio button, Switch | Selected (Off, On), State (Default, Focus, Disabled) | Show label, Label |
 | Feedback | Message | Type (Success, Warning, Danger, Info), each with its own icon: a check, an exclamation mark, an x, an i | Title, Body, Show close |
 | Feedback | Tag | Type (Neutral, Success, Warning, Danger, Info) | Label |
-| Feedback | Dialog | Type (Default, Danger) | Title, Body, Show body, Show close, Show cancel |
+| Feedback | Dialog | Type (Default, Danger) | Title, Show close, Show body, Body, Show cancel |
 | Feedback | Tooltip | Position (No arrow, Top, Bottom, Left, Right) | Label |
 | Navigation and layout | Menu, with its Menu item | State (Default, Hover, Selected, Focus, Disabled, Danger) on Menu item | Label on Menu item |
 | Navigation and layout | Tabs, with its Tab | State (Default, Hover, Focus, Selected) on Tab | Label on Tab |
 | Navigation and layout | Card | None | Title, Body |
 | Navigation and layout | Avatar | Size (Small, Medium, Large), Content (Initials, Icon) | Initials, Icon |
-| Navigation and layout | List item | State (Default, Hover, Selected, Focus, Disabled), Trailing (None, Chevron, Switch, Tag) | Title, Description, Show description, Icon, Show icon, Show avatar |
+| Navigation and layout | List item | State (Default, Hover, Selected, Focus, Disabled), Trailing (None, Chevron, Switch, Tag) | Show icon, Icon, Show avatar, Title, Show description, Description |
 
 **Fields.** Input field, Text area, and Select share three properties.
 
@@ -1657,7 +1658,7 @@ The plugin makes Figma components from the tokens, each on its own page. The use
 
 **Components inside others.** Dialog and List item use other components that the plugin made.
 
-- **Dialog.** Its buttons are the Button component, and its close button is the Icon button component. Without them in the file, the dialog is made without buttons. The scrim behind a dialog is not part of the component: use `color/elevation/surface/scrim`.
+- **Dialog.** The padding is 24 pixels on the left, where the text starts, and 20 on the other sides, where the buttons are. The corner radius is 36. Its buttons are the Button component, and its close button is the Icon button component. Without them in the file, the dialog is made without buttons. The scrim behind a dialog is not part of the component: use `color/elevation/surface/scrim`.
 - **Tooltip.** Position is where the tooltip is, seen from what it explains. The arrow is on the opposite side.
 - **List item.** The Switch and Tag variants need those components in the file. Otherwise they are left out and reported. Show avatar needs Avatar. In the Selected state the avatar has `color/bg/selected/soft`, so it stands out from the row.
 - **Avatar.** Sizes of 24, 32, and 40 pixels, with either value of the Size option.
