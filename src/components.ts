@@ -1,0 +1,431 @@
+// Describes the Figma components the plugin can make (foundations-spec.md section 6.1.5, tokens.json components):
+// each one is a set of variants, and each variant is a small tree of layers. Every color, padding, gap, radius,
+// border width and text in a layer is the name of a variable or a text style.
+// Pure functions, no Figma API: src/components-figma.ts draws what this file describes.
+
+import type { Spec } from "./foundations.ts";
+import type { ShadowLayer } from "./showcase.ts";
+
+// What the user chose on the Components page of the window.
+export type ComponentChoices = {
+  components: string[]; // names from tokens.json components.groups
+  effects: string; strokes: string; size: string; tabs: string; platform: string; // values from components.options
+};
+
+// The size of a layer along one axis: a number of pixels, its content ("hug") or its parent ("fill").
+type Size = number | "hug" | "fill";
+
+// A frame. Every value is a variable name, except the plain sizes.
+export type Frame = {
+  kind: "frame"; name: string; dir: "HORIZONTAL" | "VERTICAL";
+  bg?: string; border?: string; borderWidth?: string;
+  bottomOnly?: boolean; // the border is drawn on the bottom edge only
+  radius?: string; padV?: string; padH?: string; gap?: string;
+  effect?: string; // the name of an effect style
+  clip?: boolean; // what is larger than the frame is cut at its edge
+  shownBy?: string; // the on/off property that shows it
+  width?: Size; height?: Size; minHeight?: number; // default: hug
+  main?: "MIN" | "CENTER" | "MAX"; cross?: "MIN" | "CENTER" | "MAX"; // default: MIN and CENTER
+  children: Layer[];
+};
+// A text. prop: the component property that edits it. shownBy: the on/off property that shows it.
+export type Words = { kind: "text"; name: string; text: string; color: string; style: string; fill?: boolean; prop?: string; shownBy?: string };
+// An icon, an instance of one of the ICONS. swap: the component property that replaces it.
+export type Icon = { kind: "icon"; name: string; icon: string; size: number; color: string; swap?: string; shownBy?: string };
+// The focus ring: it floats around its parent, so a focused component keeps its size.
+export type FocusRing = { kind: "ring"; name: string; border: string; borderWidth: string; gap: string; radius: string };
+// An instance of another component. optional: left out when that component is not in the file.
+export type Use = { kind: "use"; name: string; set: string; variant: Record<string, string>; texts: Record<string, string>; fill?: boolean; optional?: boolean };
+export type Layer = Frame | Words | Icon | FocusRing | Use;
+
+export type Variant = { props: Record<string, string>; root: Frame }; // props: { Size: "Small", State: "Hover" }
+export type ComponentSet = {
+  name: string; description: string;
+  toggles: Record<string, boolean>; // on/off properties and their default
+  added?: Record<string, string>; // properties a later version added, with the value the older variants stand for
+  retired?: Record<string, string>; // properties an earlier version had, with the only value that stays
+  states?: Record<string, Record<string, string>>; // values State had before the added properties, with what each one is now
+  clicks?: { from: Record<string, string>; to: Record<string, string>; seconds: number }[]; // prototype: a click changes one variant to another
+  variants: Variant[]; // one variant with no props: a single component, not a set
+};
+export type EffectStyleDef = { name: string; layers: ShadowLayer[] };
+export type ComponentPlan = { pages: { name: string; components: string[] }[]; sets: ComponentSet[]; effectStyles: EffectStyleDef[]; icons: string[]; problems: string[] };
+
+// The icons, drawn as 2px lines on a 24px square.
+export const ICONS: Record<string, string> = {
+  add: "M12 5v14M5 12h14",
+  "chevron-down": "M6 9l6 6 6-6",
+  check: "M5 12.5l4.5 4.5L19 7.5",
+  close: "M6 6l12 12M18 6L6 18",
+  success: "M21 12a9 9 0 1 1-18 0a9 9 0 0 1 18 0M8 12.3l2.8 2.8 5-5.6",
+  danger: "M21 12a9 9 0 1 1-18 0a9 9 0 0 1 18 0M9 9l6 6M15 9l-6 6",
+  warning: "M21 12a9 9 0 1 1-18 0a9 9 0 0 1 18 0M12 7.5v5.5M12 16.4v.1",
+  info: "M21 12a9 9 0 1 1-18 0a9 9 0 0 1 18 0M12 11v5.5M12 7.5v.1",
+};
+
+const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+const ROLES = ["success", "warning", "danger", "info"];
+
+// The names of every component on the list, in order.
+export const componentNames = (spec: Spec): string[] => (spec.components.groups as { components: string[] }[]).flatMap((g) => g.components);
+
+// The name a component has in Figma: PascalCase, so "Icon button" is IconButton and "Icon/chevron-down" is Icon/ChevronDown.
+export const figmaName = (name: string): string =>
+  name.split("/").map((part) => part.split(/[^A-Za-z0-9]+/).map(capital).join("")).join("/");
+
+// Any saved or sent choices, made safe: unknown values become the defaults. With none, every component is chosen.
+export function readChoices(spec: Spec, raw: Partial<ComponentChoices> | null | undefined): ComponentChoices {
+  const options = spec.components.options as Record<string, { values: Record<string, string>; default: string }>;
+  const pick = (key: "effects" | "strokes" | "size" | "tabs" | "platform"): string => {
+    const value = raw?.[key];
+    return typeof value === "string" && Object.keys(options[key].values).includes(value) ? value : options[key].default;
+  };
+  const all = componentNames(spec);
+  const components = Array.isArray(raw?.components) ? all.filter((n) => raw.components!.includes(n)) : all;
+  return { components, effects: pick("effects"), strokes: pick("strokes"), size: pick("size"), tabs: pick("tabs"), platform: pick("platform") };
+}
+
+// source: the names of the file's Theme and Appearance variables, and of its text styles.
+export function buildComponents(spec: Spec, choices: ComponentChoices, source: { variables: Iterable<string>; textStyles: Iterable<string> }): ComponentPlan {
+  const c = spec.components;
+  const variables = new Set(source.variables);
+  const textStyles = new Set(source.textStyles);
+  const plan: ComponentPlan = { pages: c.pages, sets: [], effectStyles: [], icons: [], problems: [] };
+
+  // The chosen platform's text styles must all be there: without them the texts have nothing to follow.
+  const style: Record<string, string> = Object.fromEntries(
+    Object.entries(c.textStyles[choices.platform] as Record<string, string>).map(([k, v]) => [k, `${choices.platform}/${v}`]));
+  const missingStyles = [...new Set(Object.values(style).filter((n) => !textStyles.has(n)))];
+  if (missingStyles.length) {
+    plan.problems.push(`No component was made: the ${c.options.platform.values[choices.platform]} text styles are not all in the file (missing: ${missingStyles.join(", ")}). Generate them first, or choose another platform.`);
+    return plan;
+  }
+
+  const sizes = c.sizes[choices.size];
+  const lay = c.layout;
+  const stroke: string = c.strokes[choices.strokes];
+  const strong: string = c.strokes.strong;
+  const off = c.disabled;
+  const effect = (key: string | undefined): string | undefined => (key && choices.effects === "on" ? c.effectStyles[key].name : undefined);
+  const ring = (radius: string): FocusRing => ({ kind: "ring", name: "Focus ring", ...c.focusRing, radius });
+  const fill = (s: string, values: Record<string, string>): string => s.replace(/\{(\w+)\}/g, (_, k) => values[k]);
+  const words = (name: string, text: string, color: string, styleKey: string, more: Partial<Words> = {}): Words =>
+    ({ kind: "text", name, text, color, style: style[styleKey], prop: name, ...more });
+
+  const add = (name: string, description: string, variants: Variant[], toggles: Record<string, boolean> = {}, more: Pick<ComponentSet, "added" | "retired" | "states" | "clicks"> = {}): void => {
+    // A variant is made only when every variable it names is in the file (a status role can be turned off).
+    const ok = variants.filter((v) => layerVariables(v.root).every((n) => variables.has(n)));
+    if (ok.length) plan.sets.push({ name, description, toggles, ...more, variants: ok });
+    else plan.problems.push(`${name} was not made: the file does not have the tokens it needs. Update the tokens first.`);
+  };
+
+  // ---------- Button and icon button: size, style, hierarchy and state ----------
+  const buttons = (iconOnly: boolean): Variant[] => {
+    const b = c.button;
+    const out: Variant[] = [];
+    for (const Size of Object.keys(sizes.button)) for (const [Style, role] of Object.entries(b.styles as Record<string, string>)) {
+      if (!variables.has(`color/bg/action/${role}/default`)) continue; // this role is turned off: no variant of it, disabled ones included
+      for (const [Hierarchy, h] of Object.entries(b.hierarchies as Record<string, any>)) for (const State of ["Default", "Hover", "Pressed", "Focus", "Disabled"]) {
+        const disabled = State === "Disabled";
+        const active = State === "Hover" || State === "Pressed";
+        const values = { role, state: active ? State.toLowerCase() : "default" };
+        const bg: string | undefined = h.bg ?? (active ? h.activeBg : undefined);
+        const text = disabled ? off.text : fill(active && h.activeText ? h.activeText : h.text, values);
+        const iconColor = disabled ? off.icon : h.icon ?? text;
+        const border = disabled ? undefined : h.border;
+        const height: number = sizes.button[Size];
+        const styleKey = Size === "Small" ? "buttonSmall" : Size === "Large" ? "buttonLarge" : "button";
+        const root: Frame = {
+          kind: "frame", name: "", dir: "HORIZONTAL", main: "CENTER",
+          bg: disabled ? (h.bg ? off.bg : undefined) : bg && fill(bg, values),
+          border, borderWidth: border && stroke, radius: b.radius, gap: b.gap,
+          effect: disabled ? undefined : effect(h.effect),
+          children: iconOnly
+            ? [{ kind: "icon", name: "Icon", icon: "add", size: lay.iconButtonIcon[Size], color: iconColor, swap: "Icon" }]
+            : [
+              { kind: "icon", name: "Left icon", icon: "add", size: lay.buttonIcon[Size], color: iconColor, swap: "Left icon", shownBy: "Show left icon" },
+              words("Label", "Button", text, styleKey),
+              { kind: "icon", name: "Right icon", icon: "chevron-down", size: lay.buttonIcon[Size], color: iconColor, swap: "Right icon", shownBy: "Show right icon" },
+            ],
+        };
+        if (iconOnly) { root.width = height; root.height = height; } else { root.minHeight = height; root.padH = b.paddingHorizontal[Size]; }
+        if (State === "Focus") root.children.push(ring(b.radius));
+        out.push({ props: { Size, Style, Hierarchy, State }, root });
+      }
+    }
+    return out;
+  };
+
+  // ---------- Input field, text area and select ----------
+  // State is what the person does, Filled is whether there is a value, and Error is whether something is wrong.
+  // A disabled field is not checked, so there is no Error with Disabled.
+  type Look = { State: string; filled: boolean; error: boolean };
+  const looks: Look[] = [false, true].flatMap((filled) => [false, true].flatMap((error) =>
+    ["Default", "Hover", "Focus", "Disabled"].filter((s) => !(error && s === "Disabled")).map((State) => ({ State, filled, error }))));
+  const lookProps = (l: Look): Record<string, string> => ({ Filled: l.filled ? "On" : "Off", Error: l.error ? "On" : "Off", State: l.State });
+  const valueColor = (l: Look): string => (l.State === "Disabled" ? off.text : l.filled ? c.field.filledValue : c.field.value);
+
+  const fields = (type: "Input field" | "Text area" | "Select"): Variant[] => looks.map((l) => {
+    const f = c.field, disabled = l.State === "Disabled", area = type === "Text area";
+    const value = words("Value", type === "Select" ? "Choose one" : "Placeholder", valueColor(l), "body", { fill: true });
+    const box = fieldBox(l, type === "Select" ? "raised" : "sunken",
+      type === "Select" ? [value, { kind: "icon", name: "Arrow", icon: "chevron-down", size: lay.icon, color: disabled ? off.icon : f.icon }]
+        : [l.State === "Focus" ? withCursor(value, l.filled, area) : value]);
+    if (area) { box.height = lay.textAreaHeight; box.cross = "MIN"; box.padV = f.textAreaPaddingVertical; } else box.minHeight = sizes.field;
+    return {
+      props: { ...(type === "Input field" ? { "Label position": "Outside" } : {}), ...lookProps(l) } as Record<string, string>,
+      root: fieldRoot([
+        words("Label", "Label", disabled ? off.text : f.label, "label", { fill: true, shownBy: "Show label" }),
+        box,
+        words("Helper", "Helper text", helperColor(l), "helper", { fill: true, shownBy: "Show helper" }),
+      ]),
+    };
+  });
+  // The label inside: it rests in an empty field like a placeholder, and moves to the top, smaller, to make room for the value.
+  const insideFields = (): Variant[] => looks.map((l) => {
+    const f = c.field, focus = l.State === "Focus";
+    const value = words("Value", "Placeholder", valueColor(l), "body", { fill: true });
+    const below: Layer[] = focus ? [withCursor(l.filled ? value : undefined, l.filled, false)] : l.filled ? [value] : [];
+    const box = fieldBox(l, "sunken", [
+      words("Label", "Label", l.State === "Disabled" ? off.text : f.labelInside.color, below.length ? "helper" : "body", { fill: true, shownBy: "Show label" }),
+      ...below,
+    ]);
+    Object.assign(box, { dir: "VERTICAL", main: "CENTER", cross: "MIN", gap: undefined, minHeight: sizes.fieldLabelInside });
+    return {
+      props: { "Label position": "Inside", ...lookProps(l) },
+      root: fieldRoot([box, {
+        // The same padding as the field, so the helper text starts where the label starts.
+        kind: "frame", name: "Helper line", dir: "HORIZONTAL", width: "fill", padH: f.paddingHorizontal, shownBy: "Show helper",
+        children: [words("Helper", "Helper text", helperColor(l), "helper", { fill: true })],
+      }]),
+    };
+  });
+  // What the fields made by an earlier version become.
+  const fieldHistory = {
+    added: { Filled: "Off", Error: "Off" }, retired: { Size: "Medium" },
+    states: { Typing: { Filled: "On", State: "Focus" }, Filled: { Filled: "On", State: "Default" }, Error: { Filled: "On", Error: "On", State: "Default" } },
+  };
+  // A click on a field with the label inside takes it to Focus.
+  const fieldClicks = (): ComponentSet["clicks"] => looks.filter((l) => l.State === "Default" || l.State === "Hover").map((l) => {
+    const from = { "Label position": "Inside", ...lookProps(l) };
+    return { from, to: { ...from, State: "Focus" }, seconds: c.field.labelInside.clickSeconds };
+  });
+  const helperColor = (l: Look): string => (l.State === "Disabled" ? off.text : l.error ? c.field.errorHelper : c.field.helper);
+  // A line with the text cursor: after a value, or before a placeholder. In a text area it is on the last line of the value.
+  // The cursor stands in a box as tall as a line of text, so it is centered on that line.
+  const withCursor = (value: Words | undefined, filled: boolean, area: boolean): Frame => {
+    const line = (spec.textStyles.groups[choices.platform] as { name: string; lineHeight: number }[]).find((s) => `${choices.platform}/${s.name}` === style.body)!.lineHeight;
+    const cursor: Frame = {
+      kind: "frame", name: "Cursor", dir: "HORIZONTAL", width: lay.cursorWidth, height: line,
+      children: [{ kind: "frame", name: "Line", dir: "HORIZONTAL", width: lay.cursorWidth, height: lay.cursorHeight, bg: c.field.cursor, children: [] }],
+    };
+    return {
+      kind: "frame", name: "Typed", dir: "HORIZONTAL", width: "fill", cross: !area ? "CENTER" : filled ? "MAX" : "MIN", clip: true,
+      children: !value ? [cursor] : filled ? [{ ...value, fill: false }, cursor] : [cursor, value],
+    };
+  };
+  const fieldBox = (l: Look, look: string, children: Layer[]): Frame => {
+    const f = c.field, disabled = l.State === "Disabled";
+    return {
+      kind: "frame", name: "Field", dir: "HORIZONTAL", width: "fill",
+      bg: disabled ? off.bg : f.bg, border: l.error ? f.border.Error : f.border[l.State], borderWidth: l.State === "Focus" ? strong : stroke, radius: f.radius,
+      padH: f.paddingHorizontal, gap: c.control.gap, effect: disabled ? undefined : effect(look), children,
+    };
+  };
+  const fieldRoot = (children: Layer[]): Frame => ({ kind: "frame", name: "", dir: "VERTICAL", cross: "MIN", width: lay.fieldWidth, gap: c.field.gap, children });
+
+  // ---------- Checkbox, radio button and switch ----------
+  const controls = (type: "Checkbox" | "Radio button" | "Switch"): Variant[] => ["Off", "On"].flatMap((Selected) => ["Default", "Focus", "Disabled"].map((State) => {
+    const k = c.control;
+    const on = Selected === "On", disabled = State === "Disabled", isSwitch = type === "Switch";
+    const mark: string = disabled ? off.icon : on ? k.on.mark : k.off.knob;
+    const dot = (name: string, size: number, raised: boolean): Frame =>
+      ({ kind: "frame", name, dir: "HORIZONTAL", width: size, height: size, bg: mark, radius: k.roundRadius, effect: raised ? effect("raised") : undefined, children: [] });
+    const box: Frame = {
+      kind: "frame", name: type, dir: "HORIZONTAL", main: isSwitch ? (on ? "MAX" : "MIN") : "CENTER",
+      width: isSwitch ? lay.switchWidth : sizes.control, height: isSwitch ? lay.switchHeight : sizes.control,
+      bg: disabled ? off.bg : on ? k.on.bg : isSwitch ? k.off.switchBg : k.off.bg,
+      border: disabled ? off.border : on ? k.on.border : k.off.border, borderWidth: stroke,
+      radius: type === "Checkbox" ? k.checkboxRadius : k.roundRadius, padH: isSwitch ? k.switchPadding : undefined,
+      effect: disabled ? undefined : effect(on ? "raised" : "sunken"),
+      children: isSwitch ? [dot("Knob", lay.switchKnob, !disabled)]
+        : !on ? []
+        : type === "Checkbox" ? [{ kind: "icon", name: "Check", icon: "check", size: sizes.check, color: mark }]
+        : [dot("Dot", lay.radioDot, false)],
+    };
+    if (State === "Focus") box.children.push(ring(type === "Checkbox" ? k.checkboxRingRadius : k.roundRadius));
+    return {
+      props: { Selected, State },
+      root: { kind: "frame", name: "", dir: "HORIZONTAL", gap: k.gap, children: [box, words("Label", "Label", disabled ? off.text : k.label, "body", { shownBy: "Show label" })] },
+    };
+  }));
+
+  // ---------- Messages and tags ----------
+  const messages = (): Variant[] => ROLES.map((role) => {
+    const m = c.message;
+    const color = fill(m.text, { role });
+    return {
+      props: { Type: capital(role) },
+      root: {
+        kind: "frame", name: "", dir: "HORIZONTAL", cross: "MIN", width: lay.messageWidth,
+        bg: fill(m.bg, { role }), border: fill(m.border, { role }), borderWidth: stroke, radius: m.radius, padV: m.padding, padH: m.padding, gap: m.gap,
+        children: [
+          { kind: "icon", name: "Icon", icon: m.icons[role], size: lay.icon, color: fill(m.icon, { role }) },
+          { kind: "frame", name: "Text", dir: "VERTICAL", cross: "MIN", width: "fill", children: [
+            words("Title", "Title", color, "label", { fill: true }), words("Body", "Something to know.", color, "body", { fill: true })] },
+          { kind: "icon", name: "Close", icon: "close", size: lay.icon, color, shownBy: "Show close" },
+        ],
+      },
+    };
+  });
+  const tags = (): Variant[] => ["neutral", ...ROLES].map((role) => {
+    const t = c.tag, look = role === "neutral" ? t.neutral : t.role;
+    return {
+      props: { Type: capital(role) },
+      root: { kind: "frame", name: "", dir: "HORIZONTAL", bg: fill(look.bg, { role }), border: fill(look.border, { role }), borderWidth: stroke, radius: t.radius, effect: effect("raised"), padV: t.paddingVertical, padH: t.paddingHorizontal,
+        children: [words("Label", "Label", fill(look.text, { role }), "tag")] },
+    };
+  });
+
+  // ---------- Menu, tabs and card ----------
+  const menuItems = (): Variant[] => Object.entries(c.menu.states as Record<string, any>).map(([State, s]) => ({
+    props: { State },
+    root: {
+      kind: "frame", name: "", dir: "HORIZONTAL", width: lay.menuWidth, minHeight: lay.menuItemHeight, bg: s.bg,
+      border: s.border, borderWidth: s.border && strong, radius: c.menu.itemRadius, padH: c.menu.itemPadding, gap: c.menu.itemGap,
+      children: [words("Label", "Menu item", s.text, "body", { fill: true }), ...(s.icon ? [{ kind: "icon", name: "Check", icon: "check", size: lay.icon, color: s.icon } as Icon] : [])],
+    },
+  }));
+  const item = (n: number, State: string, text: string): Use => ({ kind: "use", name: `Item ${n}`, set: "Menu item", variant: { State }, texts: { Label: text }, fill: true });
+  const menu = (danger: boolean): Variant[] => [{
+    props: {},
+    root: {
+      kind: "frame", name: "", dir: "VERTICAL", cross: "MIN", width: lay.menuWidth, bg: c.menu.bg, border: c.menu.border, borderWidth: stroke,
+      radius: c.menu.radius, padV: c.menu.padding, padH: c.menu.padding, gap: c.menu.padding, effect: effect("menu"),
+      children: [
+        item(1, "Selected", "Selected"), item(2, "Default", "Menu item"), item(3, "Default", "Menu item"),
+        ...(danger ? [{ kind: "frame", name: "Divider", dir: "HORIZONTAL", width: "fill", height: 1, border: c.menu.border, borderWidth: stroke, bottomOnly: true, children: [] } as Frame, item(4, "Danger", "Delete")] : []),
+      ],
+    },
+  }];
+  const segmented = choices.tabs === "segmented";
+  const tab = (): Variant[] => ["Default", "Hover", "Focus", "Selected"].map((State) => {
+    const t = c.tabs, look = segmented ? t.segmented : t.underline;
+    const selected = State === "Selected";
+    const border: string | undefined = State === "Focus" ? t.focusBorder : selected ? (segmented ? t.border : look.selectedBorder) : undefined;
+    return {
+      props: { State },
+      root: {
+        kind: "frame", name: "", dir: "HORIZONTAL", main: "CENTER", minHeight: lay.tabHeight, padH: look.tabPadding,
+        bg: selected && segmented ? look.selectedBg : undefined,
+        border, borderWidth: border && (selected && segmented ? stroke : strong), bottomOnly: selected && !segmented,
+        radius: selected && !segmented ? undefined : look.radius, effect: selected && segmented ? effect("lifted") : undefined,
+        children: [words("Label", "Tab", t.text[State], "tab")],
+      },
+    };
+  });
+  const tabs = (): Variant[] => {
+    const t = c.tabs, s = t.segmented;
+    return [{
+      props: {},
+      root: {
+        kind: "frame", name: "", dir: "HORIZONTAL", border: t.border, borderWidth: stroke, bottomOnly: !segmented,
+        ...(segmented ? { bg: s.bg, radius: s.radius, padV: s.padding, padH: s.padding, gap: s.gap, effect: effect("sunken") } : {}),
+        children: [1, 2, 3].map((n): Use => ({ kind: "use", name: `Tab ${n}`, set: "Tab", variant: { State: n === 1 ? "Selected" : "Default" }, texts: { Label: `Tab ${n}` } })),
+      },
+    }];
+  };
+  const card = (): Variant[] => [{
+    props: {},
+    root: {
+      kind: "frame", name: "", dir: "VERTICAL", cross: "MIN", width: lay.cardWidth, bg: c.card.bg, border: c.card.border, borderWidth: stroke,
+      radius: c.card.radius, padV: c.card.padding, padH: c.card.padding, gap: c.card.gap, effect: effect("lifted"),
+      children: [
+        words("Title", "Card title", c.card.title, "title", { fill: true }),
+        words("Body", "Cards group related content on a raised surface.", c.card.body, "body", { fill: true }),
+        { kind: "use", name: "Button", set: "Button", variant: { Size: "Medium", Style: "Brand", Hierarchy: "Primary", State: "Default" }, texts: { Label: "Continue" }, optional: true },
+      ],
+    },
+  }];
+
+  // The chosen ones, in the order of the list. A component used inside another comes before it.
+  const fieldToggles = { "Show label": true, "Show helper": true };
+  const make: Record<string, () => void> = {
+    Button: () => add("Button", "Starts an action. Use one primary button per view.", buttons(false), { "Show left icon": false, "Show right icon": false }),
+    "Icon button": () => add("Icon button", "A button with only an icon. Give it a name for screen readers.", buttons(true)),
+    "Input field": () => add("Input field", "One line of text.", [...fields("Input field"), ...insideFields()], fieldToggles,
+      { ...fieldHistory, added: { "Label position": "Outside", ...fieldHistory.added }, clicks: fieldClicks() }),
+    "Text area": () => add("Text area", "Several lines of text.", fields("Text area"), fieldToggles, fieldHistory),
+    Select: () => add("Select", "Opens a list to choose from.", fields("Select"), fieldToggles, fieldHistory),
+    Checkbox: () => add("Checkbox", "Turns a choice on or off, alone or in a list.", controls("Checkbox"), { "Show label": true }),
+    "Radio button": () => add("Radio button", "Picks one choice from a list.", controls("Radio button"), { "Show label": true }),
+    Switch: () => add("Switch", "Turns a setting on or off right away.", controls("Switch"), { "Show label": true }),
+    Message: () => add("Message", "Tells people about a result or a problem.", messages(), { "Show close": true }),
+    Tag: () => add("Tag", "A short label for a status or a category.", tags()),
+    Menu: () => {
+      add("Menu item", "One line of a menu.", menuItems());
+      const made = plan.sets.find((s) => s.name === "Menu item");
+      if (made) add("Menu", "A list of actions or choices.", menu(made.variants.some((v) => v.props.State === "Danger")));
+    },
+    Tabs: () => {
+      add("Tab", "One tab of a tab bar.", tab());
+      if (plan.sets.some((s) => s.name === "Tab")) add("Tabs", "Switches between views.", tabs());
+    },
+    Card: () => add("Card", "Groups related content on a raised surface.", card()),
+  };
+  for (const name of componentNames(spec)) if (choices.components.includes(name)) make[name]();
+
+  // Only the effect styles and icons that the components use.
+  const layers = plan.sets.flatMap((s) => s.variants.flatMap((v) => allLayers(v.root)));
+  const usedEffects = new Set(layers.map((l) => (l.kind === "frame" ? l.effect : undefined)));
+  for (const e of Object.values(c.effectStyles as Record<string, any>)) {
+    if (typeof e === "object" && usedEffects.has(e.name)) plan.effectStyles.push({ name: e.name, layers: (e.shadows as string[]).flatMap((s) => spec.showcase.shadows[s] as ShadowLayer[]) });
+  }
+  // An effect style whose color tokens are not in the file cannot be made.
+  const lost = plan.effectStyles.filter((e) => e.layers.some((l) => !variables.has(l.color)));
+  if (lost.length) {
+    plan.problems.push(`No component was made: the file does not have the shadow tokens. Update the tokens first, or turn shadows and effects off.`);
+    return { ...plan, sets: [], effectStyles: [] };
+  }
+  const usedIcons = new Set(layers.map((l) => (l.kind === "icon" ? l.icon : "")));
+  plan.icons = Object.keys(ICONS).filter((n) => usedIcons.has(n));
+  return plan;
+}
+
+// A layer and everything inside it.
+export function allLayers(l: Layer): Layer[] {
+  return l.kind === "frame" ? [l, ...l.children.flatMap(allLayers)] : [l];
+}
+
+// Every variable name a layer and the layers inside it use.
+export function layerVariables(root: Layer): string[] {
+  const names = allLayers(root).flatMap((l) =>
+    l.kind === "frame" ? [l.bg, l.border, l.borderWidth, l.radius, l.padV, l.padH, l.gap]
+      : l.kind === "ring" ? [l.border, l.borderWidth, l.gap, l.radius]
+      : l.kind === "use" ? [] : [l.color]);
+  return [...new Set(names.filter((n): n is string => n !== undefined))];
+}
+
+// The name Figma shows for a variant: "Size=Small, State=Hover".
+export const variantName = (props: Record<string, string>): string => Object.entries(props).map(([k, v]) => `${k}=${v}`).join(", ");
+
+// The components the user made themselves already, so the plugin makes no second one (section 6.1.5).
+// Spaces, dashes and capitals do not count: "InputField" is Input field. A component alone on its page also goes by the
+// page's name: "Radio" is Radio button. A component and the parts made for it (Menu and Menu item) are skipped together.
+// Gives each component to skip, with the name of the user's own one.
+export function alreadyThere(spec: Spec, names: string[], theirs: Iterable<string>): Map<string, string> {
+  const plain = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const own = new Map([...theirs].map((n) => [plain(n), n]));
+  const chosen = componentNames(spec);
+  const skip = new Map<string, string>();
+  for (const page of spec.components.pages as { name: string; components: string[] }[]) {
+    const found = (c: string): string | undefined => own.get(plain(c)) ?? (page.components.length === 1 ? own.get(plain(page.name)) : undefined);
+    const withParts = page.components.some((c) => !chosen.includes(c));
+    const first = page.components.map(found).find((n) => n);
+    for (const c of page.components) {
+      const match = found(c) ?? (withParts ? first : undefined);
+      if (match && names.includes(c)) skip.set(c, match);
+    }
+  }
+  return skip;
+}

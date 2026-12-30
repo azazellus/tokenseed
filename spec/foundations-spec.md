@@ -19,7 +19,7 @@ Sections 1 to 3 describe what the collections contain. Section 5 describes how t
 | 3.5 | ColorScheme collection (Android) | `colorScheme` |
 | 4 | Accessibility reference | — |
 | 5 | Generation: inputs, canvas and text fill rules, palettes, contrast adjustment, chroma, modes | `inputs`, `appearance.darkCanvas`, `appearance.lightCanvas`, `appearance.textFill`, `primitives` |
-| 6 | Outputs (manifest, report, color tables and maps, developer exports, text styles), checks, failure conditions, implementation steps | `validation`, `textStyles` |
+| 6 | Outputs (manifest, report, color tables and maps, developer exports, text styles, showcase, components), checks, failure conditions, implementation steps | `validation`, `textStyles`, `showcase`, `components` |
 
 ### Terms
 
@@ -1374,6 +1374,7 @@ The plugin produces seven outputs. The first three come from the check that runs
 5. **Developer exports** (section 6.1.2): Appearance tokens as JSON, and ColorScheme tokens as JSON or Kotlin.
 6. **Text styles and their tables** (section 6.1.3), written in the Figma file.
 7. **Components showcase** (section 6.1.4), drawn in the Figma file.
+8. **Components** (section 6.1.5), made in the Figma file when the user asks for them.
 
 Do not invent hues, roles, emphasis levels, font weights, or Appearance tokens that this specification does not define.
 
@@ -1596,10 +1597,76 @@ Each part uses one text style per platform:
 | Shadow | Used on | Layers (x, y, blur, spread) |
 |---|---|---|
 | card | Card | Drop shadow color/elevation/shadow/card: 0, 4, 16, 0 |
-| convex | Primary, secondary, and danger buttons | Inner shadow color/elevation/shadow/convex/top: 0, 1, 0, 0. Drop shadow color/elevation/shadow/convex/bottom: 0, 1, 2, 0 |
-| concave | Form fields, except disabled | Inner shadow color/elevation/shadow/concave/top: 0, 1, 2, 0. Drop shadow color/elevation/shadow/concave/bottom: 0, 1, 0, 0 |
+| convex | Primary, secondary, and danger buttons | Inner shadow color/elevation/shadow/convex/bottom: 0, -4, 8, 0. Inner shadow color/elevation/shadow/convex/top: 0, 4, 8, 0 |
+| concave | Form fields, except disabled | Inner shadow color/elevation/shadow/concave/bottom: 0, -4, 12, 0. Inner shadow color/elevation/shadow/concave/top: 0, 4, 8, 0 |
+| drop | Components only (section 6.1.5) | Drop shadow color/elevation/shadow/card: 0, 1, 6, 0 |
 
-> Note: Convex shadows have a light top edge and a soft shadow below, like a raised button. Concave shadows have a dark inner top edge and a light line below, like a field pressed into the surface.
+> Note: Convex shadows have a light top edge and a darker bottom edge, like a raised button. Concave shadows have a dark top edge and a light bottom edge, like a field pressed into the surface.
+
+#### 6.1.5 Components
+
+The plugin makes Figma components from the tokens, each on its own page. The user chooses which ones in the Components tab. The full description is in `tokens.json`, under `components`.
+
+- **When.** When the user presses Generate components. The tab asks for the foundation tokens first when the file has none. The plugin reads the variables and text styles in the file, and changes none of them.
+- **Pages.** Each component has its own page, named "❖ " and the component, such as "❖ Checkbox". Button and Icon button share "❖ Buttons", Radio button is on "❖ Radio", and the icons are on "❖ Icons". The full list is in `tokens.json`, under `components.pages`. The plugin finds the page it made before (it carries a hidden tag, so it is found even if renamed), or a page with that name, and adds the component below what is there. Otherwise it creates one. A component the user moved to another page stays there. When Figma does not allow more pages, components share a page and the problem is reported.
+- **Names.** In Figma a component is named in PascalCase, without spaces, such as IconButton for Icon button. Pages keep normal case.
+- **No double components.** When the file already has a component with that name that the plugin did not make, the plugin leaves it alone, makes none, and says so. Spaces, dashes, and capitals do not count, so "InputField" is Input field, and "Radio" is Radio button. Menu and Menu item are skipped together, and so are Tabs and Tab.
+- **One set for everything.** A component is one component set for every theme and appearance, because its values are variables. No set is made per mode.
+- **Tokens.** Every color, padding, gap, corner radius, border width, and text is bound to an Appearance or Theme variable or to a text style. Strokes use `color/border` tokens only. Heights, widths, and icon sizes are plain values, in `tokens.json` under `components.sizes` and `components.layout`.
+- **Updating.** Generating again updates a component in place, so instances stay linked and keep their edits. The words in a component are kept. Values set by the plugin are set back. Components, variants, and layers added by the user are not touched, and no component is deleted. Input field and Select had three sizes in an earlier version: Medium is the one that stays, and a Small or Large variant is removed only when the plugin made it, no instance in the file uses it, and it is not published in a library. Otherwise it stays and is reported. When the user added a variant property to the component, no size is removed. When the user adds a variant property, the plugin updates the variants that have its default value.
+- **Missing tokens.** A variant that needs a token that is not in the file, such as danger when danger is turned off, is left out. When a text style of the chosen platform is missing, nothing is made and the problem is reported.
+
+| Group | Component | Variants | Properties |
+|---|---|---|---|
+| Actions | Button | Size (Small, Medium, Large), Style (Brand, Danger), Hierarchy (Primary, Secondary, Ghost), State (Default, Hover, Pressed, Focus, Disabled) | Label, Left icon, Show left icon, Right icon, Show right icon |
+| Actions | Icon button | The same as Button | Icon |
+| Forms | Input field | Label position (Outside, Inside), Filled (Off, On), Error (Off, On), State (Default, Hover, Focus, Disabled) | Label, Show label, Value, Helper, Show helper |
+| Forms | Text area, Select | Filled (Off, On), Error (Off, On), State (Default, Hover, Focus, Disabled) | Label, Show label, Value, Helper, Show helper |
+| Forms | Checkbox, Radio button, Switch | Selected (Off, On), State (Default, Focus, Disabled) | Label, Show label |
+| Feedback | Message | Type (Success, Warning, Danger, Info), each with its own icon: a check, an exclamation mark, an x, an i | Title, Body, Show close |
+| Feedback | Tag | Type (Neutral, Success, Warning, Danger, Info) | Label |
+| Navigation and layout | Menu, with its Menu item | State (Default, Hover, Selected, Focus, Disabled, Danger) on Menu item | Label on Menu item |
+| Navigation and layout | Tabs, with its Tab | State (Default, Hover, Focus, Selected) on Tab | Label on Tab |
+| Navigation and layout | Card | None | Title, Body |
+
+**Fields.** Input field, Text area, and Select share three properties.
+
+- **State** is what the person does: Default, Hover, Focus, or Disabled.
+- **Filled** is whether the field has a value. A value that is not filled in is a placeholder, in a subtler color. In a Select, Filled means an option is chosen.
+- **Error** is whether something is wrong. The border and the helper text use the danger tokens in every state, and Focus keeps its thicker border. There is no variant with both Error and Disabled.
+- **Cursor.** In Focus, an Input field and a Text area show a text cursor of 1 by 20 pixels in `color/icon/default`: before the placeholder, or after the value when Filled is On. A filled value in Focus does not wrap: text longer than the field is cut at its edge. In a Text area, line breaks are typed by hand, and the cursor is on the last line.
+- **Earlier versions.** They had one State property with more values. Typing becomes Focus with Filled On, Filled becomes Default with Filled On, and Error becomes Default with Error and Filled On. The variants are renamed in place, so instances stay linked.
+
+**Label inside.** An Input field with Label position Inside has its label in the field.
+
+- **At rest.** When the field is empty and not in Focus, the label is in the field in the body style, and no value is shown.
+- **Raised.** In Focus, and when Filled is On, the label is at the top of the field in the helper style, with the value or the cursor below it.
+- **Height.** 52 pixels, with either value of the Size option.
+- **Helper text.** It starts where the label starts, with the same padding as the field.
+- **Prototype.** A click on a Default or Hover field changes it to Focus, animated in 0.15 seconds. A variant that already has a prototype interaction keeps its own.
+
+The icons are small components named `Icon/{Name}`, such as Icon/ChevronDown, so any icon can be swapped for another component. A card has a button when the file has the Button component the plugin made.
+
+**Options.** The user chooses the look. The first value is the default, except for text styles, where it is web.
+
+| Option | Values | What it changes |
+|---|---|---|
+| Shadows and effects | On, Off | On makes the four effect styles below and uses them. Off makes the components flat. |
+| Strokes | Thin, Regular | The border width: size/border/sm or size/border/md. Focus borders and the selected underline always use size/border/lg. |
+| Size | Compact, Comfortable | Button heights of 24, 32, and 40 or 28, 36, and 44 pixels, field and select heights of 32 or 36, checkboxes and radio buttons of 16 or 20. |
+| Tabs | Segmented, Underline | The selected tab as a raised pill in a sunken bar, or underlined. |
+| Text styles | Android, iOS, web | The platform whose text styles the components use. |
+
+The plugin saves the choices in the file.
+
+**Effect styles.** They use the shadows in section 6.1.4. An effect style with the same name is updated.
+
+| Effect style | Used on | Shadows |
+|---|---|---|
+| shadow/convex | Primary and secondary buttons, Select, Tag, selected controls, switch knob | convex |
+| shadow/concave | Input field, Text area, unselected controls, segmented tab bar | concave |
+| shadow/convex+drop | Card, selected segmented tab | convex, drop |
+| shadow/menu | Menu | card |
 
 ### 6.2 Failure conditions
 

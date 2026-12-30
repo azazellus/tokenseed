@@ -7,7 +7,7 @@
 import { C, loadFonts, solid, stack, text } from "./tables-figma.ts";
 import { fontLoader } from "./text-styles-figma.ts";
 import { buildShowcase, SECTIONS, showcaseVariables } from "./showcase.ts";
-import type { Box, Label, PlatformShowcase, Ring, Showcase } from "./showcase.ts";
+import type { Box, Label, PlatformShowcase, Ring, ShadowLayer, Showcase } from "./showcase.ts";
 import type { Spec } from "./foundations.ts";
 
 const PAGE_TAG = "showcase-page"; // marks the page, so it is found again even if renamed
@@ -42,26 +42,7 @@ export async function drawShowcase(spec: Spec): Promise<ShowcaseResult> {
   if (showcase.platforms.length === 0) return problems.length ? { page: "", panels: 0, problems } : null;
   for (const name of [...showcaseVariables(showcase), "size/padding/md", "size/padding/2xl"]) if (!vars.has(name)) throw new Error(`Variable not found: ${name}`);
 
-  // Load every font the showcase's text styles use: their own font, and the font they show in each theme.
-  const load = fontLoader(problems);
-  const byId = new Map(all.map((v) => [v.id, v]));
-  const textIn = (id: string | undefined, modeId: string): string | null => {
-    const v = id ? byId.get(id) : undefined;
-    if (!v) return null;
-    const value = v.valuesByMode[modeId] ?? Object.values(v.valuesByMode)[0];
-    if (typeof value === "string") return value;
-    return value && typeof value === "object" && "type" in value && value.type === "VARIABLE_ALIAS" ? textIn(value.id, "") : null;
-  };
-  const used = new Set(usedStyles(showcase));
-  for (const name of used) {
-    const s = styles.get(name)!;
-    if (!(await load(s.fontName))) throw new Error(`The font of the text style ${name} is not available.`);
-    for (const { modeId } of theme.modes) {
-      const family = textIn(s.boundVariables?.fontFamily?.id, modeId);
-      const style = textIn(s.boundVariables?.fontStyle?.id, modeId);
-      if (family && style) await load({ family, style });
-    }
-  }
+  await loadStyleFonts(new Set(usedStyles(showcase)), styles, all, theme, problems);
   const fonts = await loadFonts();
 
   let page = figma.root.children.find((p) => p.getPluginData(PAGE_TAG) === "1") ?? figma.root.children.find((p) => p.name === showcase.page);
@@ -110,6 +91,29 @@ export async function drawShowcase(spec: Spec): Promise<ShowcaseResult> {
   }
   for (const n of old) n.remove();
   return { page: page.name, panels, problems: [...new Set(problems)] };
+}
+
+// Loads every font that some text styles use: their own font, and the font they show in each theme.
+// src/components-figma.ts uses it too.
+export async function loadStyleFonts(names: Set<string>, styles: Map<string, TextStyle>, all: Variable[], theme: VariableCollection, problems: string[]): Promise<void> {
+  const load = fontLoader(problems);
+  const byId = new Map(all.map((v) => [v.id, v]));
+  const textIn = (id: string | undefined, modeId: string): string | null => {
+    const v = id ? byId.get(id) : undefined;
+    if (!v) return null;
+    const value = v.valuesByMode[modeId] ?? Object.values(v.valuesByMode)[0];
+    if (typeof value === "string") return value;
+    return value && typeof value === "object" && "type" in value && value.type === "VARIABLE_ALIAS" ? textIn(value.id, "") : null;
+  };
+  for (const name of names) {
+    const s = styles.get(name)!;
+    if (!(await load(s.fontName))) throw new Error(`The font of the text style ${name} is not available.`);
+    for (const { modeId } of theme.modes) {
+      const family = textIn(s.boundVariables?.fontFamily?.id, modeId);
+      const style = textIn(s.boundVariables?.fontStyle?.id, modeId);
+      if (family && style) await load({ family, style });
+    }
+  }
 }
 
 // Every text style name the showcase uses.
@@ -257,13 +261,16 @@ function box(parent: FrameNode, name: string, dir: "HORIZONTAL" | "VERTICAL", b:
   bindNumber(f, ["paddingLeft", "paddingRight"], ctx, b.padH);
   bindNumber(f, ["itemSpacing"], ctx, b.gap);
   if (b.shadow.length) {
-    f.effects = b.shadow.map((l) => {
-      const base = { color: { r: 0, g: 0, b: 0, a: 0.1 }, offset: { x: l.x, y: l.y }, radius: l.blur, spread: l.spread, visible: true, blendMode: "NORMAL" as const };
-      const effect: Effect = l.type === "DROP_SHADOW" ? { ...base, type: "DROP_SHADOW", showShadowBehindNode: false } : { ...base, type: "INNER_SHADOW" };
-      return figma.variables.setBoundVariableForEffect(effect, "color", ctx.vars.get(l.color)!);
-    });
+    f.effects = b.shadow.map((l) => shadowEffect(l, ctx.vars));
   }
   return f;
+}
+
+// One shadow layer as a Figma effect, with its color bound to its variable.
+export function shadowEffect(l: ShadowLayer, vars: Map<string, Variable>): Effect {
+  const base = { color: { r: 0, g: 0, b: 0, a: 0.1 }, offset: { x: l.x, y: l.y }, radius: l.blur, spread: l.spread, visible: true, blendMode: "NORMAL" as const };
+  const effect: Effect = l.type === "DROP_SHADOW" ? { ...base, type: "DROP_SHADOW", showShadowBehindNode: false } : { ...base, type: "INNER_SHADOW" };
+  return figma.variables.setBoundVariableForEffect(effect, "color", vars.get(l.color)!);
 }
 
 // The ring around a focused button: a frame with a border outside it, and padding that leaves the gap.

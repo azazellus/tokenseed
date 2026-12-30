@@ -21,6 +21,8 @@ You pick a few colors and fonts. The plugin builds full color palettes, checks t
 
 **Text style tables**, one each for Android, iOS, and web, drawn on a page called "Text styles". Each row shows a real sample for every theme, with its size, line height, letter spacing, and weight.
 
+**Components**, if you want them: buttons, form fields, messages, menus, tabs, and cards, built with your tokens. Each kind has its own page, such as "❖ Buttons". They follow every theme and color mode.
+
 **Exports for developers:** Appearance or ColorScheme tokens as JSON, or ColorScheme tokens as Kotlin.
 
 ## Install the plugin
@@ -36,7 +38,7 @@ You only import the plugin once. After that, run it from the same menu.
 
 ## Use the plugin
 
-In a file with no tokens, the plugin opens on a welcome page. Press **Let's start!** to continue. To see that page again in any file, press the Tokenseed name at the top left. The window has three tabs at the top: **Edit**, **Generate**, and **Export**.
+In a file with no tokens, the plugin opens on a welcome page. Press **Let's start!** to continue. To see that page again in any file, press the Tokenseed name at the top left. The window has four tabs in the side bar: **Edit**, **Generate**, **Components**, and **Export**.
 
 ### 1. Set up your themes
 
@@ -78,7 +80,17 @@ Open the Generate tab. It runs every check straight away and writes nothing to y
 
 The Report card lists every error and warning. Press it to open or close it. If there is an error, the report opens and Generate tokens or Update tokens is hidden until you fix it in the Edit tab. Nothing is written. Update tables stays available, because it reads the file and not the form.
 
-### 4. Export for developers
+### 4. Generate components
+
+Open the Components tab. It asks you to generate your tokens first if the file has none.
+
+Tick the components you want and choose their look: shadows on or off, thin or regular strokes, compact or comfortable sizes, segmented or underlined tabs, and Android, iOS, or web text styles. Then press **Generate components**.
+
+They are real Figma components, with variants for size, style, and state, and properties for their text and icons. The input field comes with its label above or inside: inside, the label shrinks and moves up when you click the field in a prototype. Press the button again after a change: the components update in place, and the instances in your designs stay linked and keep their own text.
+
+If your file already has a component of your own with the same name, such as Button, the plugin leaves it alone and does not make a second one.
+
+### 5. Export for developers
 
 The Export tab exports tokens for developers. It changes nothing in your file.
 
@@ -101,6 +113,7 @@ The Export tab exports tokens for developers. It changes nothing in your file.
 | Figma cannot load the plugin after you moved or renamed its folder | Import `manifest.json` again from the folder's new location. |
 | A text style table says "Font not available" | That theme's font is not installed on this computer. Install it, then press Update tables. |
 | The report says "Stopped" | Read the errors in the report. Each one names the token and the mode it is about. Fix them in the Edit tab, then open the Generate tab again. |
+| "The text styles are not all in the file" when you generate components | Generate the text styles of that platform in the Generate tab, or choose another platform in the Components tab. |
 
 ## For developers
 

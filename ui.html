@@ -1,6 +1,6 @@
 <!-- Plugin window: the input form (foundations-spec.md section 5.1) and the validation report (section 6.1).
      Layout follows the "Plugin UI" design (Figma file vVJzXGPhbz2Zb5KXwuJfse, node 39:2602): a 960 × 880 window that can be resized,
-     with each color's palette shown next to it. A bar at the top holds three tabs: Edit, Generate and Export.
+     with each color's palette shown next to it. The side bar holds four tabs: Edit, Generate, Components and Export.
      A file with no tokens opens on the landing page. The window is light or dark, by the switch in the top bar;
      each appearance card always shows its real colors. -->
 <meta charset="utf-8">
@@ -26,7 +26,7 @@
     --action-bg: #ffffff; /* color/bg/action: buttons and the selected tab */
     --on-action: #ffffff; /* color/text/inverse: text on the main button and the slider thumb */
     --track: #e1e3e6;     /* color/bg/neutral/soft: the slider's line */
-    --tab-track: #f9f9fa; /* color/elevation/surface/overlay/deep: behind the three tabs, and the theme tabs not selected */
+    --tab-track: #f9f9fa; /* color/elevation/surface/overlay/deep: behind the four tabs, and the theme tabs not selected */
     --glow: #e2e5ff;      /* the center of the soft light behind the logo on the landing page */
     --border: rgba(0, 0, 0, 0.16);         /* color/border/default */
     --brand-line: rgba(85, 58, 223, 0.36); /* color/border/brand/default: "Add …" sections */
@@ -533,6 +533,29 @@
   #tabExport .panel.export .panel-title .name { font-size: 20px; line-height: 32px; font-weight: 700; }
   #tabExport .check-row, #tabExport .check-row:has(input:checked) { font-weight: 400; } /* the design keeps the label regular */
   #exportResult .panel { border-radius: 20px; }
+  /* ---------- Components tab: the list, the look options, then the status and the button ---------- */
+  #tabComponents .comp-body { display: flex; flex-direction: column; gap: 32px; }
+  #tabComponents .choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 24px; padding: 0 16px; }
+  #tabComponents h2 { margin: 0; font: 700 16px/20px var(--sans); }
+  #tabComponents .choice-col { width: auto; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  #tabComponents .choice-list { display: flex; flex-direction: column; gap: 4px; }
+  #tabComponents .look { display: flex; flex-wrap: wrap; gap: 16px 32px; padding: 0 16px; }
+  #tabComponents .look fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+  #tabComponents .look legend { padding: 0; margin-bottom: 8px; font: 600 14px/20px var(--sans); }
+  #tabComponents .segments { display: flex; gap: 4px; }
+  /* One option value: a small pill, purple when it is the chosen one. */
+  .segment { position: relative; display: flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 512px; background: var(--action-bg);
+    box-shadow: var(--line), var(--convex); font: 600 14px/20px var(--sans); cursor: pointer; }
+  .segment:hover { background: var(--btn-hover); }
+  .segment:has(input:checked) { background: var(--selected-soft); box-shadow: inset 0 0 0 0.5px var(--selected-line), var(--convex); color: var(--accent); }
+  .segment:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .segment:has(input:disabled) { cursor: default; opacity: 0.6; }
+  .segment input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: inherit; }
+  #tabComponents .action-row { padding: 0 24px; margin-bottom: 0; }
+  #tabComponents .problems { margin: 0; padding: 0 24px 0 40px; font: 14px/20px var(--sans); color: var(--error); }
+  #tabComponents .problems .note { color: var(--text-bold); }
+  .comp-locked { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 48px 24px; text-align: center; }
+  .comp-locked p { margin: 0; font: 16px/24px var(--sans); color: var(--text-bold); }
   #tabGenerate .report-card:has(.report-head[aria-expanded="true"]) { flex: 1; } /* open, it fills the rest of the box */
 </style>
 
@@ -543,6 +566,7 @@
     <div class="nav-tabs" role="tablist" aria-label="Pages" aria-orientation="vertical">
       <button type="button" role="tab" data-tab="edit" class="on" aria-selected="true" aria-label="Edit" title="Edit"><span class="icon i24" data-icon="edit"></span></button>
       <button type="button" role="tab" data-tab="generate" aria-selected="false" aria-label="Generate" title="Generate"><span class="icon i24" data-icon="wand"></span></button>
+      <button type="button" role="tab" data-tab="components" aria-selected="false" aria-label="Components" title="Components"><span class="icon i24" data-icon="nearby"></span></button>
       <button type="button" role="tab" data-tab="export" aria-selected="false" aria-label="Export" title="Export"><span class="icon i24" data-icon="openInNew"></span></button>
     </div>
   </div>
@@ -647,6 +671,32 @@
         <textarea id="output" readonly aria-label="JSON output"></textarea>
       </div>
     </div>
+  </div>
+</section>
+</div>
+
+<!-- Components tab: makes Figma components from the tokens in the file (spec section 6.1.5). The script fills the list and
+     the options from tokens.json. Until the file has tokens, only the message shows. -->
+<div id="tabComponents" class="hidden">
+<section class="box" aria-labelledby="componentsTitle">
+  <h1 class="box-title" id="componentsTitle">Components</h1>
+  <div class="comp-locked" id="compLocked">
+    <h2>Generate your foundation tokens first</h2>
+    <p>Components are built with them, so they need to be in this file.</p>
+    <button type="button" class="pill primary" id="goGenerate">Go to Generate</button>
+  </div>
+  <div class="comp-body hidden" id="compBody">
+    <div class="choices" id="compList"></div>
+    <div class="look" id="compLook" role="group" aria-label="Look"></div>
+    <div class="action-row">
+      <div class="status-line" id="compStatus" role="status"><span id="compStatusIcon"></span><span id="compStatusText"></span></div>
+      <div class="group">
+        <button type="button" class="pill text-only" id="compAll">Select all</button>
+        <button type="button" class="pill text-only primary" id="compCreate">Generate components</button>
+      </div>
+    </div>
+    <ul class="problems hidden" id="compProblems"></ul>
+    <p class="redraw-note">Each component has its own page, such as "❖ Buttons". Generating again updates them, and your instances stay linked. A component you made yourself is never changed or doubled.</p>
   </div>
 </section>
 </div>
@@ -855,6 +905,7 @@
 <path id="vector" d="M7.75 9.84167C7.67222 9.81389 7.6 9.76667 7.53333 9.7L4.46667 6.63333C4.34444 6.51111 4.28333 6.35556 4.28333 6.16667C4.28333 5.97778 4.34444 5.82222 4.46667 5.7C4.58889 5.57778 4.74444 5.51667 4.93333 5.51667C5.12222 5.51667 5.27778 5.57778 5.4 5.7L8 8.3L10.6 5.7C10.7222 5.57778 10.8778 5.51667 11.0667 5.51667C11.2556 5.51667 11.4111 5.57778 11.5333 5.7C11.6556 5.82222 11.7167 5.97778 11.7167 6.16667C11.7167 6.35556 11.6556 6.51111 11.5333 6.63333L8.46667 9.7C8.4 9.76667 8.32778 9.81389 8.25 9.84167C8.17222 9.86944 8.08889 9.88333 8 9.88333C7.91111 9.88333 7.82778 9.86944 7.75 9.84167Z" fill="#2F2F38"/>
 </g>
 </svg>`,
+    nearby: `<svg style="display: block;" width="24" height="24" viewBox="-2.05 -2.05 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M9.25 13.65L6.25 10.65C6.05 10.45 5.95 10.2167 5.95 9.95C5.95 9.68333 6.05 9.45 6.25 9.25L9.25 6.25C9.45 6.05 9.68333 5.95 9.95 5.95C10.2167 5.95 10.45 6.05 10.65 6.25L13.65 9.25C13.85 9.45 13.95 9.68333 13.95 9.95C13.95 10.2167 13.85 10.45 13.65 10.65L10.65 13.65C10.45 13.85 10.2167 13.95 9.95 13.95C9.68333 13.95 9.45 13.85 9.25 13.65ZM11.35 19.325C11.1667 19.5083 10.95 19.65 10.7 19.75C10.45 19.85 10.2 19.9 9.95 19.9C9.7 19.9 9.45 19.85 9.2 19.75C8.95 19.65 8.73333 19.5083 8.55 19.325L0.575 11.35C0.391667 11.1667 0.25 10.95 0.15 10.7C0.05 10.45 0 10.2 0 9.95C0 9.7 0.05 9.45 0.15 9.2C0.25 8.95 0.391667 8.73333 0.575 8.55L8.525 0.6C8.725 0.4 8.94583 0.25 9.1875 0.15C9.42917 0.05 9.68333 0 9.95 0C10.2167 0 10.4708 0.05 10.7125 0.15C10.9542 0.25 11.175 0.4 11.375 0.6L19.325 8.55C19.5083 8.73333 19.65 8.95 19.75 9.2C19.85 9.45 19.9 9.7 19.9 9.95C19.9 10.2 19.85 10.45 19.75 10.7C19.65 10.95 19.5083 11.1667 19.325 11.35L11.35 19.325ZM9.95 17.15L17.15 9.95L9.95 2.75L2.75 9.95L9.95 17.15Z" fill="#1C1B1F"/></svg>`,
     openInNew: `<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
 <g id="open_in_new">
 <path id="vector" d="M4.16667 17.5C3.70833 17.5 3.31597 17.3368 2.98958 17.0104C2.66319 16.684 2.5 16.2917 2.5 15.8333V4.16667C2.5 3.70833 2.66319 3.31597 2.98958 2.98958C3.31597 2.66319 3.70833 2.5 4.16667 2.5H9.16667C9.40278 2.5 9.60069 2.57986 9.76042 2.73958C9.92014 2.89931 10 3.09722 10 3.33333C10 3.56944 9.92014 3.76736 9.76042 3.92708C9.60069 4.08681 9.40278 4.16667 9.16667 4.16667H4.16667V15.8333H15.8333V10.8333C15.8333 10.5972 15.9132 10.3993 16.0729 10.2396C16.2326 10.0799 16.4306 10 16.6667 10C16.9028 10 17.1007 10.0799 17.2604 10.2396C17.4201 10.3993 17.5 10.5972 17.5 10.8333V15.8333C17.5 16.2917 17.3368 16.684 17.0104 17.0104C16.684 17.3368 16.2917 17.5 15.8333 17.5H4.16667ZM15.8333 5.33333L8.66667 12.5C8.51389 12.6528 8.31944 12.7292 8.08333 12.7292C7.84722 12.7292 7.65278 12.6528 7.5 12.5C7.34722 12.3472 7.27083 12.1528 7.27083 11.9167C7.27083 11.6806 7.34722 11.4861 7.5 11.3333L14.6667 4.16667H12.5C12.2639 4.16667 12.066 4.08681 11.9062 3.92708C11.7465 3.76736 11.6667 3.56944 11.6667 3.33333C11.6667 3.09722 11.7465 2.89931 11.9062 2.73958C12.066 2.57986 12.2639 2.5 12.5 2.5H16.6667C16.9028 2.5 17.1007 2.57986 17.2604 2.73958C17.4201 2.89931 17.5 3.09722 17.5 3.33333V7.5C17.5 7.73611 17.4201 7.93403 17.2604 8.09375C17.1007 8.25347 16.9028 8.33333 16.6667 8.33333C16.4306 8.33333 16.2326 8.25347 16.0729 8.09375C15.9132 7.93403 15.8333 7.73611 15.8333 7.5V5.33333Z" fill="#553ADF"/>
@@ -2040,7 +2091,7 @@
   });
 
   // ---------- Tabs ----------
-  const TAB_PAGES = { edit: "tabEdit", generate: "tabGenerate", export: "tabExport" };
+  const TAB_PAGES = { edit: "tabEdit", generate: "tabGenerate", components: "tabComponents", export: "tabExport" };
   let currentTab = "edit";
   const tabScroll = {}; // where each tab was scrolled to, so coming back finds the same place
   function showTab(name) {
@@ -2084,12 +2135,18 @@
     document.getElementById("tables").disabled = value;
     // The choices are locked while something runs, so the result always matches what is ticked.
     for (const cb of document.querySelectorAll(".choose-collection, .choose-platform")) cb.disabled = value;
+    for (const input of document.querySelectorAll("#compList input, #compLook input")) input.disabled = value;
+    document.getElementById("compAll").disabled = value;
+    document.getElementById("compCreate").disabled = value || !compBoxes().some((b) => b.checked);
   }
   // A file with tokens is updated, and can redraw its tables. A file with none has nothing to redraw from.
   function showTokenButtons() {
     document.getElementById("create").textContent = hasTokens ? "Update tokens" : "Generate tokens";
     document.getElementById("tables").classList.toggle("hidden", !hasTokens);
     document.getElementById("redrawNote").classList.toggle("hidden", !hasTokens);
+    // Components are built with the tokens, so their page waits for them.
+    document.getElementById("compLocked").classList.toggle("hidden", hasTokens);
+    document.getElementById("compBody").classList.toggle("hidden", !hasTokens);
   }
   function openReport(open) {
     document.getElementById("reportToggle").setAttribute("aria-expanded", String(open));
@@ -2115,6 +2172,56 @@
     setBusy(true);
     setStatus("Updating color tables...");
     parent.postMessage({ pluginMessage: { type: "tables" } }, "*");
+  };
+
+  // ---------- Components tab ----------
+  const COMP_OPTIONS = ["effects", "strokes", "size", "tabs", "platform"];
+  const compBoxes = () => [...document.querySelectorAll("#compList input")];
+  function setCompStatus(text, tone = "") {
+    document.getElementById("compStatus").className = `status-line ${tone}`;
+    document.getElementById("compStatusIcon").innerHTML = statusIcons[tone] ? cardIcon(statusIcons[tone], 24) : "";
+    document.getElementById("compStatusText").textContent = text;
+  }
+  // Problems are red. A component that was skipped, because the file has one, is only a note.
+  function showCompProblems(list, notes = []) {
+    const el = document.getElementById("compProblems");
+    el.innerHTML = list.map((p) => `<li>${esc(p)}</li>`).join("") + notes.map((p) => `<li class="note">${esc(p)}</li>`).join("");
+    el.classList.toggle("hidden", list.length + notes.length === 0);
+  }
+  // The number chosen, and the buttons that depend on it.
+  function showCompCount() {
+    const boxes = compBoxes(), n = boxes.filter((b) => b.checked).length;
+    setCompStatus(`${n} of ${boxes.length} selected`);
+    document.getElementById("compAll").textContent = n === boxes.length ? "Clear all" : "Select all";
+    document.getElementById("compCreate").disabled = busy || n === 0;
+  }
+  // The list and the options come from tokens.json; the choices are the ones this file saved.
+  function buildComponentsPage(components, choices) {
+    document.getElementById("compList").innerHTML = components.groups.map((g, i) => `
+      <div class="choice-col" role="group" aria-labelledby="compGroup${i}"><h2 id="compGroup${i}">${esc(g.name)}</h2><div class="choice-list">${g.components.map((name) =>
+        `<label class="check-item"><input type="checkbox" class="cb" value="${esc(name)}"${choices.components.includes(name) ? " checked" : ""}><span>${esc(name)}</span></label>`).join("")}</div></div>`).join("");
+    document.getElementById("compLook").innerHTML = COMP_OPTIONS.map((key) => {
+      const o = components.options[key];
+      return `<fieldset><legend>${esc(o.label)}</legend><div class="segments">${Object.entries(o.values).map(([value, label]) =>
+        `<label class="segment"><input type="radio" name="comp-${key}" value="${value}"${choices[key] === value ? " checked" : ""}><span>${esc(label)}</span></label>`).join("")}</div></fieldset>`;
+    }).join("");
+    showCompCount();
+  }
+  document.getElementById("compList").onchange = () => { showCompProblems([]); showCompCount(); };
+  document.getElementById("compAll").onclick = () => {
+    const boxes = compBoxes(), on = boxes.some((b) => !b.checked);
+    for (const b of boxes) b.checked = on;
+    showCompProblems([]);
+    showCompCount();
+  };
+  document.getElementById("goGenerate").onclick = () => showTab("generate");
+  document.getElementById("compCreate").onclick = () => {
+    const choices = { components: compBoxes().filter((b) => b.checked).map((b) => b.value) };
+    for (const key of COMP_OPTIONS) choices[key] = document.querySelector(`input[name="comp-${key}"]:checked`).value;
+    setBusy(true);
+    showCompProblems([]);
+    setCompStatus("Generating components...");
+    parent.postMessage({ pluginMessage: { type: "components", choices } }, "*");
   };
 
   // ---------- Developer export ----------
@@ -2263,6 +2370,7 @@
       CUSTOM_THEME_NAME = msg.ui?.customThemeName || CUSTOM_THEME_NAME;
       CUSTOM_APPEARANCE_NAME = msg.ui?.customAppearanceName || CUSTOM_APPEARANCE_NAME;
       fillInputs(msg.inputs);
+      if (msg.ui?.components) buildComponentsPage(msg.ui.components, msg.componentChoices);
       hasTokens = !!msg.hasTokens;
       showTokenButtons();
       document.getElementById("landing").classList.toggle("hidden", hasTokens);
@@ -2275,12 +2383,24 @@
         const status = document.getElementById("exportStatus");
         status.textContent = "Figma error: " + msg.message;
         status.className = "result-status error";
+      } else if (msg.action === "components") {
+        setBusy(false);
+        setCompStatus("Figma error: " + msg.message, "error");
       } else {
         setBusy(false);
         document.getElementById("actionRow").classList.remove("hidden");
         if (msg.action === "run") document.getElementById("create").classList.remove("hidden");
         setStatus("Figma error: " + msg.message, "error");
       }
+    }
+    if (msg.type === "components-result") {
+      setBusy(false);
+      showCompProblems(msg.problems, msg.skipped);
+      const made = [msg.created && `${msg.created} created`, msg.updated && `${msg.updated} updated`].filter(Boolean).join(", ");
+      if (!made && !msg.problems.length) setCompStatus("Nothing new was made. Your file already has these components.");
+      else if (!made) setCompStatus("Nothing was made.", "error");
+      else if (msg.problems.length) setCompStatus(`Done, with ${msg.problems.length} problem(s). ${made}.`, "error");
+      else setCompStatus(`Done. ${made} on ${msg.pages.length === 1 ? `the page "${msg.pages[0]}"` : `${msg.pages.length} pages`}.`, "ok");
     }
     if (msg.type === "export-result") {
       const themes = Object.keys(msg.data.themes);

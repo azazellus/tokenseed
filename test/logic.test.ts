@@ -12,6 +12,7 @@ import { appearanceRenames, themeRenames, buildPlan, namePalettes, themeModeName
 import type { Inputs, Plan, ThemeInput } from "../src/foundations.ts";
 import { buildTables } from "../src/tables.ts";
 import { buildShowcase, showcaseVariables } from "../src/showcase.ts";
+import { allLayers, alreadyThere, buildComponents, componentNames, figmaName, ICONS, layerVariables, readChoices, variantName } from "../src/components.ts";
 import { buildTextStyles, buildTextStyleTables, findOrphanTextStyles, shortNumber } from "../src/text-styles.ts";
 import { appearancePreviews, brandStar } from "../src/previews.ts";
 import { addMissingModes, nameModes } from "../src/modes-figma.ts";
@@ -1965,6 +1966,153 @@ assert.ok(checksOf({ numberOfThemes: 1, themes: [{ ...themeA, custom: { action: 
   nameModes(old, swap.modes);
   assert.deepEqual(old.modes.map((m: any) => m.name), ["Z", "A"]);
   assert.equal(JSON.parse(old.data).k1, oldId);
+}
+
+// Components (section 6.1.5): made only from the variables and text styles the plugin makes.
+{
+  const make = (raw: object = {}, inputs: Inputs = { numberOfThemes: 1, themes: [themeA] }, styleFilter: (n: string) => boolean = () => true) => {
+    const plan = buildPlan(spec, inputs);
+    const variables = plan.variables.filter((v) => v.collection === "Theme" || v.collection === "Appearance").map((v) => v.name);
+    const textStyles = buildTextStyles(spec, plan).styles.map((s) => s.name).filter(styleFilter);
+    return { variables: new Set(variables), textStyles: new Set(textStyles), made: buildComponents(spec, readChoices(spec, raw), { variables, textStyles }) };
+  };
+  // Every component, the parts made for another one, and the icons have exactly one page to go on.
+  {
+    const listed = spec.components.pages.flatMap((p: { components: string[] }) => p.components);
+    const sets = make().made.sets.map((s) => s.name);
+    assert.deepEqual([...listed].sort(), [...sets, "Icon"].sort());
+    const names = spec.components.pages.map((p: { name: string }) => p.name);
+    assert.equal(new Set(names).size, names.length);
+  }
+  // A component the user already has is not made a second time.
+  {
+    const all = make().made.sets.map((s) => s.name);
+    const skip = (...theirs: string[]) => [...alreadyThere(spec, all, theirs).keys()].sort();
+    assert.deepEqual(skip(), []);
+    assert.deepEqual(skip("Button"), ["Button"]); // and Icon button is still made
+    assert.deepEqual(skip("IconButton", "InputField", "radio"), ["Icon button", "Input field", "Radio button"]);
+    assert.deepEqual(skip("Tab"), ["Tab", "Tabs"]); // a part and its component go together
+    assert.deepEqual(skip("TabFolder", "CheckboxItem", "Card title"), []); // only the whole name counts
+  }
+  const set = (r: ReturnType<typeof make>, name: string) => r.made.sets.find((s) => s.name === name)!;
+  // Every combination of options and platforms makes every component, with nothing missing.
+  for (const platform of ["android", "ios", "web"]) for (const effects of ["on", "off"]) for (const strokes of ["thin", "regular"])
+    for (const size of ["compact", "comfortable"]) for (const tabs of ["segmented", "underline"]) {
+      const r = make({ platform, effects, strokes, size, tabs });
+      assert.deepEqual(r.made.problems, []);
+      assert.deepEqual(r.made.sets.map((s) => s.name).filter((n) => !["Menu item", "Tab"].includes(n)), componentNames(spec));
+      const effectNames = new Set(r.made.effectStyles.map((e) => e.name));
+      assert.equal(effectNames.size, effects === "on" ? 4 : 0);
+      for (const s of r.made.sets) {
+        assert.equal(new Set(s.variants.map((v) => variantName(v.props))).size, s.variants.length, s.name);
+        // Every variant has the same properties, so Figma can combine them.
+        assert.equal(new Set(s.variants.map((v) => Object.keys(v.props).join())).size, 1, s.name);
+        for (const v of s.variants) {
+          for (const n of layerVariables(v.root)) assert.ok(r.variables.has(n), `${s.name}: ${n}`);
+          for (const l of allLayers(v.root)) {
+            if (l.kind === "text") assert.ok(r.textStyles.has(l.style) && l.style.startsWith(platform + "/"), l.style);
+            if (l.kind === "icon") assert.ok(l.icon in ICONS && r.made.icons.includes(l.icon));
+            if (l.kind === "frame" && l.effect) assert.ok(effectNames.has(l.effect));
+            if ("shownBy" in l && l.shownBy) assert.ok(l.shownBy in s.toggles, l.shownBy);
+            if (l.kind === "frame" && l.border) assert.ok(l.border.startsWith("color/border/"), `${s.name}: ${l.border}`); // strokes use border tokens
+          }
+        }
+      }
+      for (const e of r.made.effectStyles) for (const l of e.layers) assert.ok(r.variables.has(l.color));
+    }
+  const all = make();
+  assert.equal(set(all, "Button").variants.length, 90);
+  assert.equal(set(all, "Icon button").variants.length, 90);
+  // Fields have one size, and State, Filled and Error in every combination but Error with Disabled.
+  assert.equal(set(all, "Input field").variants.length, 28);
+  assert.equal(set(all, "Select").variants.length, 14);
+  assert.equal(set(all, "Text area").variants.length, 14);
+  {
+    const input = set(all, "Input field").variants;
+    const one = (r: ReturnType<typeof make>, position: string, State: string) => set(r, "Input field").variants.find((v) => v.props["Label position"] === position && v.props.State === State && v.props.Filled === "Off" && v.props.Error === "Off")!;
+    const box = (v: (typeof input)[number]) => allLayers(v.root).find((l) => l.name === "Field") as { minHeight: number; padH: string; children: { name: string; style: string }[] };
+    assert.deepEqual([box(one(all, "Outside", "Default")).minHeight, box(one(all, "Inside", "Default")).minHeight], [32, 52]);
+    const big = make({ size: "comfortable" });
+    assert.deepEqual([box(one(big, "Outside", "Default")).minHeight, box(one(big, "Inside", "Default")).minHeight], [36, 52]);
+    for (const v of input.filter((x) => x.props["Label position"] === "Inside")) {
+      const focus = v.props.State === "Focus", raised = focus || v.props.Filled === "On";
+      // The label shrinks and moves above the value or the cursor; in an empty field at rest it is alone.
+      assert.deepEqual(box(v).children.map((l) => [l.name, l.style]),
+        raised ? [["Label", "web/caption"], focus ? ["Typed", undefined] : ["Value", "web/body/medium"]] : [["Label", "web/body/medium"]]);
+      // The helper text starts where the label starts.
+      assert.equal((allLayers(v.root).find((l) => l.name === "Helper line") as { padH: string }).padH, box(v).padH);
+    }
+    // In Focus the cursor is before the placeholder, or after the value. A select has none.
+    for (const name of ["Input field", "Text area", "Select"]) for (const v of set(all, name).variants) {
+      const { State, Filled, Error } = v.props, layers = allLayers(v.root);
+      assert.ok(!(State === "Disabled" && Error === "On"));
+      const row = layers.find((l) => l.name === "Typed");
+      assert.equal(!!row, State === "Focus" && name !== "Select", `${name}: ${variantName(v.props)}`);
+      if (row?.kind === "frame") assert.deepEqual(row.children.map((l) => l.name), Filled === "On" ? ["Value", "Cursor"] : v.props["Label position"] === "Inside" ? ["Cursor"] : ["Cursor", "Value"]);
+      // An error stays visible in Focus, with the thick border.
+      const field = layers.find((l) => l.name === "Field") as { border: string; borderWidth: string };
+      if (Error === "On") assert.equal(field.border, "color/border/danger/strong");
+      assert.equal(field.borderWidth, State === "Focus" ? "size/border/lg" : "size/border/sm");
+    }
+    // Every state of an earlier version becomes a variant that exists.
+    for (const name of ["Input field", "Text area", "Select"]) {
+      const s = set(all, name), names = s.variants.map((v) => variantName(v.props));
+      for (const State of ["Default", "Hover", "Focus", "Typing", "Filled", "Error", "Disabled"]) {
+        const now = { ...s.added, State, ...s.states![State] };
+        assert.ok(names.includes(variantName(now)), `${name}: ${State}`);
+      }
+    }
+    // A click goes to a variant that exists.
+    const names = new Set(input.map((v) => variantName(v.props)));
+    const clicks = set(all, "Input field").clicks!;
+    assert.equal(clicks.length, 8);
+    for (const k of clicks) assert.ok(names.has(variantName(k.from)) && names.has(variantName(k.to)));
+    // A property has another name than the texts and switches, because Figma shows them in one list.
+    for (const s of all.made.sets) {
+      const others = new Set([...Object.keys(s.toggles), ...s.variants.flatMap((v) => allLayers(v.root)).flatMap((l) => (l.kind === "text" && l.prop ? [l.prop] : l.kind === "icon" && l.swap ? [l.swap] : []))]);
+      for (const k of Object.keys(s.variants[0].props)) assert.ok(!others.has(k), `${s.name}: ${k}`);
+    }
+  }
+  // A property added later says which of its values the older variants stand for.
+  for (const s of all.made.sets) for (const [k, v] of Object.entries(s.added ?? {})) assert.ok(s.variants.some((x) => x.props[k] === v), `${s.name}: ${k}=${v}`);
+  for (const s of all.made.sets) for (const k of Object.keys(s.retired ?? {})) assert.ok(!(k in s.variants[0].props), `${s.name}: ${k}`);
+  // Names in Figma are in PascalCase, and no two components share one.
+  assert.deepEqual(["Button", "Icon button", "Menu item", "Icon/chevron-down"].map(figmaName), ["Button", "IconButton", "MenuItem", "Icon/ChevronDown"]);
+  assert.equal(new Set(all.made.sets.map((s) => figmaName(s.name))).size, all.made.sets.length);
+  // Every control that can be focused shows it.
+  for (const name of ["Button", "Icon button", "Input field", "Text area", "Select", "Checkbox", "Radio button", "Switch", "Menu item", "Tab"]) {
+    const focus = set(all, name).variants.filter((v) => v.props.State === "Focus" && v.props.Error !== "On");
+    assert.ok(focus.length > 0 && focus.every((v) => layerVariables(v.root).includes("color/border/focus")), name);
+  }
+  // Primary and secondary buttons have the default stroke, 0.5px when strokes are thin. Ghost and disabled ones have none.
+  for (const name of ["Button", "Icon button"]) for (const v of set(all, name).variants) {
+    const stroked = v.props.Hierarchy !== "Ghost" && v.props.State !== "Disabled";
+    assert.deepEqual([v.root.border, v.root.borderWidth], stroked ? ["color/border/default", "size/border/sm"] : [undefined, undefined], variantName(v.props));
+  }
+  // A selected switch, checkbox and radio button have the default border.
+  for (const name of ["Switch", "Checkbox", "Radio button"]) {
+    const on = set(all, name).variants.find((v) => v.props.Selected === "On" && v.props.State === "Default")!;
+    assert.equal((on.root.children[0] as { border: string }).border, "color/border/default", name);
+  }
+  // A tag has a stroke in its own role's color, and the raised effect.
+  assert.deepEqual(set(all, "Tag").variants.map((v) => [v.root.border, v.root.borderWidth, v.root.effect]),
+    ["default", "success/default", "warning/default", "danger/default", "info/default"].map((b) => [`color/border/${b}`, "size/border/sm", "shadow/convex"]));
+  // Each message type has its own icon.
+  assert.deepEqual(set(all, "Message").variants.map((v) => (v.root.children[0] as { icon: string }).icon), ["success", "warning", "danger", "info"]);
+  // Danger turned off: its variants are left out, and the rest is made.
+  const noDanger = make({}, { numberOfThemes: 1, themes: [themeA], statusRoles: ["success", "warning", "info"] });
+  assert.equal(set(noDanger, "Message").variants.length, 3);
+  assert.ok(set(noDanger, "Button").variants.every((v) => v.props.Style === "Brand"));
+  assert.ok(!set(noDanger, "Menu").variants[0].root.children.some((l) => l.name === "Divider"));
+  // Without the chosen platform's text styles nothing is made, and the user is told.
+  const noWeb = make({}, undefined, (n) => !n.startsWith("web/"));
+  assert.equal(noWeb.made.sets.length, 0);
+  assert.match(noWeb.made.problems[0], /Web text styles are not all in the file/);
+  // Only what was chosen, with the parts it needs. Unknown saved values become the defaults.
+  assert.deepEqual(make({ components: ["Menu", "Nope"] }).made.sets.map((s) => s.name), ["Menu item", "Menu"]);
+  assert.equal(readChoices(spec, { size: "huge", tabs: "toString" }).size, "compact");
+  assert.equal(readChoices(spec, { size: "huge", tabs: "toString" }).tabs, "segmented");
+  assert.deepEqual(readChoices(spec, { components: [] }).components, []);
 }
 
 console.log("All logic tests passed.");

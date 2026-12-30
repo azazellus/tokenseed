@@ -20,6 +20,9 @@ import { buildTextStyles, findOrphanTextStyles } from "./text-styles.ts";
 import { writeTextStyles } from "./text-styles-figma.ts";
 import { drawTextStyleTables } from "./text-style-tables-figma.ts";
 import { drawShowcase } from "./showcase-figma.ts";
+import { readChoices } from "./components.ts";
+import type { ComponentChoices } from "./components.ts";
+import { writeComponents } from "./components-figma.ts";
 import type { TextStyleSummary } from "./text-styles-figma.ts";
 import { buildColorMaps } from "./color-maps.ts";
 import { checkRenames, addMissingModes, nameModes, OUR_COLLECTIONS, findOrphanModes, matchModes } from "./modes-figma.ts";
@@ -34,6 +37,9 @@ type WriteSummary = { created: number; updated: number; unchanged: number; probl
 const FILE_INPUTS = "form-inputs";
 // Earlier versions kept one copy per user, in every file. It is only read now, for files they generated.
 const OLDER_STORAGE_KEY = "last-inputs";
+
+// What was last chosen on the Components page, saved in the file too (section 6.1.5).
+const FILE_COMPONENTS = "component-choices";
 
 // Light or dark window: this person's choice, in every file.
 const UI_MODE_KEY = "ui-mode";
@@ -93,8 +99,9 @@ async function settingsForThisFile(): Promise<{ inputs: Inputs | null; hasTokens
     firstThemeName: spec.collections.Theme.firstModeName, // default names
     customThemeName: spec.collections.Theme.customModeName,
     customAppearanceName: spec.inputs.extraAppearances.defaultName,
+    components: { groups: spec.components.groups, options: spec.components.options }, // the Components page
   };
-  figma.ui.postMessage({ type: "saved-inputs", inputs: saved ?? null, hasTokens, fonts: await loadFontStyles(), ui });
+  figma.ui.postMessage({ type: "saved-inputs", inputs: saved ?? null, hasTokens, componentChoices: savedComponentChoices(), fonts: await loadFontStyles(), ui });
 })().catch((e) => {
   // The window stays hidden until these settings arrive, so without them there is nothing to show.
   figma.closePlugin(`Tokenseed could not read this file: ${e instanceof Error ? e.message : String(e)}`);
@@ -102,7 +109,7 @@ async function settingsForThisFile(): Promise<{ inputs: Inputs | null; hasTokens
 
 figma.ui.onmessage = async (msg: {
   type: string; inputs: Inputs; write: boolean; options: ExportChoice; mode: string; width: number; height: number;
-  id: string; fontFamily: string; titleFontFamily: string;
+  id: string; fontFamily: string; titleFontFamily: string; choices: ComponentChoices;
 }) => {
   // While the resize handle is dragged, the window follows it. The size is remembered when it is released.
   if (msg.type === "resize" || msg.type === "resize-end") {
@@ -114,6 +121,7 @@ figma.ui.onmessage = async (msg: {
   if (msg.type === "ui-mode") return figma.clientStorage.setAsync(UI_MODE_KEY, msg.mode);
   if (msg.type === "tables") return updateTablesOnly();
   if (msg.type === "export") return exportTokens(msg.options);
+  if (msg.type === "components") return makeComponents(msg.choices);
   if (msg.type === "names") return previewNames(msg.inputs);
   if (msg.type === "font-preview") {
     // The id goes back with the answer, so the window knows which theme and which choice it belongs to.
@@ -227,7 +235,7 @@ figma.ui.onmessage = async (msg: {
 };
 
 // Tells the window that an action failed, and which one, so the message appears next to its own buttons.
-function sendFailure(action: "run" | "tables" | "export", e: unknown): void {
+function sendFailure(action: "run" | "tables" | "export" | "components", e: unknown): void {
   figma.ui.postMessage({ type: "failure", action, message: e instanceof Error ? e.message : String(e) });
 }
 
@@ -311,6 +319,31 @@ async function updateTablesOnly(): Promise<void> {
     figma.notify("Tables updated.");
   } catch (e) {
     sendFailure("tables", e);
+  }
+}
+
+// The Components page's saved choices, made safe. With none saved: every component, and the default look.
+function savedComponentChoices(): ComponentChoices {
+  try {
+    return readChoices(spec, JSON.parse(figma.root.getPluginData(FILE_COMPONENTS) || "null"));
+  } catch {
+    return readChoices(spec, null); // saved text that cannot be read
+  }
+}
+
+// "Generate components": makes or updates the chosen Figma components (section 6.1.5) from the variables and
+// text styles in the file. It changes neither of them.
+async function makeComponents(raw: ComponentChoices): Promise<void> {
+  try {
+    const choices = readChoices(spec, raw);
+    const result = await writeComponents(spec, choices);
+    if (result.created + result.updated > 0) {
+      figma.root.setPluginData(FILE_COMPONENTS, JSON.stringify(choices));
+      figma.notify(`Components: ${result.created} created, ${result.updated} updated.`);
+    }
+    figma.ui.postMessage({ type: "components-result", ...result });
+  } catch (e) {
+    sendFailure("components", e);
   }
 }
 
