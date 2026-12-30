@@ -88,6 +88,7 @@ async function settingsForThisFile(): Promise<{ inputs: Inputs | null; hasTokens
     lightFillDefault: spec.inputs.lightTextFillStep.default,
     darkFillDefault: spec.inputs.darkTextFillStep.default,
     steps: [...spec.primitives.steps].sort((a, b) => a - b), // palette steps, lightest first
+    hueShift: spec.primitives.hueShift, // where the hue knobs start, and how far they go
     maxThemes: spec.inputs.numberOfThemes.maximum,
     firstThemeName: spec.collections.Theme.firstModeName, // default names
     customThemeName: spec.collections.Theme.customModeName,
@@ -252,12 +253,12 @@ function previewNames(inputs: Inputs): void {
       const hexes = steps.map((s) => (p ? p.steps[s].hex : gray[String(s)]));
       // The star on the step that holds the brand HEX. A color with no hue (Gray palette) gets none.
       const star = p ? brandStar(p.anchor, Object.fromEntries(steps.map((s, i) => [s, hexes[i]]))) : null;
-      return { theme: c.theme, role: c.role, hexes, star };
+      return { theme: c.theme, role: c.role, hexes, star, hasHue: !!p }; // hasHue: false has nothing for the hue shift to move
     });
     // Each theme's neutral: Color/Gray, or its tinted neutral (section 1.1.9).
     for (let i = 0; i < (inputs.themes ?? []).length; i++) {
       const neutral = naming.neutralStepsOf(i);
-      palettes.push({ theme: i, role: "neutral", hexes: steps.map((s) => neutral[s]), star: null });
+      palettes.push({ theme: i, role: "neutral", hexes: steps.map((s) => neutral[s]), star: null, hasHue: false });
     }
     // The real colors of each appearance card, from the first theme. A brand with no hue uses Gray.
     const brandName = naming.paletteOf(0, "brand");

@@ -462,8 +462,26 @@
   .label-col .label { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .color-row .palette { height: 48px; border-radius: 8px; }
   .palette > span { position: relative; flex: 1 0 0; min-width: 0; padding: 6px; display: block; font: 500 14px/20px var(--sans); overflow: hidden; white-space: nowrap; }
-  .palette .star { position: absolute; top: 8px; right: 6px; }
+  .palette .star { position: absolute; top: 9px; right: 3px; width: 14px; height: 14px; }
   .similar-note { padding-left: 116px; }
+  /* Hue shift: a round button at the end of each palette (the neutral row keeps its place empty), and the curve below. */
+  .hue-toggle { flex-shrink: 0; }
+  div.hue-toggle { width: 24px; }
+  .hue-toggle[aria-pressed="true"] { background: var(--action); }
+  .hue-toggle[aria-pressed="true"] .icon.tinted { background: var(--on-action); }
+  .hue-toggle:disabled { opacity: 0.4; cursor: default; }
+  .hue-toggle:focus-visible, .hue-knob:focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
+  /* The curve is exactly as wide as the palette, so every knob sits under its step. */
+  .hue-curve { position: relative; flex: 0 0 calc(100% - 152px); margin-left: 116px; height: 136px; border-radius: 8px; background: var(--add-bg); box-shadow: var(--line), var(--concave); user-select: none; -webkit-user-select: none; }
+  .hue-curve svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .hue-curve line { stroke: var(--text-bold); stroke-opacity: 0.6; stroke-dasharray: 4 4; vector-effect: non-scaling-stroke; }
+  .hue-curve polyline { fill: none; stroke: var(--text-bold); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+  .hue-knob { position: absolute; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%; cursor: grab; touch-action: none;
+    box-shadow: inset 0 0 0 3px #ffffff, 0 0 0 0.5px rgba(0, 0, 0, 0.32), 0 1px 6px rgba(0, 0, 0, 0.24); }
+  .hue-knob::after { content: ""; position: absolute; inset: -8px; } /* easier to grab */
+  .hue-knob.dragging { cursor: grabbing; }
+  .hue-knob.locked { border-radius: 6px; cursor: default; } /* the brand color's own step */
+  .hue-tag { position: absolute; transform: translateX(-50%); font: 500 12px/16px var(--sans); color: var(--text-bold); white-space: nowrap; pointer-events: none; }
   .scheme-note { flex-basis: 100%; padding-left: 116px; font-size: 12px; line-height: 16px; color: var(--text-bold); }
   /* A custom color's name: plain text until Rename is pressed (or while a new one waits for its name). */
   .role-field { width: 104px; height: 20px; padding: 0 !important; border: 0; background: none; box-shadow: none; color: var(--text); font: 600 14px/20px var(--sans); outline: none; text-overflow: ellipsis; }
@@ -1392,6 +1410,7 @@
       const fields = colorFields(saved?.colors?.[role] ?? (role === "brand" ? EMPTY_COLOR : role === "neutral" ? NEUTRAL_DEFAULT : STATUS_DEFAULTS[role]));
       row.querySelector(".label-col").append(fields);
       row.append(paletteStrip());
+      setupHueShift(row, fields, role, saved?.colors?.[role]?.hueShift);
       panel.colors[role] = fields;
       paletteRows.append(row);
     }
@@ -1556,6 +1575,7 @@
     const fields = colorFields(value ?? EMPTY_COLOR);
     row.querySelector(".label-col").append(fields);
     row.append(paletteStrip());
+    setupHueShift(row, fields, null, value?.hueShift);
     panel.querySelector(".group.palettes .rows").append(row);
     showSchemeNotes();
   }
@@ -1593,6 +1613,14 @@
     clearTimeout(namesTimer);
     namesTimer = setTimeout(() => parent.postMessage({ pluginMessage: { type: "names", inputs: readInputs() } }, "*"), 150);
   }
+  // While a hue knob is dragged, the palette follows it: asks at most ten times a second, without waiting for a pause.
+  let soonTimer = null;
+  function askNamesSoon() {
+    soonTimer ??= setTimeout(() => {
+      soonTimer = null;
+      parent.postMessage({ pluginMessage: { type: "names", inputs: readInputs() } }, "*");
+    }, 100);
+  }
   themesBox.addEventListener("input", askNames);
   themesBox.addEventListener("change", askNames);
   new MutationObserver(askNames).observe(themesBox, { childList: true }); // a theme added or removed
@@ -1611,6 +1639,150 @@
     strip.setAttribute("aria-hidden", "true");
     return strip;
   }
+  // ---------- Hue shift ----------
+  // Every color but the neutral has a button that opens its hue curve (foundations-spec.md section 5.5): three knobs
+  // under the palette. Left and right choose a knob's step, up and down shift the hue there. While the button is on,
+  // the curve is part of the color ({ hex, hueShift }); turned off, the palette goes back to one hue, and the knobs
+  // are remembered for as long as the window is open.
+  // The numbers come from spec/tokens.json (primitives.hueShift), sent by the plugin when the window opens.
+  let HUE_SHIFT = { defaultSteps: [50, 500, 950], maxDegrees: 60 };
+  const HUE_SNAP = 3; // this close to the center line, a dragged knob snaps to no shift
+  const HUE_REACH = 26; // how far from the center a knob goes at the largest shift, as a percent of the curve's height
+  const degrees = (d) => `${d > 0 ? "+" : d < 0 ? "−" : ""}${Math.abs(d)}°`;
+  function setupHueShift(row, fields, role, saved) {
+    if (role === "neutral") { // no hue shift, but its palette stays as wide as the others
+      const space = document.createElement("div");
+      space.className = "hue-toggle";
+      row.append(space);
+      return;
+    }
+    const isBrand = role === "brand";
+    const last = STEPS.length - 1;
+    // The knobs, light to dark: i is the place of the step in the palette (0 is step 50), d the shift in degrees.
+    const knobs = (saved ?? HUE_SHIFT.defaultSteps.map((step) => ({ step, shift: 0 }))).map((p) => ({ i: STEPS.indexOf(p.step), d: p.shift }));
+    let on = !!saved;
+    let hexes = [];
+    let anchor = isBrand ? knobs[1].i : -1; // the brand color's step, once the plugin has said which one it is
+    // A brand's middle knob is its own step, and never moves. The others stay on their side of it, as src/palette.ts does.
+    const placed = () => (!isBrand ? knobs : [
+      { ...knobs[0], i: Math.min(knobs[0].i, anchor - 1) }, { i: anchor, d: 0 }, { ...knobs[2], i: Math.max(knobs[2].i, anchor + 1) },
+    ]);
+    const inside = (k) => k.i >= 0 && k.i <= last; // no room left on that side of the brand color
+
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "round hue-toggle";
+    button.innerHTML = cardIcon("tune", 16);
+    const box = document.createElement("div");
+    box.className = "hue-curve";
+    box.innerHTML = `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><line x1="0" x2="100" y1="50" y2="50"/><polyline/></svg>`;
+    const x = (i) => ((i + 0.5) / STEPS.length) * 100;
+    const y = (d) => 50 - (d / HUE_SHIFT.maxDegrees) * HUE_REACH;
+
+    // Moves a knob to a step and a shift, inside its limits: it cannot pass its neighbours.
+    const move = (n, i, d) => {
+      const now = placed();
+      const lo = n > 0 ? now[n - 1].i + 1 : 0;
+      const hi = n < 2 ? now[n + 1].i - 1 : last;
+      const next = { i: Math.max(lo, Math.min(hi, i)), d: Math.max(-HUE_SHIFT.maxDegrees, Math.min(HUE_SHIFT.maxDegrees, Math.round(d))) };
+      if (next.i === now[n].i && next.d === now[n].d) return;
+      knobs[n] = next;
+      draw();
+      askNamesSoon();
+    };
+    const parts = knobs.map((_, n) => {
+      const tag = document.createElement("div");
+      tag.className = "hue-tag";
+      const el = document.createElement("div");
+      const locked = isBrand && n === 1;
+      el.className = `hue-knob${locked ? " locked" : ""}`;
+      box.append(tag, el);
+      if (locked) { el.title = "The brand color never changes"; return { el, tag }; }
+      el.tabIndex = 0;
+      el.setAttribute("role", "slider");
+      el.setAttribute("aria-label", `Hue shift, ${["light", "middle", "dark"][n]} point`);
+      el.setAttribute("aria-valuemin", -HUE_SHIFT.maxDegrees);
+      el.setAttribute("aria-valuemax", HUE_SHIFT.maxDegrees);
+      // The drag is followed on the whole window, like the saturation slider's.
+      const onMove = (e) => {
+        const r = box.getBoundingClientRect();
+        const d = ((50 - ((e.clientY - r.top) / r.height) * 100) / HUE_REACH) * HUE_SHIFT.maxDegrees;
+        move(n, Math.floor(((e.clientX - r.left) / r.width) * STEPS.length), Math.abs(d) < HUE_SNAP ? 0 : d);
+        e.preventDefault();
+      };
+      const onUp = () => {
+        el.classList.remove("dragging");
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
+        window.removeEventListener("pointercancel", onUp);
+      };
+      el.addEventListener("pointerdown", (e) => {
+        if (e.button !== 0) return;
+        el.classList.add("dragging");
+        el.focus({ focusVisible: false });
+        window.addEventListener("pointermove", onMove);
+        window.addEventListener("pointerup", onUp);
+        window.addEventListener("pointercancel", onUp);
+        e.preventDefault(); // no text selection while dragging
+      });
+      el.addEventListener("keydown", (e) => {
+        const by = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key];
+        if (!by) return;
+        e.preventDefault();
+        const k = placed()[n];
+        move(n, k.i + by[0], k.d + by[1]);
+      });
+      return { el, tag };
+    });
+
+    function draw() {
+      const now = placed();
+      const shown = now.filter(inside);
+      box.querySelector("polyline").setAttribute("points",
+        [`0,${y(shown[0].d)}`, ...shown.map((k) => `${x(k.i)},${y(k.d)}`), `100,${y(shown[shown.length - 1].d)}`].join(" "));
+      parts.forEach(({ el, tag }, n) => {
+        const k = now[n];
+        for (const part of [el, tag]) part.classList.toggle("hidden", !inside(k));
+        if (!inside(k)) return;
+        el.style.left = `${x(k.i)}%`;
+        el.style.top = `${y(k.d)}%`;
+        el.style.backgroundColor = hexes[k.i] || "var(--track)";
+        const words = isBrand && n === 1 ? "brand" : degrees(k.d);
+        el.setAttribute("aria-valuenow", k.d);
+        el.setAttribute("aria-valuetext", `Step ${STEPS[k.i]}, ${words}`);
+        // The label sits on the outer side of the line, and never leaves the box.
+        tag.textContent = `${STEPS[k.i]}  ${words}`;
+        tag.style.left = `clamp(36px, ${x(k.i)}%, calc(100% - 36px))`;
+        tag.style.top = `calc(${y(k.d)}% + ${k.d > 0 ? -30 : 14}px)`;
+      });
+    }
+    function show() {
+      button.setAttribute("aria-pressed", on);
+      const words = button.disabled ? "This color has no hue to shift" : "Hue shift";
+      button.title = words;
+      button.setAttribute("aria-label", words);
+      box.classList.toggle("hidden", !on || button.disabled);
+      draw();
+    }
+    button.onclick = () => { on = !on; show(); askNames(); };
+    row.append(button, box);
+    // The palette the plugin made for this color: the knobs take the colors of their steps.
+    row.showHue = (p) => {
+      hexes = p.hexes;
+      if (isBrand && p.star) anchor = STEPS.indexOf(p.star.step);
+      button.disabled = !p.hasHue;
+      show();
+    };
+    const plain = fields.get;
+    fields.get = () => {
+      if (!on) return plain();
+      // A knob with no room keeps the step it had: the plugin leaves it out too.
+      const now = placed().map((k, n) => (inside(k) ? k : knobs[n]));
+      return { ...plain(), hueShift: now.map((k) => ({ step: STEPS[k.i], shift: k.d })) };
+    };
+    show();
+  }
+
   // color/text/fixed/dark or color/text/fixed/light: the one with more contrast on this color (WCAG).
   const TEXT_FIXED_DARK = "#131416", TEXT_FIXED_LIGHT = "#FFFFFF";
   const luminance = (hex) => {
@@ -1622,8 +1794,10 @@
   function showPalettes(palettes) {
     for (const strip of themesBox.querySelectorAll(".palette")) strip.innerHTML = ""; // a HEX that is not valid: no palette
     for (const p of palettes) {
-      const strip = colorRow(p.theme, p.role)?.querySelector(".palette");
+      const row = colorRow(p.theme, p.role);
+      const strip = row?.querySelector(".palette");
       if (!strip) continue;
+      row.showHue?.(p);
       // The step that holds the brand HEX gets a star in its top right corner: step 600 of the palette when the
       // plugin sends a color (step 300 or lighter), otherwise color/icon/fixed/light.
       const star = (i) => (p.star && STEPS[i] === p.star.step ? `<span class="star icon i16 tinted" style="--shape: url('${iconUrl("star")}'); background: ${p.star.color ?? "var(--icon-fixed-light)"}"></span>` : "");
@@ -2083,6 +2257,7 @@
       LIGHT_FILL_DEFAULT = msg.ui?.lightFillDefault ?? LIGHT_FILL_DEFAULT;
       DARK_FILL_DEFAULT = msg.ui?.darkFillDefault ?? DARK_FILL_DEFAULT;
       STEPS = msg.ui?.steps || STEPS;
+      HUE_SHIFT = msg.ui?.hueShift || HUE_SHIFT;
       MAX_THEMES = msg.ui?.maxThemes || MAX_THEMES;
       FIRST_THEME_NAME = msg.ui?.firstThemeName || FIRST_THEME_NAME;
       CUSTOM_THEME_NAME = msg.ui?.customThemeName || CUSTOM_THEME_NAME;

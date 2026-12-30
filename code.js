@@ -22,7 +22,7 @@
 
   // spec/tokens.json
   var tokens_default = {
-    version: "1.44.0",
+    version: "1.45.0",
     description: "Source of truth for the design foundations specification (foundations-spec.md). Palette HEX values are user inputs and palette names come from primitives.paletteNaming; this file defines the rules, inputs, Theme mappings, alpha tokens, Appearance mappings, and ColorScheme mappings.",
     collections: {
       Primitives: { modes: ["Default"] },
@@ -169,6 +169,15 @@
         description: "The highest OKLCH chroma a generated step of a brand palette may have, for every hue. Status and custom palettes use hueOnlyPalette.chromaTable instead. Steps not listed have no ceiling. The brand anchor (the brand HEX itself) and the steps re-spaced around a moved anchor (brandAnchor.respace) are exempt. The contrast adjustment (section 5.4) never raises chroma above it.",
         steps: { "300": 0.14, "400": 0.18 }
       },
+      hueShift: {
+        description: "Moves the hue of a brand, status or custom palette from step to step (section 5.5). A curve has three points; each sits on a step and moves the hue there by its shift.",
+        points: 3,
+        defaultSteps: [50, 500, 950],
+        maxDegrees: 60,
+        rule: "The points go from light to dark, each on its own step. Between two points the shift goes evenly, step by step, from one to the other. Steps past the first or the last point take that point's shift. A step's hue is the color's OKLCH hue plus its shift, from 0 to 360, rounded to one decimal. The chroma of the step is taken at its own hue, and the contrast adjustment runs after the shift.",
+        brandRule: "In a brand palette the middle point is always the anchor step with a shift of 0, so the brand color keeps its exact HEX. A light or dark point that would reach or cross the anchor moves to the step next to it on its own side. With no step left on that side (an anchor at 50 or 950), the point is not used.",
+        gamutRule: "In a brand palette, a step whose hue is shifted stops at the largest chroma inside sRGB at its new hue. This limit is part of the rule, so it is not reported as a gamut clamp."
+      },
       hueOnlyPalette: {
         description: "Status and custom palettes take only the hue of the supplied HEX (section 5.3). They have no anchor step. Each step uses its target L (targetL) and the chroma chromaTable percent \xD7 the largest in-sRGB chroma at that L and hue \xD7 the saturation factor, then minChroma, the gamut clamp and the contrast adjustment. They have no chroma ceiling (chromaCeiling is for brand palettes).",
         saturationFactors: { "1": 0.28, "2": 0.46, "3": 0.64, "4": 0.82, "5": 1, "6": 1.16, "7": 1.32, "8": 1.48, "9": 1.64, "10": 1.8 },
@@ -286,12 +295,12 @@
         achromatic: { rule: "A HEX whose R, G and B are equal (white, black, pure grays) has no hue.", palette: "Gray", result: "The role uses the fixed neutral palette (neutralPalette). No palette is generated for it." },
         order: "Colors are named theme by theme, in theme order. Within a theme: brand, then success, danger, warning, info (the status roles in use), then the custom roles in their order.",
         shareWithinDegrees: 1,
-        shareRule: "A status or custom color whose hue is within shareWithinDegrees of a palette already named (on the hue circle) uses that palette, in any theme. The palette is generated from the first color that made it. Colors share only at the same saturation level, and a palette made by a brand color is shared only at level 5. A brand color keeps its exact HEX (section 5.2), so it only shares a palette made by a brand color with the same HEX; otherwise it makes its own palette.",
+        shareRule: "A status or custom color whose hue is within shareWithinDegrees of a palette already named (on the hue circle) uses that palette, in any theme. The palette is generated from the first color that made it. Colors share only at the same saturation level, palettes made by a brand color included. They also share only when their hue curves (primitives.hueShift) give the same shift at every step, and a brand palette with a hue shift is shared only by a brand color with the same HEX and the same light and dark points. A brand color keeps its exact HEX (section 5.2), so it only shares a palette made by a brand color with the same HEX; otherwise it makes its own palette.",
         freeNameRule: "Otherwise the color makes a new palette named by its hue's range. When that name is already taken, it takes the nearest free name on the circle (counted in names). When the two nearest free names are equally far, the one whose center is closer to 240\xB0 (the colder side) is used. When all names are taken, generation stops as missing_input.",
         similarMaxStepDifference: 0.03,
         similarRule: "After the palettes are generated, each palette is compared with every palette made before it in the naming order. When no step differs from the same step of an earlier palette by more than similarMaxStepDifference (OKLab distance, the measure of hueOnlyPalette.shiftNotice), it is reported as similar_palette (warning) against the closest such palette: the two palettes look almost the same. Hues are not compared, because HSL hues are uneven around the circle. The plugin form shows the same notice next to the color. A brand has priority over the other colors, so a palette made by a brand color is never reported.",
         closeToBrandDegrees: 13,
-        closeToBrandRule: "A status or custom color whose OKLCH hue is within closeToBrandDegrees of the brand of its own theme is reported as close_to_brand (warning), also when the two share a palette. The notice is about the other color, never the brand, and the plugin form shows it next to that color. A color with no hue (R, G, and B equal) is left out. A color with this notice gets no similar_palette notice against that brand.",
+        closeToBrandRule: "A status or custom color whose OKLCH hue is within closeToBrandDegrees of the brand of its own theme is reported as close_to_brand (warning), also when the two share a palette. The notice is about the other color, never the brand, and the plugin form shows it next to that color. A color with a hue shift is compared by its hue at step 500. A color with no hue (R, G, and B equal) is left out. A color with this notice gets no similar_palette notice against that brand.",
         rename: "The plugin remembers which color (theme and role) made each palette. When a later run gives that color's palette a new name, and the old name is not used by any palette of the new run, the plugin renames the old palette's variables in place (Color/Old/{step} becomes Color/New/{step}), so layers and aliases that use them are kept. If a variable with the new name already exists, the old palette is not renamed and is reported as orphan_variable. Nothing is deleted."
       },
       contrastPairsRule: "backgroundPalette neutral is the neutral palette of the theme that uses the palette being checked: Color/Gray, or that theme's tinted neutral (neutralTint). A palette used by several themes must meet each pairing against the neutral of every one of them. self is the palette itself. The brand HEX never changes: when the brand fails a self pairing at its own step, the background step of that pairing gets lighter instead (section 5.4 step 2).",
@@ -343,6 +352,13 @@
         allowed: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
         default: 5,
         rule: "Sets the chroma of the theme's brand, status and custom palettes (primitives.hueOnlyPalette.saturationFactors). The brand color itself (the anchor step) and the neutral palettes do not change."
+      },
+      hueShift: {
+        scope: "color",
+        requirement: "optional",
+        type: "hueCurve",
+        default: null,
+        rule: "The hue curve of one brand, status or custom color, in one theme: three points, lightest step first, each with a step and a shift in whole degrees (primitives.hueShift). Neutral colors have none. Left out, or with every shift at 0, the hue is constant across the palette. A curve that breaks a rule stops generation as missing_input."
       },
       neutralColor: {
         scope: "theme",
@@ -1747,12 +1763,37 @@
       }
     }
   }
-  function buildPalette(name, hex, neutrals = [GRAY_HEX], saturation = DEFAULT_SATURATION) {
+  var lightToDark = (step) => STEPS.length - 1 - STEPS.indexOf(step);
+  function shiftAt(curve, step) {
+    if (!(curve == null ? void 0 : curve.length)) return 0;
+    const i = lightToDark(step);
+    const next = curve.findIndex((p) => lightToDark(p.step) >= i);
+    if (next === 0) return curve[0].shift;
+    if (next === -1) return curve[curve.length - 1].shift;
+    const a = curve[next - 1], b = curve[next];
+    return a.shift + (b.shift - a.shift) * (i - lightToDark(a.step)) / (lightToDark(b.step) - lightToDark(a.step));
+  }
+  function hueAt(H, curve, step) {
+    const shift = shiftAt(curve, step);
+    return shift === 0 ? H : r1((H + shift + 360) % 360);
+  }
+  function brandCurve(curve, anchor) {
+    if (!(curve == null ? void 0 : curve.length)) return void 0;
+    const steps = [...STEPS].reverse();
+    const a = lightToDark(anchor);
+    const light = curve[0], dark = curve[curve.length - 1];
+    const out = [{ step: anchor, shift: 0 }];
+    if (a > 0) out.unshift({ step: steps[Math.min(lightToDark(light.step), a - 1)], shift: light.shift });
+    if (a < steps.length - 1) out.push({ step: steps[Math.max(lightToDark(dark.step), a + 1)], shift: dark.shift });
+    return out;
+  }
+  function buildPalette(name, hex, neutrals = [GRAY_HEX], saturation = DEFAULT_SATURATION, hueShift) {
     var _a, _b;
     const src = hexToOklch(hex);
     const { closest, anchor } = placeAnchor(hex, neutrals);
     const C400 = src.C / ((_a = ANCHOR_CHROMA_REFERENCE[anchor]) != null ? _a : CHROMA_MULT[anchor]);
-    const H = r1(src.H);
+    const brandH = r1(src.H);
+    const curve = brandCurve(hueShift, anchor);
     const respacedL = anchor === closest ? {} : respacedLightness(closest, anchor, src.L);
     const factor = (_b = SATURATION_FACTORS[saturation]) != null ? _b : 1;
     const chromaLimit = Object.fromEntries(STEPS.map((s) => {
@@ -1761,18 +1802,19 @@
     }));
     const p = { name, anchor, chromaLimit, steps: {}, warnings: [], errors: [], adjustments: 0, neutrals };
     if (anchor !== closest) p.respaced = Object.keys(respacedL).map(Number);
-    const saturated = (L, C5) => {
+    const saturated = (L, C5, H) => {
       const C2 = C5 * factor;
       const max = maxChroma(L, H);
-      return C2 > max && C5 <= max ? max : C2;
+      return C2 > max && (C5 <= max || H !== brandH) ? max : C2;
     };
     for (const s of STEPS) {
+      const H = hueAt(brandH, curve, s);
       if (s === anchor) {
         p.steps[s] = { lch: { L: src.L, C: src.C, H }, hex: hex.toUpperCase() };
       } else if (s in respacedL) {
-        commit(p, s, { L: respacedL[s], C: Math.max(saturated(respacedL[s], C400 * CHROMA_MULT[s]), MIN_CHROMA), H });
+        commit(p, s, { L: respacedL[s], C: Math.max(saturated(respacedL[s], C400 * CHROMA_MULT[s], H), MIN_CHROMA), H });
       } else {
-        commit(p, s, { L: TARGET_L[s], C: Math.max(saturated(TARGET_L[s], curveChroma(C400, s)), MIN_CHROMA), H });
+        commit(p, s, { L: TARGET_L[s], C: Math.max(saturated(TARGET_L[s], curveChroma(C400, s), H), MIN_CHROMA), H });
       }
     }
     calibrate(p);
@@ -1813,12 +1855,13 @@
     const C2 = rowChroma(lo, step) * (1 - t) + rowChroma(hi, step) * t;
     return Math.min(C2, maxChroma(TARGET_L[step], h));
   }
-  function buildHuePalette(name, hex, neutrals = [GRAY_HEX], saturation = DEFAULT_SATURATION) {
+  function buildHuePalette(name, hex, neutrals = [GRAY_HEX], saturation = DEFAULT_SATURATION, hueShift) {
     var _a;
-    const H = r1(hexToOklch(hex).H);
+    const ownH = r1(hexToOklch(hex).H);
     const factor = (_a = SATURATION_FACTORS[saturation]) != null ? _a : 1;
     const p = { name, anchor: -1, chromaLimit: {}, steps: {}, warnings: [], errors: [], adjustments: 0, neutrals };
     for (const s of STEPS) {
+      const H = hueAt(ownH, hueShift, s);
       const C2 = Math.max(Math.min(tableChroma(H, s) * factor, maxChroma(TARGET_L[s], H)), MIN_CHROMA);
       p.chromaLimit[s] = C2;
       commit(p, s, { L: TARGET_L[s], C: C2, H });
@@ -1889,6 +1932,12 @@
   function rangeIndex(hue, width, count) {
     return Math.floor(hue / width + 0.5) % count;
   }
+  function curveKey(c) {
+    if (!c.hueShift || c.hueShift.every((p) => p.shift === 0)) return "";
+    if (!c.exact) return STEPS.map((s) => shiftAt(c.hueShift, s)).join(" ");
+    const outer = [c.hueShift[0], c.hueShift[c.hueShift.length - 1]];
+    return outer.every((p) => p.shift === 0) ? "" : `brand ${JSON.stringify(outer)}`;
+  }
   function assignPaletteNames(naming, achromaticPalette, colors) {
     var _a;
     const names = naming.names;
@@ -1898,6 +1947,7 @@
     const assignments = [];
     const problems = [];
     const taken = /* @__PURE__ */ new Set();
+    const curves = /* @__PURE__ */ new Map();
     for (const c of colors) {
       const hex = c.hex.toUpperCase();
       const hue = hslHue(hex);
@@ -1906,7 +1956,8 @@
         continue;
       }
       const level = (_a = c.saturation) != null ? _a : DEFAULT_SATURATION;
-      const same2 = c.exact ? palettes.find((p) => p.exact && p.hex === hex && p.saturation === level) : palettes.filter((p) => hueDistance(p.hue, hue) <= shareWithin && p.saturation === level).sort((a, b) => hueDistance(a.hue, hue) - hueDistance(b.hue, hue))[0];
+      const curve = curveKey(c);
+      const same2 = c.exact ? palettes.find((p) => p.exact && p.hex === hex && p.saturation === level && curves.get(p) === curve) : palettes.filter((p) => hueDistance(p.hue, hue) <= shareWithin && p.saturation === level && curves.get(p) === curve).sort((a, b) => hueDistance(a.hue, hue) - hueDistance(b.hue, hue))[0];
       if (same2) {
         same2.sources.push(c.source);
         assignments.push({ source: c.source, hex, palette: same2.name });
@@ -1924,7 +1975,10 @@
       }
       const name = names[index];
       taken.add(name);
-      palettes.push({ name, hex, hue, source: c.source, label: c.label, sources: [c.source], exact: !!c.exact, saturation: level });
+      const palette = { name, hex, hue, source: c.source, label: c.label, sources: [c.source], exact: !!c.exact, saturation: level };
+      if (curve) palette.hueShift = c.hueShift;
+      palettes.push(palette);
+      curves.set(palette, curve);
       assignments.push({ source: c.source, hex, palette: name });
     }
     return { assignments, palettes, problems };
@@ -2078,6 +2132,16 @@
   function sizeName(v) {
     return `Size/${String(v).replace(".", "-")}`;
   }
+  function hueShiftProblem(spec, curve, isBrand) {
+    const { points, maxDegrees } = spec.primitives.hueShift;
+    const steps = [...spec.primitives.steps].sort((a, b) => a - b);
+    if (!Array.isArray(curve) || curve.length !== points) return `A hue shift needs ${points} points.`;
+    const used = isBrand ? [curve[0], curve[points - 1]] : curve;
+    if (used.some((p) => !steps.includes(p == null ? void 0 : p.step))) return "Every point of a hue shift must be on a step of the palette.";
+    if (used.some((p, i) => i > 0 && p.step <= used[i - 1].step)) return "The points of a hue shift must go from light to dark, each on its own step.";
+    if (used.some((p) => !Number.isInteger(p.shift) || Math.abs(p.shift) > maxDegrees)) return `A hue shift must be whole degrees from -${maxDegrees} to ${maxDegrees}.`;
+    return null;
+  }
   function orderedColors(spec, inputs) {
     var _a, _b, _c, _d, _e, _f, _g, _h, _i;
     const n = Math.max(0, Math.min((_a = inputs == null ? void 0 : inputs.numberOfThemes) != null ? _a : 0, (_c = (_b = inputs == null ? void 0 : inputs.themes) == null ? void 0 : _b.length) != null ? _c : 0));
@@ -2100,7 +2164,9 @@
           label: `the ${role} color of ${modes[i]}`,
           exact: role === "brand",
           // only the brand keeps its HEX (section 5.2)
-          saturation: t == null ? void 0 : t.saturation
+          saturation: t == null ? void 0 : t.saturation,
+          // A curve that cannot be used is left out here and reported by the input checks.
+          hueShift: (h == null ? void 0 : h.hueShift) && !hueShiftProblem(spec, h.hueShift, role === "brand") ? h.hueShift : void 0
         });
       }
     }
@@ -2112,7 +2178,7 @@
     for (const c of colors) {
       const brand = colors.find((x) => x.theme === c.theme && x.exact);
       if (c.exact || !brand || !hasHue(c.hex) || !hasHue(brand.hex)) continue;
-      const degrees = hueDistance(hexToOklch(c.hex).H, hexToOklch(brand.hex).H);
+      const degrees = hueDistance((hexToOklch(c.hex).H + shiftAt(c.hueShift, 500) + 360) % 360, hexToOklch(brand.hex).H);
       if (degrees > maxDegrees) continue;
       out.push({
         theme: c.theme,
@@ -2165,7 +2231,7 @@
       const c = colors.find((x) => x.theme === theme && x.role === role);
       return c ? (_a2 = result.assignments.find((a) => a.source === c.source)) == null ? void 0 : _a2.palette : void 0;
     };
-    const built = result.palettes.map((p) => p.exact ? buildPalette(p.name, p.hex, neutralsFor(p), p.saturation) : buildHuePalette(p.name, p.hex, neutralsFor(p), p.saturation));
+    const built = result.palettes.map((p) => p.exact ? buildPalette(p.name, p.hex, neutralsFor(p), p.saturation, p.hueShift) : buildHuePalette(p.name, p.hex, neutralsFor(p), p.saturation, p.hueShift));
     const byName = (name) => built.find((p) => p.name === name);
     const build = () => built;
     const similar = similarPalettes(
@@ -2247,6 +2313,8 @@
       const hex = (_b2 = (_a2 = h == null ? void 0 : h.hex) == null ? void 0 : _a2.trim().toUpperCase()) != null ? _b2 : "";
       if (!hex) add("missing_input", "Primitives", label2, mode, "#RRGGBB", "", `The ${label2} needs a HEX value.`);
       else for (const p of validateHex(hex)) add(p.check, "Primitives", label2, mode, "#RRGGBB", hex, p.message);
+      const problem = (h == null ? void 0 : h.hueShift) ? hueShiftProblem(spec, h.hueShift, label2 === "brand color") : null;
+      if (problem) add("missing_input", "Primitives", `${label2} hue shift`, mode, "three points, light to dark", JSON.stringify(h == null ? void 0 : h.hueShift), problem);
     };
     const themes = [];
     for (let i = 0; i < n; i++) {
@@ -4919,6 +4987,8 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
       darkFillDefault: tokens_default.inputs.darkTextFillStep.default,
       steps: [...tokens_default.primitives.steps].sort((a, b) => a - b),
       // palette steps, lightest first
+      hueShift: tokens_default.primitives.hueShift,
+      // where the hue knobs start, and how far they go
       maxThemes: tokens_default.inputs.numberOfThemes.maximum,
       firstThemeName: tokens_default.collections.Theme.firstModeName,
       // default names
@@ -5055,11 +5125,11 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
         const p = built.find((x) => x.name === naming.paletteOf(c.theme, c.role));
         const hexes = steps.map((s) => p ? p.steps[s].hex : gray[String(s)]);
         const star = p ? brandStar(p.anchor, Object.fromEntries(steps.map((s, i) => [s, hexes[i]]))) : null;
-        return { theme: c.theme, role: c.role, hexes, star };
+        return { theme: c.theme, role: c.role, hexes, star, hasHue: !!p };
       });
       for (let i = 0; i < ((_a = inputs.themes) != null ? _a : []).length; i++) {
         const neutral = naming.neutralStepsOf(i);
-        palettes.push({ theme: i, role: "neutral", hexes: steps.map((s) => neutral[s]), star: null });
+        palettes.push({ theme: i, role: "neutral", hexes: steps.map((s) => neutral[s]), star: null, hasHue: false });
       }
       const brandName = naming.paletteOf(0, "brand");
       const brandPalette = built.find((x) => x.name === brandName);

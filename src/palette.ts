@@ -309,14 +309,56 @@ function calibrate(p: Palette): void {
   }
 }
 
+// ---------- Hue shift (section 5.5, tokens.json primitives.hueShift) ----------
+
+// One point of a hue curve: a step, and how many degrees the hue moves there. A curve has three, lightest step first.
+export type HuePoint = { step: number; shift: number };
+
+// Where a step sits from light to dark: 0 is step 50, 12 is step 950.
+const lightToDark = (step: number): number => STEPS.length - 1 - STEPS.indexOf(step);
+
+// How far a curve moves the hue at a step, in degrees. Between two points the shift goes evenly, step by step, from
+// one to the other. Steps past the first or the last point take that point's shift.
+export function shiftAt(curve: HuePoint[] | undefined, step: number): number {
+  if (!curve?.length) return 0;
+  const i = lightToDark(step);
+  const next = curve.findIndex((p) => lightToDark(p.step) >= i); // the first point at this step or darker
+  if (next === 0) return curve[0].shift;
+  if (next === -1) return curve[curve.length - 1].shift;
+  const a = curve[next - 1], b = curve[next];
+  return a.shift + ((b.shift - a.shift) * (i - lightToDark(a.step))) / (lightToDark(b.step) - lightToDark(a.step));
+}
+
+// The hue of a step: the color's own hue, moved by the curve, from 0 to 360 with one decimal.
+function hueAt(H: number, curve: HuePoint[] | undefined, step: number): number {
+  const shift = shiftAt(curve, step);
+  return shift === 0 ? H : r1((H + shift + 360) % 360);
+}
+
+// The curve of a brand palette. Its middle point is always the brand color's step with no shift, so the brand color
+// never changes. The other two stay on their own side of it: one that would cross moves to the step next to it, and
+// one with no step left on its side (a brand color at 50 or 950) is not used.
+export function brandCurve(curve: HuePoint[] | undefined, anchor: number): HuePoint[] | undefined {
+  if (!curve?.length) return undefined;
+  const steps = [...STEPS].reverse(); // light to dark
+  const a = lightToDark(anchor);
+  const light = curve[0], dark = curve[curve.length - 1];
+  const out: HuePoint[] = [{ step: anchor, shift: 0 }];
+  if (a > 0) out.unshift({ step: steps[Math.min(lightToDark(light.step), a - 1)], shift: light.shift });
+  if (a < steps.length - 1) out.push({ step: steps[Math.max(lightToDark(dark.step), a + 1)], shift: dark.shift });
+  return out;
+}
+
 // Section 5.2. Builds a brand palette: the brand HEX stays exactly at its anchor step.
 // neutrals: the neutral palette of every theme that uses this palette (Color/Gray when not given).
 // saturation: the theme's slider level (section 5.5): every step but the anchor gets its chroma times the level's factor.
-export function buildPalette(name: string, hex: string, neutrals: Neutral[] = [GRAY_HEX], saturation = DEFAULT_SATURATION): Palette {
+// hueShift: the color's hue curve (section 5.5). The anchor keeps the brand's own hue.
+export function buildPalette(name: string, hex: string, neutrals: Neutral[] = [GRAY_HEX], saturation = DEFAULT_SATURATION, hueShift?: HuePoint[]): Palette {
   const src = hexToOklch(hex);
   const { closest, anchor } = placeAnchor(hex, neutrals);
   const C400 = src.C / (ANCHOR_CHROMA_REFERENCE[anchor] ?? CHROMA_MULT[anchor]);
-  const H = r1(src.H);
+  const brandH = r1(src.H);
+  const curve = brandCurve(hueShift, anchor);
   const respacedL = anchor === closest ? {} : respacedLightness(closest, anchor, src.L);
   const factor = SATURATION_FACTORS[saturation] ?? 1;
 
@@ -326,20 +368,22 @@ export function buildPalette(name: string, hex: string, neutrals: Neutral[] = [G
   if (anchor !== closest) p.respaced = Object.keys(respacedL).map(Number);
   // A step's chroma at level 5, times the level's factor. What the level adds never goes past sRGB, by rule, so it
   // gives no clamp warning; a step that is already past sRGB at level 5 is clamped and reported as before.
-  const saturated = (L: number, C5: number): number => {
+  // A step with a shifted hue stops at the sRGB limit of its new hue, also by rule.
+  const saturated = (L: number, C5: number, H: number): number => {
     const C = C5 * factor;
     const max = maxChroma(L, H);
-    return C > max && C5 <= max ? max : C;
+    return C > max && (C5 <= max || H !== brandH) ? max : C;
   };
   for (const s of STEPS) {
+    const H = hueAt(brandH, curve, s);
     // The anchor is the brand color itself, with its exact HEX: converting it would round it by a digit.
     if (s === anchor) {
       p.steps[s] = { lch: { L: src.L, C: src.C, H }, hex: hex.toUpperCase() };
     } else if (s in respacedL) {
       // A re-spaced step follows the curve at its new L, with no ceiling (section 5.2 step 3).
-      commit(p, s, { L: respacedL[s], C: Math.max(saturated(respacedL[s], C400 * CHROMA_MULT[s]), MIN_CHROMA), H });
+      commit(p, s, { L: respacedL[s], C: Math.max(saturated(respacedL[s], C400 * CHROMA_MULT[s], H), MIN_CHROMA), H });
     } else {
-      commit(p, s, { L: TARGET_L[s], C: Math.max(saturated(TARGET_L[s], curveChroma(C400, s)), MIN_CHROMA), H });
+      commit(p, s, { L: TARGET_L[s], C: Math.max(saturated(TARGET_L[s], curveChroma(C400, s), H), MIN_CHROMA), H });
     }
   }
 
@@ -400,11 +444,13 @@ export function tableChroma(H: number, step: number): number {
 
 // Section 5.3. Builds a status or custom palette from the hue of a HEX only: target L for every step,
 // chroma from the table (times the saturation level, never past sRGB), then the contrast adjustment. No anchor.
-export function buildHuePalette(name: string, hex: string, neutrals: Neutral[] = [GRAY_HEX], saturation = DEFAULT_SATURATION): Palette {
-  const H = r1(hexToOklch(hex).H);
+// hueShift: the color's hue curve (section 5.5). Each step takes the table's chroma at its own hue.
+export function buildHuePalette(name: string, hex: string, neutrals: Neutral[] = [GRAY_HEX], saturation = DEFAULT_SATURATION, hueShift?: HuePoint[]): Palette {
+  const ownH = r1(hexToOklch(hex).H);
   const factor = SATURATION_FACTORS[saturation] ?? 1;
   const p: Palette = { name, anchor: -1, chromaLimit: {}, steps: {}, warnings: [], errors: [], adjustments: 0, neutrals };
   for (const s of STEPS) {
+    const H = hueAt(ownH, hueShift, s);
     // A high saturation level stops at the sRGB limit, by rule, so it gives no clamp warning.
     const C = Math.max(Math.min(tableChroma(H, s) * factor, maxChroma(TARGET_L[s], H)), MIN_CHROMA);
     p.chromaLimit![s] = C;

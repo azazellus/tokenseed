@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { hexToOklch, oklchToHex, contrast, inGamut, maxChroma, clampChroma } from "../src/color.ts";
 import { ANCHOR_CHROMA_REFERENCE, MAX_ADJUSTMENTS, MIN_CHROMA, CHROMA_MULT, buildPalette, STEPS, CONTRAST_PAIRS, pairBackgroundHex, buildHuePalette, closestStep, tableChroma,
   SATURATION_FACTORS, DEFAULT_SATURATION, CHROMA_CEILING, CHROMA_TABLE, SHIFT_NOTICE_DISTANCE, placeAnchor, TARGET_L, RESPACE_FROM_500_TO_400,
-  buildNeutralPalette, NEUTRAL_CHROMA, NEUTRAL_FADE, NEUTRAL_GREEN_DIP, neutralGreenFactor, GRAY_HEX, neutralOf } from "../src/palette.ts";
+  buildNeutralPalette, NEUTRAL_CHROMA, NEUTRAL_FADE, NEUTRAL_GREEN_DIP, neutralGreenFactor, GRAY_HEX, neutralOf, shiftAt, brandCurve } from "../src/palette.ts";
 import { validateHex } from "../src/validate.ts";
 import { assignPaletteNames, hslHue, hueDistance, paletteRenames } from "../src/naming.ts";
 import { readFileSync } from "node:fs";
@@ -1505,6 +1505,67 @@ assert.equal(SATURATION_FACTORS[DEFAULT_SATURATION], 1);
   // Every level generates, with the minimums met. Other values stop generation.
   for (const level of spec.inputs.saturation.allowed) assert.deepEqual(checksOf({ numberOfThemes: 1, themes: [theme(level)] }), [], `level ${level}`);
   for (const level of [0, 11, 2.5]) assert.deepEqual(checksOf({ numberOfThemes: 1, themes: [theme(level)] }), ["missing_input"], `level ${level}`);
+}
+
+// Hue shift (sections 5.1 and 5.5): a curve of three points moves the hue from step to step.
+{
+  const curve = (light: number, middle: number, dark: number, steps = [50, 500, 950]) =>
+    [light, middle, dark].map((shift, i) => ({ step: steps[i], shift }));
+  const hexesOf = (p: any) => STEPS.map((s) => p.steps[s].hex);
+  // Between points the shift goes evenly; past the outer ones it stays level.
+  assert.equal(shiftAt(curve(30, 0, -20), 200), 15);
+  assert.equal(shiftAt(curve(30, 0, -20), 950), -20);
+  assert.equal(shiftAt(curve(30, 10, -20, [200, 700, 800]), 50), 30);
+  assert.equal(shiftAt(curve(30, 10, -20, [200, 700, 800]), 950), -20);
+  assert.equal(shiftAt(undefined, 500), 0);
+  // A brand's middle point is its own step; the outer points stay on their side, or are not used.
+  assert.deepEqual(brandCurve(curve(30, 9, -20, [400, 500, 600]), 300), [{ step: 200, shift: 30 }, { step: 300, shift: 0 }, { step: 600, shift: -20 }]);
+  assert.deepEqual(brandCurve(curve(30, 9, -20), 950), [{ step: 50, shift: 30 }, { step: 950, shift: 0 }]);
+  assert.deepEqual(brandCurve(curve(30, 9, -20), 50), [{ step: 50, shift: 0 }, { step: 950, shift: -20 }]);
+  // Every hue, at every kind of curve: no shift changes nothing, the minimums are met, the order holds, and the brand stays exact.
+  for (let h = 0; h < 360; h += 30) {
+    for (const [L, C] of [[0.2, 0.05], [0.45, 0.2], [0.75, 0.12], [0.97, 0.02]]) {
+      const hex = oklchToHex(clampChroma({ L, C, H: h }));
+      for (const build of [buildPalette, buildHuePalette]) {
+        assert.deepEqual(build("X", hex, undefined, 5, curve(0, 0, 0)), build("X", hex));
+        for (const c of [curve(60, 0, -60), curve(-60, 60, 60), curve(-60, 0, 60, [200, 700, 800]), curve(45, -45, 45, [800, 850, 900])]) {
+          const p = build("X", hex, undefined, 5, c);
+          assert.deepEqual(p.errors, [], `${hex} ${JSON.stringify(c)}`);
+          for (let i = 1; i < STEPS.length; i++) assert.ok(p.steps[STEPS[i]].lch.L > p.steps[STEPS[i - 1]].lch.L, `${hex}: order at ${STEPS[i]}`);
+          if (build === buildPalette) assert.equal(p.steps[p.anchor].hex, hex);
+        }
+      }
+    }
+  }
+  // The steps really take the shifted hue.
+  const base = hexToOklch("#4785E6").H;
+  const shifted = buildHuePalette("X", "#4785E6", undefined, 5, curve(-30, 0, 30));
+  assert.ok(Math.abs(shifted.steps[50].lch.H - (base - 30)) < 0.11);
+  assert.ok(Math.abs(shifted.steps[500].lch.H - base) < 0.06);
+
+  // Naming: colors share a palette only when their curves do the same.
+  const theme = (danger: any, brand: any = {}) => ({ ...themeA, brand: { hex: "#2A9D8F", ...brand }, danger: { hex: "#D62828", ...danger } });
+  const two = (a: any, b: any) => namePalettes(spec, { numberOfThemes: 2, themes: [a, b] });
+  const shares = (n: ReturnType<typeof two>, role: string) => n.paletteOf(0, role) === n.paletteOf(1, role);
+  assert.ok(shares(two(theme({}), theme({ hueShift: curve(0, 0, 0) })), "danger"));
+  assert.ok(shares(two(theme({ hueShift: curve(20, 0, 0) }), theme({ hueShift: curve(20, 0, 0) })), "danger"));
+  assert.ok(!shares(two(theme({}), theme({ hueShift: curve(20, 0, 0) })), "danger"));
+  assert.ok(!shares(two(theme({}), theme({}, { hueShift: curve(20, 0, 0) })), "brand"));
+  assert.ok(shares(two(theme({}, { hueShift: curve(20, 0, 0) }), theme({}, { hueShift: curve(20, 5, 0) })), "brand")); // a brand's middle point does not count
+  const both = two(theme({}), theme({ hueShift: curve(20, 0, 0) }));
+  assert.ok(both.palettes.every((p) => spec.primitives.paletteNaming.names.includes(p.name)));
+  assert.notDeepEqual(hexesOf(both.build().find((p) => p.name === both.paletteOf(0, "danger"))), hexesOf(both.build().find((p) => p.name === both.paletteOf(1, "danger"))));
+
+  // The input checks: a curve that breaks a rule stops generation.
+  const checks = (hueShift: any) => checksOf({ numberOfThemes: 1, themes: [theme({ hueShift })] });
+  assert.deepEqual(checks(curve(60, 0, -60, [200, 700, 800])), []);
+  for (const bad of [curve(61, 0, 0), curve(1.5, 0, 0), curve(0, 0, 0, [500, 50, 950]), curve(0, 0, 0, [50, 50, 950]), curve(0, 0, 0, [55, 500, 950]), curve(0, 0, 0).slice(1), "x"]) {
+    assert.deepEqual(checks(bad), ["missing_input"], JSON.stringify(bad));
+  }
+  // The starting points are steps of the palette, one per point.
+  const hs = spec.primitives.hueShift;
+  assert.equal(hs.defaultSteps.length, hs.points);
+  assert.ok(hs.defaultSteps.every((s: number) => STEPS.includes(s)));
 }
 
 // 30. Window size: always inside the limits, in whole pixels.

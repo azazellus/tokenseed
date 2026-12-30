@@ -2,8 +2,8 @@
 // Pure functions, no Figma API. Implements foundations-spec.md sections 2, 3, 5.1, 5.6 and 6.1.
 
 import { contrast, hexToOklch } from "./color.ts";
-import { buildHuePalette, buildNeutralPalette, buildPalette, closestStep, GRAY_HEX, neutralOf, paletteDifference, SHIFT_NOTICE_DISTANCE } from "./palette.ts";
-import type { Neutral, Palette } from "./palette.ts";
+import { buildHuePalette, buildNeutralPalette, buildPalette, closestStep, GRAY_HEX, neutralOf, paletteDifference, SHIFT_NOTICE_DISTANCE, shiftAt } from "./palette.ts";
+import type { HuePoint, Neutral, Palette } from "./palette.ts";
 import { validateHex } from "./validate.ts";
 import { assignPaletteNames, hslHue, hueDistance, similarPalettes } from "./naming.ts";
 import type { NamedColorInput, NamedPalette, SimilarNotice } from "./naming.ts";
@@ -16,7 +16,8 @@ export type Spec = any;
 
 // A color the user picked. The palette name is chosen by the plugin (naming.ts); an old saved
 // name, if any, is ignored.
-export type HueInput = { hex: string; name?: string };
+// hueShift is the color's hue curve: three points, lightest step first (section 5.5). Left out, the hue never shifts.
+export type HueInput = { hex: string; name?: string; hueShift?: HuePoint[] };
 
 export type ThemeInput = {
   brand: HueInput;
@@ -251,6 +252,20 @@ function sizeName(v: number): string {
   return `Size/${String(v).replace(".", "-")}`;
 }
 
+// What is wrong with a hue curve, or null when it can be used (sections 5.1 and 5.5): three points, lightest step
+// first, each on a step of its own, with a shift in whole degrees inside the limit. A brand's middle point is always
+// its own step, so what the curve says about it does not count.
+function hueShiftProblem(spec: Spec, curve: HuePoint[], isBrand: boolean): string | null {
+  const { points, maxDegrees } = spec.primitives.hueShift;
+  const steps = [...spec.primitives.steps].sort((a: number, b: number) => a - b);
+  if (!Array.isArray(curve) || curve.length !== points) return `A hue shift needs ${points} points.`;
+  const used = isBrand ? [curve[0], curve[points - 1]] : curve;
+  if (used.some((p) => !steps.includes(p?.step))) return "Every point of a hue shift must be on a step of the palette.";
+  if (used.some((p, i) => i > 0 && p.step <= used[i - 1].step)) return "The points of a hue shift must go from light to dark, each on its own step.";
+  if (used.some((p) => !Number.isInteger(p.shift) || Math.abs(p.shift) > maxDegrees)) return `A hue shift must be whole degrees from -${maxDegrees} to ${maxDegrees}.`;
+  return null;
+}
+
 // ---------- Palette names (section 1.1.8) ----------
 
 // The colors to name, in the spec's fixed order: theme by theme; within a theme brand, the status
@@ -272,6 +287,8 @@ function orderedColors(spec: Spec, inputs: Inputs): (NamedColorInput & { theme: 
         theme: i, role, hex, source: `${inputs.themeKeys?.[i] || modes[i]}|${role}`, label: `the ${role} color of ${modes[i]}`,
         exact: role === "brand", // only the brand keeps its HEX (section 5.2)
         saturation: t?.saturation,
+        // A curve that cannot be used is left out here and reported by the input checks.
+        hueShift: h?.hueShift && !hueShiftProblem(spec, h.hueShift, role === "brand") ? h.hueShift : undefined,
       });
     }
   }
@@ -286,7 +303,8 @@ function colorsCloseToBrand(colors: ReturnType<typeof orderedColors>, maxDegrees
   for (const c of colors) {
     const brand = colors.find((x) => x.theme === c.theme && x.exact);
     if (c.exact || !brand || !hasHue(c.hex) || !hasHue(brand.hex)) continue;
-    const degrees = hueDistance(hexToOklch(c.hex).H, hexToOklch(brand.hex).H);
+    // A color with a hue shift is compared by its hue at step 500, where solid fills are.
+    const degrees = hueDistance((hexToOklch(c.hex).H + shiftAt(c.hueShift, 500) + 360) % 360, hexToOklch(brand.hex).H);
     if (degrees > maxDegrees) continue;
     out.push({
       theme: c.theme, role: c.role, hex: c.hex, label: c.label, degrees,
@@ -334,7 +352,7 @@ export function namePalettes(spec: Spec, inputs: Inputs) {
   };
   // Every palette: brand palettes keep their HEX, the others use only the hue (sections 5.2, 5.3).
   const built: Palette[] = result.palettes.map((p) =>
-    (p.exact ? buildPalette(p.name, p.hex, neutralsFor(p), p.saturation) : buildHuePalette(p.name, p.hex, neutralsFor(p), p.saturation)));
+    (p.exact ? buildPalette(p.name, p.hex, neutralsFor(p), p.saturation, p.hueShift) : buildHuePalette(p.name, p.hex, neutralsFor(p), p.saturation, p.hueShift)));
   const byName = (name: string): Palette => built.find((p) => p.name === name)!;
   const build = (): Palette[] => built;
   // Palettes that look almost the same as an earlier one (section 1.1.8 rule 4), with the theme index
@@ -418,6 +436,8 @@ export function buildPlan(spec: Spec, inputs: Inputs): Plan {
     const hex = h?.hex?.trim().toUpperCase() ?? "";
     if (!hex) add("missing_input", "Primitives", label, mode, "#RRGGBB", "", `The ${label} needs a HEX value.`);
     else for (const p of validateHex(hex)) add(p.check, "Primitives", label, mode, "#RRGGBB", hex, p.message);
+    const problem = h?.hueShift ? hueShiftProblem(spec, h.hueShift, label === "brand color") : null;
+    if (problem) add("missing_input", "Primitives", `${label} hue shift`, mode, "three points, light to dark", JSON.stringify(h?.hueShift), problem);
   };
 
   const themes: ThemeInput[] = [];

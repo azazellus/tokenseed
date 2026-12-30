@@ -3,19 +3,20 @@
 // Pure functions, no Figma API, so it can be tested with test/logic.test.ts.
 
 import { hexToRgb255 } from "./color.ts";
-import { DEFAULT_SATURATION } from "./palette.ts";
+import { DEFAULT_SATURATION, shiftAt, STEPS } from "./palette.ts";
+import type { HuePoint } from "./palette.ts";
 
 // One color the user picked. source identifies it across runs (theme key + role), label is for messages.
 // exact is true for a brand color: its HEX must stay in its palette, so it never joins another color's palette.
-// saturation is the slider level of the color's theme (5 when left out).
-export type NamedColorInput = { source: string; hex: string; label: string; exact?: boolean; saturation?: number };
+// saturation is the slider level of the color's theme (5 when left out). hueShift is the color's own hue curve, if any.
+export type NamedColorInput = { source: string; hex: string; label: string; exact?: boolean; saturation?: number; hueShift?: HuePoint[] };
 
 // What a color ends up using. palette is "Gray" for a color with no hue.
 export type ColorAssignment = { source: string; hex: string; palette: string };
 
 // A generated palette: its name, the color that shapes it, and every color that uses it.
 // exact: the palette is shaped by a brand color and keeps its HEX (section 5.2); otherwise only the hue is used (5.3).
-export type NamedPalette = { name: string; hex: string; hue: number; source: string; label: string; sources: string[]; exact: boolean; saturation: number };
+export type NamedPalette = { name: string; hex: string; hue: number; source: string; label: string; sources: string[]; exact: boolean; saturation: number; hueShift?: HuePoint[] };
 
 // A notice about two palettes that will look almost the same (similar_palette).
 // difference is the largest step difference between them; message is for the report;
@@ -58,6 +59,15 @@ function rangeIndex(hue: number, width: number, count: number): number {
   return Math.floor(hue / width + 0.5) % count;
 }
 
+// A text that is the same for two colors whose hue curves do the same. A curve with no shift counts as no curve ("").
+// A brand's middle point is its own step, whatever the curve says, so only its two outer points count.
+function curveKey(c: NamedColorInput): string {
+  if (!c.hueShift || c.hueShift.every((p) => p.shift === 0)) return "";
+  if (!c.exact) return STEPS.map((s) => shiftAt(c.hueShift, s)).join(" ");
+  const outer = [c.hueShift[0], c.hueShift[c.hueShift.length - 1]];
+  return outer.every((p) => p.shift === 0) ? "" : `brand ${JSON.stringify(outer)}`;
+}
+
 // Names every color, in the order given (the caller passes them in the spec's fixed order).
 export function assignPaletteNames(naming: any, achromaticPalette: string, colors: NamedColorInput[]): NamingResult {
   const names: string[] = naming.names;
@@ -67,6 +77,7 @@ export function assignPaletteNames(naming: any, achromaticPalette: string, color
   const assignments: ColorAssignment[] = [];
   const problems: string[] = [];
   const taken = new Set<string>();
+  const curves = new Map<NamedPalette, string>(); // the hue curve of each palette, as curveKey gives it
 
   for (const c of colors) {
     const hex = c.hex.toUpperCase();
@@ -79,11 +90,13 @@ export function assignPaletteNames(naming: any, achromaticPalette: string, color
     // 2. Same hue (within 1°) as a palette already named: share it. The closest one wins.
     // A brand color only shares a palette made by a brand color with the same HEX. Colors at different saturation
     // levels look different, so they share only at the same level, brand palettes included.
+    // The same goes for the hue curve: two colors share only when their curves do the same.
     const level = c.saturation ?? DEFAULT_SATURATION;
+    const curve = curveKey(c);
     const same = c.exact
-      ? palettes.find((p) => p.exact && p.hex === hex && p.saturation === level)
+      ? palettes.find((p) => p.exact && p.hex === hex && p.saturation === level && curves.get(p) === curve)
       : palettes
-        .filter((p) => hueDistance(p.hue, hue) <= shareWithin && p.saturation === level)
+        .filter((p) => hueDistance(p.hue, hue) <= shareWithin && p.saturation === level && curves.get(p) === curve)
         .sort((a, b) => hueDistance(a.hue, hue) - hueDistance(b.hue, hue))[0];
     if (same) {
       same.sources.push(c.source);
@@ -106,7 +119,10 @@ export function assignPaletteNames(naming: any, achromaticPalette: string, color
     }
     const name = names[index];
     taken.add(name);
-    palettes.push({ name, hex, hue, source: c.source, label: c.label, sources: [c.source], exact: !!c.exact, saturation: level });
+    const palette: NamedPalette = { name, hex, hue, source: c.source, label: c.label, sources: [c.source], exact: !!c.exact, saturation: level };
+    if (curve) palette.hueShift = c.hueShift;
+    palettes.push(palette);
+    curves.set(palette, curve);
     assignments.push({ source: c.source, hex, palette: name });
   }
   return { assignments, palettes, problems };
