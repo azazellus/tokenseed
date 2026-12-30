@@ -32,10 +32,11 @@ export type ThemeInput = {
   saturation?: number; // the slider for the colors of this theme, neutrals and the brand HEX aside: 1 to 10, 5 when omitted (section 5.1)
   fontFamily: string;
   // The non-italic styles the family has in Figma, with the font's own names ("Semi Bold"). Supplied by the
-  // Figma layer: the plugin chooses the weights from them, the user does not (section 5.1).
+  // Figma layer: the plugin chooses the weights from them (section 5.1).
   availableWeights?: string[];
   // The font of titles (section 5.1). Without it, titles use the font above.
   titleFontFamily?: string;
+  titleWeight?: string; // the weight slot of all titles, such as "bold"; the default in tokens.json when omitted
   availableTitleWeights?: string[]; // supplied by the Figma layer, like availableWeights
 };
 
@@ -528,6 +529,18 @@ export function buildPlan(spec: Spec, inputs: Inputs): Plan {
     });
   }
 
+  // The weight of all titles in a theme (section 5.1).
+  const titleWeightOf = (t: ThemeInput): string => t.titleWeight || spec.inputs.titleFontWeights.default;
+  themes.forEach((t, i) => {
+    const slot = titleWeightOf(t);
+    if (!slots.includes(slot)) {
+      add("missing_input", "Theme", "title weight", themeModes[i], slots.join(", "), slot, `"${slot}" is not a title weight.`);
+    } else if (t.titleWeight && titleWeights.weights[i].length > 0 && !titleWeights.match(slot, i)) {
+      add("text_style_weight", "Theme", "title weight", themeModes[i], slot, titleWeights.weights[i].join(", "),
+        `${titleFamilyOf(t)} has no ${slot} weight, so titles in ${themeModes[i]} use ${titleWeights.styleFor(slot, i)}.`);
+    }
+  });
+
   // Appearance modes: Light, Dark when included, and the extra appearances (section 5.1).
   const includeDark = inputs.includeDark !== false;
   const lightStep = canvasStepOf(inputs.lightCanvasStep ?? spec.inputs.lightCanvasStep.default);
@@ -710,6 +723,8 @@ export function buildPlan(spec: Spec, inputs: Inputs): Plan {
       theme(name, "STRING", Object.fromEntries(themeModes.map((m, i) => [m, { alias: `Typography/Font-family/${themes[i].fontFamily.trim()}` }])));
     } else if (src === "input:titleFontFamilies") {
       theme(name, "STRING", Object.fromEntries(themeModes.map((m, i) => [m, { alias: `Typography/Font-family/${titleFamilyOf(themes[i])}` }])));
+    } else if (src === "input:titleFontWeights") {
+      theme(name, "STRING", Object.fromEntries(themeModes.map((m, i) => [m, { alias: `Typography/Font-weight/${titleWeights.styleFor(titleWeightOf(themes[i]), i)}` }])));
     } else if (src.startsWith("auto:")) {
       // A weight slot, for example auto:title.bold: the style it uses in each theme.
       const [kind, slot] = src.slice("auto:".length).split(".");

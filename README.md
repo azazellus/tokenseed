@@ -50,7 +50,7 @@ A theme is one look for your product, with its own colors and fonts. Each theme 
 - a neutral color, whose hue is used to tint the grays
 - status colors: success, danger, warning, and info
 - any other colors you want to add
-- a font family, and a different one for titles if you like. The plugin picks the weights from the font
+- a font family, and a different one for titles if you like. You choose the weight of the titles; the plugin picks the others from the font
 
 The Saturation slider makes the status colors and any added colors softer or stronger, from level 1 to 10. It does not change the brand or neutral colors.
 

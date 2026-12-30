@@ -6,11 +6,16 @@ import type { Plan, ReportEntry, Spec } from "./foundations.ts";
 // A font as Figma names it, for example { family: "Inter", style: "Semi Bold" }.
 export type FontName = { family: string; style: string };
 
+// A letter spacing as the spec writes it: a number of pixels, or a share of the font size such as "-2%".
+export type Spacing = number | string;
+export const spacingUnit = (s: Spacing): { unit: "PIXELS" | "PERCENT"; value: number } =>
+  (typeof s === "string" ? { unit: "PERCENT", value: parseFloat(s) } : { unit: "PIXELS", value: s });
+
 export type TextStyleDef = {
   name: string; // for example android/display/medium-emphasized
   fontSize: number;
   lineHeight: number;
-  letterSpacing: number;
+  letterSpacing: Spacing;
   familyToken: string; // the Theme token the font family links to
   weightToken: string; // the Theme token the font weight links to
   fonts: FontName[]; // the font this style shows in each theme, first theme first
@@ -52,8 +57,8 @@ export function buildTextStyles(spec: Spec, plan: Plan, platforms: string[] = Ob
     for (const row of rows) {
       // The weight a style really uses: the one it asks for, or the first of its fallbacks that exists.
       const kind = kindOf(row);
-      const define = (name: string, letterSpacing: number, asked: string): string => {
-        const weight: string = [asked, ...ts.weightFallback[asked]].find((w: string) => themeVariables.has(tokenOf(kind, w)));
+      const define = (name: string, letterSpacing: Spacing, asked: string): string => {
+        const weight: string = [asked, ...(ts.weightFallback[asked] ?? [])].find((w: string) => themeVariables.has(tokenOf(kind, w)));
         const weightToken = tokenOf(kind, weight);
         const familyToken = familyTokenOf(kind);
         styles.push({
@@ -66,8 +71,8 @@ export function buildTextStyles(spec: Spec, plan: Plan, platforms: string[] = Ob
       const normal = define(full, row.letterSpacing, row.weight);
       if (!row.emphasized) continue;
       const emphasized = define(full + ts.emphasizedSuffix, row.emphasized.letterSpacing, row.emphasized.weight);
-      // The same weight is expected only when the spec asks for it, as for ios/headline.
-      if (emphasized === normal && row.emphasized.weight !== row.weight) sameAsNormal++;
+      // Titles are left out: the user chooses their weight, and Bold makes both variants the same.
+      if (emphasized === normal && kindOf(row) === "text") sameAsNormal++;
     }
     if (sameAsNormal > 0) {
       report.push(warning("text_style_emphasis", group, "emphasized variants heavier than their normal style", `${sameAsNormal} the same`,
@@ -101,7 +106,7 @@ export type LiveTextStyle = {
   fontSize: number;
   lineHeight: string; // "64", "Auto" or "120%"
   letterSpacing: string; // "-0.2" or "2%"
-  weight: string; // the weight token's last word, such as semibold, or the font's style when it is not linked
+  weight: string; // the weight token's last word, such as semibold, the weight chosen for titles, or the font's style when it is not linked
 };
 export type TextStyleTableSection = { name: string; rows: LiveTextStyle[] };
 export type TextStyleTable = { group: string; count: number; description: string; sections: TextStyleTableSection[] };

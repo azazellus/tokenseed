@@ -12,8 +12,8 @@ import { appearanceRenames, themeRenames, buildPlan, namePalettes, themeModeName
 import type { Inputs, Plan, ThemeInput } from "../src/foundations.ts";
 import { buildTables } from "../src/tables.ts";
 import { buildShowcase, showcaseVariables } from "../src/showcase.ts";
-import { allLayers, alreadyThere, buildComponents, componentNames, figmaName, ICONS, layerVariables, readChoices, variantName } from "../src/components.ts";
-import { buildTextStyles, buildTextStyleTables, findOrphanTextStyles, shortNumber } from "../src/text-styles.ts";
+import { allLayers, alreadyThere, buildComponents, clipsContent, componentNames, figmaName, ICONS, layerVariables, readChoices, variantName } from "../src/components.ts";
+import { buildTextStyles, buildTextStyleTables, findOrphanTextStyles, shortNumber, spacingUnit } from "../src/text-styles.ts";
 import { appearancePreviews, brandStar } from "../src/previews.ts";
 import { addMissingModes, nameModes } from "../src/modes-figma.ts";
 import { fileHasTokens, inputsToShow, readSavedInputs } from "../src/saved-inputs.ts";
@@ -117,8 +117,8 @@ assert.equal(plan.ok, true, JSON.stringify(plan.report.filter((r) => r.severity 
 const count = (c: string) => plan.variables.filter((v) => v.collection === c).length;
 // Primitives: Black + White, Gray 13, five palettes x 13, 28 sizes, 1 family, 5 slot-matching weights, 15 opacities.
 assert.equal(count("Primitives"), 2 + 13 + 5 * 13 + 28 + 1 + 5 + 15);
-// Theme: neutral 15, five other roles x 13, alpha 30 + 75, typography 12 (6 for text, 6 for titles), size 11 + 16 + 5.
-assert.equal(count("Theme"), 15 + 5 * 13 + 30 + 75 + 12 + 32);
+// Theme: neutral 15, five other roles x 13, alpha 30 + 75, typography 13 (6 for text, 7 for titles), size 11 + 16 + 5.
+assert.equal(count("Theme"), 15 + 5 * 13 + 30 + 75 + 13 + 32);
 assert.equal(count("Appearance"), Object.keys(spec.appearance.tokens).length);
 
 const find = (c: string, name: string) => plan.variables.find((v) => v.collection === c && v.name === name)!;
@@ -1628,9 +1628,9 @@ assert.equal(buildPlan(spec, { numberOfThemes: 1 } as unknown as Inputs).ok, fal
   assert.deepEqual(all.report, []);
   for (const s of all.styles) assert.ok(/^(android|ios|web)(\/[a-z0-9-]+)+$/.test(s.name), `lowercase name: ${s.name}`);
   const medium = named(all.styles, "android/display/medium");
-  assert.deepEqual([medium.fontSize, medium.lineHeight, medium.letterSpacing, medium.weightToken], [45, 52, 0, "typography/font-weight/title/regular"]);
+  assert.deepEqual([medium.fontSize, medium.lineHeight, medium.letterSpacing, medium.weightToken], [45, 52, 0, "typography/font-weight/title/default"]);
   assert.equal(medium.familyToken, "typography/font-family/title");
-  assert.equal(named(all.styles, "android/display/medium-emphasized").weightToken, "typography/font-weight/title/medium");
+  assert.equal(named(all.styles, "android/display/medium-emphasized").weightToken, "typography/font-weight/title/bold");
   assert.equal(named(all.styles, "ios/title2-emphasized").weightToken, "typography/font-weight/title/bold");
   assert.equal(named(all.styles, "web/h1-emphasized"), undefined, "headings have no emphasized variant");
   assert.equal(named(all.styles, "web/body/medium-emphasized").weightToken, "typography/font-weight/semibold");
@@ -1651,17 +1651,22 @@ assert.equal(buildPlan(spec, { numberOfThemes: 1 } as unknown as Inputs).ok, fal
   assert.deepEqual(regularOnly.report.map((r) => [r.check, r.severity, r.token]), [
     ["text_style_emphasis", "warning", "android"], ["text_style_emphasis", "warning", "ios"], ["text_style_emphasis", "warning", "web"],
   ]);
-  // ios/headline-emphasized is the same by design, so it alone is not a warning.
-  assert.ok(regularOnly.report[1].message.startsWith("10 "));
+  // Titles are not counted, because the user chooses their weight: only the six text styles of iOS are.
+  assert.ok(regularOnly.report[1].message.startsWith("6 "));
 
   // A font with no standard weight: its only style is used everywhere.
   const black = stylesFor([["Black"]]);
   assert.equal(black.styles.length, 71);
   assert.ok(black.styles.every((s) => s.fonts[0].style === "Black"));
 
+  // Web headings are set tighter, in percent of their size. Every other style is in pixels.
+  assert.deepEqual(all.styles.filter((s) => typeof s.letterSpacing === "string").map((s) => [s.name.replace("web/", ""), s.letterSpacing]),
+    [["display", "-3%"], ["h1", "-2%"], ["h2", "-2%"], ["h3", "-2%"], ["h4", "-2%"], ["h5", "-2%"], ["h6", "-1%"]]);
+  assert.deepEqual([spacingUnit("-2%"), spacingUnit(0.5)], [{ unit: "PERCENT", value: -2 }, { unit: "PIXELS", value: 0.5 }]);
+
   // Tables: one per group, rows in the spec's order, each emphasized variant right after its style.
-  const liveFrom = (list: { name: string; fontSize: number; lineHeight: number; letterSpacing: number; weightToken: string }[]) => list.map((s) => ({
-    id: s.name, name: s.name, fontSize: s.fontSize, lineHeight: shortNumber(s.lineHeight), letterSpacing: shortNumber(s.letterSpacing), weight: s.weightToken.split("/").pop()!,
+  const liveFrom = (list: { name: string; fontSize: number; lineHeight: number; letterSpacing: number | string; weightToken: string }[]) => list.map((s) => ({
+    id: s.name, name: s.name, fontSize: s.fontSize, lineHeight: shortNumber(s.lineHeight), letterSpacing: typeof s.letterSpacing === "string" ? s.letterSpacing : shortNumber(s.letterSpacing), weight: s.weightToken.split("/").pop()!,
   }));
   const tables = buildTextStyleTables(spec, liveFrom(all.styles).reverse());
   assert.deepEqual(tables.map((t) => [t.group, t.count]), [["android", 30], ["ios", 22], ["web", 19]]);
@@ -1900,6 +1905,21 @@ assert.ok(checksOf({ numberOfThemes: 1, themes: [{ ...themeA, custom: { action: 
       assert.equal(allStyles(p).styles.find((s) => s.name === "web/h1")!.fonts[themes.indexOf(single)].style, style);
     }
   }
+  // Title weight: Bold when it is not chosen, one for each theme, on every title. Emphasized titles are always Bold.
+  assert.deepEqual(token(same, "typography/font-weight/title/default"), { "Main theme": { alias: "Typography/Font-weight/Bold" } });
+  const weights = buildPlan(spec, { numberOfThemes: 2, themes: [{ ...inter, titleWeight: "medium" }, { ...playfair, titleWeight: "regular" }] });
+  assert.deepEqual(token(weights, "typography/font-weight/title/default"), { "Main theme": { alias: "Typography/Font-weight/Medium" }, "Custom theme": { alias: "Typography/Font-weight/Regular" } });
+  for (const s of allStyles(weights).styles.filter((x) => titles.includes(x.name))) {
+    assert.equal(s.weightToken, `typography/font-weight/title/${s.name.endsWith("-emphasized") ? "bold" : "default"}`, s.name);
+  }
+  assert.ok(!weights.report.some((r) => r.token === "title weight"));
+  // A chosen weight the font does not have: the closest one, and a warning. A weight that does not exist is an error.
+  const closest = buildPlan(spec, { numberOfThemes: 1, themes: [{ ...playfair, titleWeight: "light" }] });
+  assert.deepEqual(token(closest, "typography/font-weight/title/default"), { "Main theme": { alias: "Typography/Font-weight/Regular" } });
+  assert.ok(closest.ok && closest.report.some((r) => r.check === "text_style_weight" && r.token === "title weight"));
+  assert.ok(buildPlan(spec, { numberOfThemes: 1, themes: [{ ...inter, titleWeight: "heavy" }] }).report.some((r) => r.check === "missing_input" && r.token === "title weight"));
+  // tokens.json: the weights that can be chosen are the weight slots.
+  assert.deepEqual(spec.inputs.titleFontWeights.allowed, Object.keys(spec.textStyles.weightFallback).filter((k) => k !== "description"));
   // A title font that is not installed stops generation, with its name in the message.
   const gone = buildPlan(spec, { numberOfThemes: 1, themes: [{ ...inter, titleFontFamily: "Gone Sans" }] });
   assert.ok(gone.report.some((r) => r.check === "missing_input" && r.message.includes("Gone Sans")));
@@ -1912,10 +1932,11 @@ assert.ok(checksOf({ numberOfThemes: 1, themes: [{ ...themeA, custom: { action: 
 {
   const styles = { Inter: themeA.availableWeights!, "Playfair Display": ["Regular", "Bold", "Black"], Poster: ["Black"] };
   const show = (fontFamily: string, titleFontFamily = "") => fontPreviewLines(spec, { fontFamily, titleFontFamily }, styles).map((l) => [l.kind, l.family, l.style, l.fontSize]);
-  assert.deepEqual(show("Inter"), [["title", "Inter", "Semi Bold", 28], ["text", "Inter", "Regular", 16]]);
+  assert.deepEqual(show("Inter"), [["title", "Inter", "Bold", 28], ["text", "Inter", "Regular", 16]]);
   assert.deepEqual(show("Inter", "Playfair Display"), [["title", "Playfair Display", "Bold", 28], ["text", "Inter", "Regular", 16]]);
   assert.deepEqual(show("Poster"), [["title", "Poster", "Black", 28], ["text", "Poster", "Black", 16]]);
   assert.deepEqual(show("Inter", "Gone Sans")[0], ["title", "Gone Sans", null, 28]); // not available: nothing to draw
+  assert.equal(fontPreviewLines(spec, { fontFamily: "Inter", titleWeight: "regular" }, styles)[0].style, "Regular"); // the chosen weight
   // The preview shows the same fonts as the text styles that Generate tokens makes.
   for (const titleFontFamily of ["", "Playfair Display", "Poster"] as (keyof typeof styles | "")[]) {
     const p = buildPlan(spec, { numberOfThemes: 1, themes: [{ ...themeA, titleFontFamily, availableTitleWeights: titleFontFamily ? styles[titleFontFamily] : undefined }] });
@@ -2009,6 +2030,12 @@ assert.ok(checksOf({ numberOfThemes: 1, themes: [{ ...themeA, custom: { action: 
         assert.equal(new Set(s.variants.map((v) => Object.keys(v.props).join())).size, 1, s.name);
         for (const v of s.variants) {
           for (const n of layerVariables(v.root)) assert.ok(r.variables.has(n), `${s.name}: ${n}`);
+          // A border with an effect is clipped, and a focus ring never is.
+          for (const f of allLayers(v.root)) if (f.kind === "frame") {
+            const hasRing = f.children.some((c) => c.kind === "ring");
+            if (hasRing) assert.equal(clipsContent(f), false, `${s.name}: ring`);
+            else if (f.border && f.effect) assert.equal(clipsContent(f), true, `${s.name}: ${f.name}`);
+          }
           for (const l of allLayers(v.root)) {
             if (l.kind === "text") assert.ok(r.textStyles.has(l.style) && l.style.startsWith(platform + "/"), l.style);
             if (l.kind === "icon") assert.ok(l.icon in ICONS && r.made.icons.includes(l.icon));

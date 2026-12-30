@@ -51,6 +51,11 @@ export type ComponentSet = {
 export type EffectStyleDef = { name: string; layers: ShadowLayer[] };
 export type ComponentPlan = { pages: { name: string; components: string[] }[]; sets: ComponentSet[]; effectStyles: EffectStyleDef[]; icons: string[]; problems: string[] };
 
+// "Clip content" in Figma. A frame with a border and an effect is clipped, or the effect would also change its border.
+// The exception is a frame with a focus ring: the ring is outside the frame, so clipping would hide it.
+export const clipsContent = (f: Frame): boolean =>
+  f.clip ?? (!!f.border && !!f.effect && !f.children.some((c) => c.kind === "ring"));
+
 // The icons, drawn as 2px lines on a 24px square.
 export const ICONS: Record<string, string> = {
   add: "M12 5v14M5 12h14",

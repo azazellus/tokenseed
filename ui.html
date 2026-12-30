@@ -257,6 +257,7 @@
   .picker .text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .picker select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font: inherit; }
   .picker.font { width: 256px; }
+  .picker.weight { width: 136px; }
   .picker.canvas { flex: 1; min-width: 0; padding-left: 2px; }
   /* A label and its field: the label first, the field fills the rest of the row. */
   .canvas-row, .option-row { align-self: stretch; display: flex; align-items: center; gap: 16px; }
@@ -446,7 +447,7 @@
   .group-box .rows { display: flex; flex-direction: column; gap: 16px; }
   /* "Add color": a recessed strip as tall as a palette, with the button in the middle. */
   .add-row { display: flex; align-items: center; justify-content: center; height: 48px; border-radius: 8px; background: var(--add-bg); box-shadow: var(--line), var(--concave); }
-  /* The font of the theme, and the one for its titles, side by side. */
+  /* The font of the theme, the one for its titles, and the weight of the titles, side by side. */
   .typo-box { flex-direction: row; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
   /* The two fonts at work, drawn by Figma: a title and a line of text. Its height is fixed, so nothing jumps while a font loads. */
   .font-preview { flex: 1 0 100%; min-width: 0; box-sizing: border-box; min-height: 100px; padding: 16px; border-radius: 8px; overflow: hidden;
@@ -1040,6 +1041,7 @@
 
   // ---------- Values sent by the plugin (from spec/tokens.json and Figma) ----------
   let FONTS = {}; // font family -> non-italic styles
+  let TITLE_WEIGHTS = { allowed: ["bold"], default: "bold", fallback: { bold: [] } }; // the weights titles can have, and the closest ones
   let GRAY = {}; // Gray palette step -> HEX, for the canvas swatches
   let LIGHT_STEPS = ["white", 50];
   let DARK_STEPS = [950, 900, 850, "black"];
@@ -1445,6 +1447,8 @@
             <div class="picker font" data-font="text"><span class="text"></span>${icon("arrow", 16)}<select aria-label="Font family"></select></div></div>
           <div class="col"><h3>Title font family</h3>
             <div class="picker font" data-font="title"><span class="text"></span>${icon("arrow", 16)}<select aria-label="Title font family"></select></div></div>
+          <div class="col"><h3>Title weight</h3>
+            <div class="picker weight"><span class="text"></span>${icon("arrow", 16)}<select aria-label="Title weight"></select></div></div>
           <div class="font-preview" aria-live="polite"></div>
         </div>
       </div>`);
@@ -1475,6 +1479,7 @@
     setupFont(panel, "text", saved?.fontFamily || copyFrom?.fontFamily() || (FONTS.Inter ? "Inter" : Object.keys(FONTS)[0] || ""));
     // Titles use the same font until another one is chosen.
     setupFont(panel, "title", saved ? saved.titleFontFamily || "" : copyFrom?.titleFontFamily() || "");
+    setupTitleWeight(panel, saved ? saved.titleWeight : copyFrom?.titleWeight());
     askFontPreview(panel);
     refreshAddTheme();
     return panel;
@@ -1553,7 +1558,7 @@
     show();
   }
 
-  // A font dropdown lists the installed families. The plugin chooses the weights itself.
+  // A font dropdown lists the installed families.
   // The one for titles also offers "Same as font family", with an empty value.
   const SAME_FONT = "Same as font family";
   function setupFont(panel, kind, family) {
@@ -1566,9 +1571,31 @@
       + families.map((f) => `<option value="${esc(f)}">${esc(f)}${FONTS[f] ? "" : " (not installed)"}</option>`).join("");
     select.value = family;
     const show = () => { picker.querySelector(".text").textContent = select.value || SAME_FONT; };
-    select.onchange = () => { show(); askFontPreview(panel); };
+    select.onchange = () => { show(); panel.showTitleWeights(); askFontPreview(panel); };
     panel[isTitle ? "titleFontFamily" : "fontFamily"] = () => select.value;
     show();
+  }
+
+  // The weight of all titles. It lists the weights the title font has, with the font's own names ("Semi Bold").
+  // A font without the wanted weight shows the closest one; going back to a font that has it brings it back.
+  function setupTitleWeight(panel, saved) {
+    const picker = panel.querySelector(".picker.weight");
+    const select = picker.querySelector("select");
+    const { allowed, fallback, default: usual } = TITLE_WEIGHTS;
+    let wanted = allowed.includes(saved) ? saved : usual;
+    const showText = () => { picker.querySelector(".text").textContent = select.selectedOptions[0]?.textContent || ""; };
+    panel.showTitleWeights = () => {
+      const styles = FONTS[panel.titleFontFamily() || panel.fontFamily()] || [];
+      const has = allowed.map((slot) => ({ slot, name: styles.find((s) => s.replace(/\s+/g, "").toLowerCase() === slot) })).filter((w) => w.name);
+      // A font with none of these weights has one choice, its first style. One that is not installed keeps the wanted weight.
+      if (!has.length) has.push(styles.length ? { slot: "", name: styles[0] } : { slot: wanted, name: wanted[0].toUpperCase() + wanted.slice(1) });
+      select.innerHTML = has.map((w) => `<option value="${esc(w.slot)}">${esc(w.name)}</option>`).join("");
+      select.value = [wanted, ...fallback[wanted]].find((slot) => has.some((w) => w.slot === slot)) ?? has[0].slot;
+      showText();
+    };
+    select.onchange = () => { wanted = select.value || wanted; showText(); askFontPreview(panel); };
+    panel.titleWeight = () => select.value;
+    panel.showTitleWeights();
   }
 
   // Asks Figma to draw the preview of a theme's two fonts. It answers with "font-preview-result".
@@ -1577,7 +1604,7 @@
     panel.previewId = newKey();
     panel.querySelector(".font-preview").classList.add("loading");
     parent.postMessage({ pluginMessage: {
-      type: "font-preview", id: panel.previewId, fontFamily: panel.fontFamily(), titleFontFamily: panel.titleFontFamily(),
+      type: "font-preview", id: panel.previewId, fontFamily: panel.fontFamily(), titleFontFamily: panel.titleFontFamily(), titleWeight: panel.titleWeight(),
     } }, "*");
   }
   function showFontPreview({ id, lines }) {
@@ -2016,6 +2043,7 @@
     const themes = panels.map((p) => {
       const t = { brand: p.colors.brand.get(), neutral: p.colors.neutral.get(), saturation: p.saturation(), fontFamily: p.fontFamily() };
       if (p.titleFontFamily()) t.titleFontFamily = p.titleFontFamily();
+      if (p.titleWeight()) t.titleWeight = p.titleWeight();
       for (const r of roles) t[r] = p.colors[r].get();
       t.custom = {};
       customIds.forEach((id, i) => { t.custom[customRoles[i]] = p.querySelector(`[data-custom="${id}"] .fields`).get(); });
@@ -2067,6 +2095,7 @@
         saturation: t.saturation,
         fontFamily: t.fontFamily,
         titleFontFamily: t.titleFontFamily,
+        titleWeight: t.titleWeight,
       });
     }
     for (const role of inputs.customRoles || []) {
@@ -2355,6 +2384,7 @@
     if (msg.type === "ui-mode") setUiMode(msg.mode);
     if (msg.type === "saved-inputs") {
       FONTS = msg.fonts || {};
+      TITLE_WEIGHTS = msg.ui?.titleWeights || TITLE_WEIGHTS;
       GRAY = msg.ui?.gray || {};
       LIGHT_STEPS = msg.ui?.lightSteps || LIGHT_STEPS;
       DARK_STEPS = msg.ui?.darkSteps || DARK_STEPS;

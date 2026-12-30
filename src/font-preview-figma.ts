@@ -2,6 +2,7 @@
 // installed on the computer, and Figma has more. Each line is a temporary text layer: it is exported as an SVG, with
 // its letters as shapes, and removed at once.
 
+import { spacingUnit } from "./text-styles.ts";
 import type { FontPreviewLine } from "./font-preview.ts";
 
 // The temporary layers that exist right now. If the plugin is closed in that moment, they are removed too.
@@ -29,7 +30,7 @@ export async function drawFontPreview(line: FontPreviewLine): Promise<string | n
     node.fontName = fontName;
     node.fontSize = line.fontSize;
     node.lineHeight = { unit: "PIXELS", value: line.lineHeight };
-    node.letterSpacing = { unit: "PIXELS", value: line.letterSpacing };
+    node.letterSpacing = spacingUnit(line.letterSpacing);
     node.fills = [{ type: "SOLID", color: { r: 0, g: 0, b: 0 } }];
     node.characters = line.text;
     const svg = await node.exportAsync({ format: "SVG_STRING", useAbsoluteBounds: true });

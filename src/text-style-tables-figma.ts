@@ -5,6 +5,7 @@
 import { C, divider, fixedWidth, loadFonts, solid, stack, text } from "./tables-figma.ts";
 import type { Fonts } from "./tables-figma.ts";
 import { fontLoader } from "./text-styles-figma.ts";
+import { weightSlotOf } from "./foundations.ts";
 import { buildTextStyleTables, shortNumber } from "./text-styles.ts";
 import type { LiveTextStyle, TextStyleTable } from "./text-styles.ts";
 import type { Spec } from "./foundations.ts";
@@ -51,12 +52,19 @@ export async function drawTextStyleTables(spec: Spec): Promise<TextTablesResult>
     return value && typeof value === "object" && "type" in value && value.type === "VARIABLE_ALIAS" ? textIn(value.id, "") : null;
   };
 
+  // The weight chosen for titles: its name, or "per theme" when the themes differ.
+  const titleWeight = ts.titleWeightToken.replace("{weight}", "default");
+  const chosenWeight = (id: string): string => {
+    const names = new Set(collection.modes.map((m) => weightSlotOf(textIn(id, m.modeId) ?? "")));
+    return names.size === 1 ? [...names][0] : "per theme";
+  };
+
   const live: LiveTextStyle[] = styles.map((s) => {
     const weightId = s.boundVariables?.fontStyle?.id;
     const token = weightId ? byId.get(weightId)?.name : undefined;
     return {
       id: s.id, name: s.name, fontSize: s.fontSize, lineHeight: describe(s.lineHeight), letterSpacing: describe(s.letterSpacing),
-      weight: token ? token.split("/").pop()! : s.fontName.style,
+      weight: !token ? s.fontName.style : token === titleWeight ? chosenWeight(weightId!) : token.split("/").pop()!,
     };
   });
   const tables = buildTextStyleTables(spec, live);

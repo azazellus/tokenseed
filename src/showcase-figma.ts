@@ -262,6 +262,7 @@ function box(parent: FrameNode, name: string, dir: "HORIZONTAL" | "VERTICAL", b:
   bindNumber(f, ["itemSpacing"], ctx, b.gap);
   if (b.shadow.length) {
     f.effects = b.shadow.map((l) => shadowEffect(l, ctx.vars));
+    f.clipsContent = f.strokes.length > 0; // without it, the shadow would also change the border
   }
   return f;
 }

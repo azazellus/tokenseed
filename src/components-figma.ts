@@ -3,7 +3,7 @@
 // Made again, a component is updated in place: it keeps its identity, so the instances in the file stay linked.
 // It finds its own components and layers by a plugin tag. Components and layers made by the user are never touched.
 
-import { alreadyThere, buildComponents, componentNames, figmaName, ICONS, variantName } from "./components.ts";
+import { alreadyThere, buildComponents, clipsContent, componentNames, figmaName, ICONS, variantName } from "./components.ts";
 import type { ComponentChoices, ComponentSet, Frame, Icon, Layer, Words } from "./components.ts";
 import { loadStyleFonts, shadowEffect } from "./showcase-figma.ts";
 import type { Spec } from "./foundations.ts";
@@ -450,7 +450,7 @@ function arrange(set: ComponentSetNode, def: ComponentSet, nodes: ComponentNode[
 
 async function drawFrame(node: FrameNode | ComponentNode, f: Frame, ctx: Ctx, links: Link[]): Promise<void> {
   node.layoutMode = f.dir;
-  node.clipsContent = f.clip ?? false;
+  node.clipsContent = clipsContent(f);
   node.primaryAxisAlignItems = f.main ?? "MIN";
   node.counterAxisAlignItems = f.cross ?? "CENTER";
   node.fills = f.bg ? [paint(ctx, f.bg, node)] : [];

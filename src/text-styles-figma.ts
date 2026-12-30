@@ -1,6 +1,7 @@
 // Writes the text styles described by src/text-styles.ts (foundations-spec.md section 6.1.3).
 // Figma-specific. It finds each style by name and updates it, so it never makes duplicates. It never deletes a style.
 
+import { spacingUnit } from "./text-styles.ts";
 import type { FontName, TextStyleDef } from "./text-styles.ts";
 
 export type TextStyleSummary = { created: number; updated: number; unchanged: number; problems: string[] };
@@ -31,7 +32,7 @@ function sameNumbers(style: TextStyle, def: TextStyleDef): boolean {
   const { lineHeight, letterSpacing } = style;
   return same(style.fontSize, def.fontSize)
     && lineHeight.unit === "PIXELS" && same(lineHeight.value, def.lineHeight)
-    && letterSpacing.unit === "PIXELS" && same(letterSpacing.value, def.letterSpacing);
+    && letterSpacing.unit === spacingUnit(def.letterSpacing).unit && same(letterSpacing.value, spacingUnit(def.letterSpacing).value);
 }
 
 export async function writeTextStyles(defs: TextStyleDef[]): Promise<TextStyleSummary> {
@@ -78,7 +79,7 @@ export async function writeTextStyles(defs: TextStyleDef[]): Promise<TextStyleSu
       else await figma.loadFontAsync(style.fontName);
       style.fontSize = def.fontSize;
       style.lineHeight = { unit: "PIXELS", value: def.lineHeight };
-      style.letterSpacing = { unit: "PIXELS", value: def.letterSpacing };
+      style.letterSpacing = spacingUnit(def.letterSpacing);
       style.setBoundVariable("fontFamily", family);
       style.setBoundVariable("fontStyle", weight);
       if (isNew) summary.created++;

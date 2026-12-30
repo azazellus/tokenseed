@@ -22,7 +22,7 @@
 
   // spec/tokens.json
   var tokens_default = {
-    version: "1.46.0",
+    version: "1.47.0",
     description: "Source of truth for the design foundations specification (foundations-spec.md). Palette HEX values are user inputs and palette names come from primitives.paletteNaming; this file defines the rules, inputs, Theme mappings, alpha tokens, Appearance mappings, and ColorScheme mappings.",
     collections: {
       Primitives: { modes: ["Default"] },
@@ -395,6 +395,14 @@
         default: "the theme's font family (fontFamilies)",
         rule: "The font of titles: the text styles with font title in textStyles.groups. When it is omitted, titles use the theme's font family, and the title tokens link to the same Primitives as the text tokens."
       },
+      titleFontWeights: {
+        scope: "theme",
+        requirement: "optional",
+        type: "weight slot",
+        allowed: ["light", "regular", "medium", "semibold", "bold"],
+        default: "bold",
+        rule: "The weight of all titles in the theme (typography/font-weight/title/default), on every platform. The window lists only the weights that the title font has. When the font does not have the weight, the closest one is used, as for a weight slot (theme.fontWeights)."
+      },
       darkCanvasStep: {
         scope: "global",
         requirement: "optional",
@@ -636,6 +644,7 @@
         "typography/font-weight/medium": "auto:text.medium",
         "typography/font-weight/semibold": "auto:text.semibold",
         "typography/font-weight/bold": "auto:text.bold",
+        "typography/font-weight/title/default": "input:titleFontWeights",
         "typography/font-weight/title/light": "auto:title.light",
         "typography/font-weight/title/regular": "auto:title.regular",
         "typography/font-weight/title/medium": "auto:title.medium",
@@ -643,7 +652,7 @@
         "typography/font-weight/title/bold": "auto:title.bold"
       },
       fontWeights: {
-        description: "The plugin chooses the weights; they are not an input. The names in theme.typography that start with auto:text or auto:title are weight slots, for the theme's font family and its title font.",
+        description: "The plugin chooses the weights, except the weight of titles, which is an input (inputs.titleFontWeights). The names in theme.typography that start with auto:text or auto:title are weight slots, for the theme's font family and its title font.",
         styles: "the non-italic styles of the font family, as Figma lists them, with the font's own names",
         slotMatch: "A slot uses the style whose name equals the slot name when spaces and letter case are ignored. For example Semi Bold and SemiBold both match semibold. When no style matches any slot, the family's first style is used.",
         rule: "Every style used becomes a Primitive Typography/Font-weight/{Style}. A slot is created when it matches in at least one theme. A theme without a match uses the first weight in textStyles.weightFallback that its font has, or else the family's first style, and the report says so (text_style_weight, a warning). When no slot matches in any theme, only the regular slot is created. A font family with no style in Figma, such as one that is not installed, is a missing_input error."
@@ -1208,7 +1217,7 @@
       ]
     },
     textStyles: {
-      description: "Figma text styles made with the variables (section 6.1.3). Each style links its font family and font weight to the Theme typography tokens, so it follows the Theme mode. Styles with font title use titleFamilyToken and titleWeightToken; the others use familyToken and weightToken. Size, line height and letter spacing are plain pixel values. The emphasized variant of a style has the same size and line height, and its name ends in emphasizedSuffix.",
+      description: "Figma text styles made with the variables (section 6.1.3). Each style links its font family and font weight to the Theme typography tokens, so it follows the Theme mode. Styles with font title use titleFamilyToken and titleWeightToken; the others use familyToken and weightToken. The weight default is the title weight the user chose, and emphasized titles are always bold. Size, line height and letter spacing are plain pixel values, except a letter spacing with a % sign, which is a share of the font size. The emphasized variant of a style has the same size and line height, and its name ends in emphasizedSuffix.",
       familyToken: "typography/font-family/default",
       weightToken: "typography/font-weight/{weight}",
       titleFamilyToken: "typography/font-family/title",
@@ -1234,15 +1243,15 @@
       },
       groups: {
         android: [
-          { name: "display/large", font: "title", size: 57, lineHeight: 64, letterSpacing: -0.2, weight: "regular", emphasized: { letterSpacing: 0, weight: "medium" } },
-          { name: "display/medium", font: "title", size: 45, lineHeight: 52, letterSpacing: 0, weight: "regular", emphasized: { letterSpacing: 0, weight: "medium" } },
-          { name: "display/small", font: "title", size: 36, lineHeight: 44, letterSpacing: 0, weight: "regular", emphasized: { letterSpacing: 0, weight: "medium" } },
-          { name: "headline/large", font: "title", size: 32, lineHeight: 40, letterSpacing: 0, weight: "regular", emphasized: { letterSpacing: 0, weight: "medium" } },
-          { name: "headline/medium", font: "title", size: 28, lineHeight: 36, letterSpacing: 0, weight: "regular", emphasized: { letterSpacing: 0, weight: "medium" } },
-          { name: "headline/small", font: "title", size: 24, lineHeight: 32, letterSpacing: 0, weight: "regular", emphasized: { letterSpacing: 0, weight: "medium" } },
-          { name: "title/large", font: "title", size: 22, lineHeight: 28, letterSpacing: 0, weight: "regular", emphasized: { letterSpacing: 0, weight: "medium" } },
-          { name: "title/medium", font: "title", size: 16, lineHeight: 24, letterSpacing: 0.2, weight: "medium", emphasized: { letterSpacing: 0.15, weight: "bold" } },
-          { name: "title/small", font: "title", size: 14, lineHeight: 20, letterSpacing: 0.1, weight: "medium", emphasized: { letterSpacing: 0.1, weight: "bold" } },
+          { name: "display/large", font: "title", size: 57, lineHeight: 64, letterSpacing: -0.2, weight: "default", emphasized: { letterSpacing: 0, weight: "bold" } },
+          { name: "display/medium", font: "title", size: 45, lineHeight: 52, letterSpacing: 0, weight: "default", emphasized: { letterSpacing: 0, weight: "bold" } },
+          { name: "display/small", font: "title", size: 36, lineHeight: 44, letterSpacing: 0, weight: "default", emphasized: { letterSpacing: 0, weight: "bold" } },
+          { name: "headline/large", font: "title", size: 32, lineHeight: 40, letterSpacing: 0, weight: "default", emphasized: { letterSpacing: 0, weight: "bold" } },
+          { name: "headline/medium", font: "title", size: 28, lineHeight: 36, letterSpacing: 0, weight: "default", emphasized: { letterSpacing: 0, weight: "bold" } },
+          { name: "headline/small", font: "title", size: 24, lineHeight: 32, letterSpacing: 0, weight: "default", emphasized: { letterSpacing: 0, weight: "bold" } },
+          { name: "title/large", font: "title", size: 22, lineHeight: 28, letterSpacing: 0, weight: "default", emphasized: { letterSpacing: 0, weight: "bold" } },
+          { name: "title/medium", font: "title", size: 16, lineHeight: 24, letterSpacing: 0.2, weight: "default", emphasized: { letterSpacing: 0.15, weight: "bold" } },
+          { name: "title/small", font: "title", size: 14, lineHeight: 20, letterSpacing: 0.1, weight: "default", emphasized: { letterSpacing: 0.1, weight: "bold" } },
           { name: "body/large", size: 16, lineHeight: 24, letterSpacing: 0.5, weight: "regular", emphasized: { letterSpacing: 0.15, weight: "medium" } },
           { name: "body/medium", size: 14, lineHeight: 20, letterSpacing: 0.2, weight: "regular", emphasized: { letterSpacing: 0.25, weight: "medium" } },
           { name: "body/small", size: 12, lineHeight: 16, letterSpacing: 0.4, weight: "regular", emphasized: { letterSpacing: 0.4, weight: "medium" } },
@@ -1251,11 +1260,11 @@
           { name: "label/small", size: 11, lineHeight: 16, letterSpacing: 0.5, weight: "medium", emphasized: { letterSpacing: 0.5, weight: "bold" } }
         ],
         ios: [
-          { name: "large-title", font: "title", size: 34, lineHeight: 41, letterSpacing: 0, weight: "regular", emphasized: { letterSpacing: 0, weight: "bold" } },
-          { name: "title", font: "title", size: 28, lineHeight: 34, letterSpacing: 0, weight: "regular", emphasized: { letterSpacing: 0, weight: "bold" } },
-          { name: "title2", font: "title", size: 22, lineHeight: 28, letterSpacing: 0, weight: "regular", emphasized: { letterSpacing: 0, weight: "bold" } },
-          { name: "title3", font: "title", size: 20, lineHeight: 25, letterSpacing: 0, weight: "regular", emphasized: { letterSpacing: 0, weight: "semibold" } },
-          { name: "headline", font: "title", size: 17, lineHeight: 22, letterSpacing: 0, weight: "semibold", emphasized: { letterSpacing: 0, weight: "semibold" } },
+          { name: "large-title", font: "title", size: 34, lineHeight: 41, letterSpacing: 0, weight: "default", emphasized: { letterSpacing: 0, weight: "bold" } },
+          { name: "title", font: "title", size: 28, lineHeight: 34, letterSpacing: 0, weight: "default", emphasized: { letterSpacing: 0, weight: "bold" } },
+          { name: "title2", font: "title", size: 22, lineHeight: 28, letterSpacing: 0, weight: "default", emphasized: { letterSpacing: 0, weight: "bold" } },
+          { name: "title3", font: "title", size: 20, lineHeight: 25, letterSpacing: 0, weight: "default", emphasized: { letterSpacing: 0, weight: "bold" } },
+          { name: "headline", font: "title", size: 17, lineHeight: 22, letterSpacing: 0, weight: "default", emphasized: { letterSpacing: 0, weight: "bold" } },
           { name: "body", size: 17, lineHeight: 22, letterSpacing: 0, weight: "regular", emphasized: { letterSpacing: 0, weight: "semibold" } },
           { name: "callout", size: 16, lineHeight: 21, letterSpacing: 0, weight: "regular", emphasized: { letterSpacing: 0, weight: "semibold" } },
           { name: "subheadline", size: 15, lineHeight: 20, letterSpacing: 0, weight: "regular", emphasized: { letterSpacing: 0, weight: "semibold" } },
@@ -1264,13 +1273,13 @@
           { name: "caption2", size: 11, lineHeight: 13, letterSpacing: 0, weight: "regular", emphasized: { letterSpacing: 0, weight: "semibold" } }
         ],
         web: [
-          { name: "display", font: "title", tableSection: "headings", size: 64, lineHeight: 72, letterSpacing: 0, weight: "bold" },
-          { name: "h1", font: "title", tableSection: "headings", size: 48, lineHeight: 56, letterSpacing: 0, weight: "bold" },
-          { name: "h2", font: "title", tableSection: "headings", size: 40, lineHeight: 48, letterSpacing: 0, weight: "bold" },
-          { name: "h3", font: "title", tableSection: "headings", size: 32, lineHeight: 40, letterSpacing: 0, weight: "semibold" },
-          { name: "h4", font: "title", tableSection: "headings", size: 28, lineHeight: 36, letterSpacing: 0, weight: "semibold" },
-          { name: "h5", font: "title", tableSection: "headings", size: 24, lineHeight: 32, letterSpacing: 0, weight: "semibold" },
-          { name: "h6", font: "title", tableSection: "headings", size: 20, lineHeight: 28, letterSpacing: 0, weight: "semibold" },
+          { name: "display", font: "title", tableSection: "headings", size: 64, lineHeight: 72, letterSpacing: "-3%", weight: "default" },
+          { name: "h1", font: "title", tableSection: "headings", size: 48, lineHeight: 56, letterSpacing: "-2%", weight: "default" },
+          { name: "h2", font: "title", tableSection: "headings", size: 40, lineHeight: 48, letterSpacing: "-2%", weight: "default" },
+          { name: "h3", font: "title", tableSection: "headings", size: 32, lineHeight: 40, letterSpacing: "-2%", weight: "default" },
+          { name: "h4", font: "title", tableSection: "headings", size: 28, lineHeight: 36, letterSpacing: "-2%", weight: "default" },
+          { name: "h5", font: "title", tableSection: "headings", size: 24, lineHeight: 32, letterSpacing: "-2%", weight: "default" },
+          { name: "h6", font: "title", tableSection: "headings", size: 20, lineHeight: 28, letterSpacing: "-1%", weight: "default" },
           { name: "body/large", size: 20, lineHeight: 28, letterSpacing: 0, weight: "regular", emphasized: { letterSpacing: 0, weight: "semibold" } },
           { name: "body/medium", size: 16, lineHeight: 24, letterSpacing: 0, weight: "regular", emphasized: { letterSpacing: 0, weight: "semibold" } },
           { name: "body/small", size: 14, lineHeight: 20, letterSpacing: 0, weight: "regular", emphasized: { letterSpacing: 0, weight: "semibold" } },
@@ -1428,7 +1437,7 @@
         platform: { label: "Text styles", values: { android: "Android", ios: "iOS", web: "Web" }, default: "web" }
       },
       effectStyles: {
-        description: "The Figma effect styles made when effects is on: style name -> the shadows it stacks (showcase.shadows).",
+        description: "The Figma effect styles made when effects is on: style name -> the shadows it stacks (showcase.shadows). A frame with both a stroke and an effect has Clip content on, so the effect does not change the stroke, except a frame with a focus ring.",
         raised: { name: "shadow/convex", shadows: ["convex"] },
         sunken: { name: "shadow/concave", shadows: ["concave"] },
         lifted: { name: "shadow/convex+drop", shadows: ["convex", "drop"] },
@@ -2586,6 +2595,23 @@
         );
       });
     }
+    const titleWeightOf = (t) => t.titleWeight || spec.inputs.titleFontWeights.default;
+    themes.forEach((t, i) => {
+      const slot = titleWeightOf(t);
+      if (!slots.includes(slot)) {
+        add("missing_input", "Theme", "title weight", themeModes[i], slots.join(", "), slot, `"${slot}" is not a title weight.`);
+      } else if (t.titleWeight && titleWeights.weights[i].length > 0 && !titleWeights.match(slot, i)) {
+        add(
+          "text_style_weight",
+          "Theme",
+          "title weight",
+          themeModes[i],
+          slot,
+          titleWeights.weights[i].join(", "),
+          `${titleFamilyOf(t)} has no ${slot} weight, so titles in ${themeModes[i]} use ${titleWeights.styleFor(slot, i)}.`
+        );
+      }
+    });
     const includeDark = inputs.includeDark !== false;
     const lightStep = canvasStepOf((_d = inputs.lightCanvasStep) != null ? _d : spec.inputs.lightCanvasStep.default);
     if (!spec.inputs.lightCanvasStep.allowed.includes(lightStep)) {
@@ -2779,6 +2805,8 @@
         theme(name, "STRING", Object.fromEntries(themeModes.map((m, i) => [m, { alias: `Typography/Font-family/${themes[i].fontFamily.trim()}` }])));
       } else if (src === "input:titleFontFamilies") {
         theme(name, "STRING", Object.fromEntries(themeModes.map((m, i) => [m, { alias: `Typography/Font-family/${titleFamilyOf(themes[i])}` }])));
+      } else if (src === "input:titleFontWeights") {
+        theme(name, "STRING", Object.fromEntries(themeModes.map((m, i) => [m, { alias: `Typography/Font-weight/${titleWeights.styleFor(titleWeightOf(themes[i]), i)}` }])));
       } else if (src.startsWith("auto:")) {
         const [kind, slot] = src.slice("auto:".length).split(".");
         const chosen = kind === "title" ? titleWeights : textWeights;
@@ -3156,7 +3184,7 @@
         kind,
         text: text2,
         family: family2,
-        style: (_a2 = closestWeight(spec, weights, row2.weight)) != null ? _a2 : null,
+        style: (_a2 = closestWeight(spec, weights, row2.weight === "default" ? fonts.titleWeight || spec.inputs.titleFontWeights.default : row2.weight)) != null ? _a2 : null,
         fontSize: row2.size,
         lineHeight: row2.lineHeight,
         letterSpacing: row2.letterSpacing
@@ -3167,6 +3195,103 @@
       line("title", "h4", spec.textStyles.tables.sample, ((_a = fonts.titleFontFamily) == null ? void 0 : _a.trim()) || family),
       line("text", "body/medium", spec.showcase.card.body.text, family)
     ];
+  }
+
+  // src/text-styles.ts
+  var spacingUnit = (s) => typeof s === "string" ? { unit: "PERCENT", value: parseFloat(s) } : { unit: "PIXELS", value: s };
+  var warning = (check, token, expected, actual, message) => ({ check, severity: "warning", collection: "Text styles", token, mode: "", expected, actual, message });
+  function buildTextStyles(spec, plan, platforms = Object.keys(spec.textStyles.groups)) {
+    var _a, _b;
+    const ts = spec.textStyles;
+    if (platforms.length === 0) return { styles: [], report: [] };
+    const inCollection = (collection) => new Map(plan.variables.filter((v) => v.collection === collection).map((v) => [v.name, v]));
+    const themeVariables = inCollection("Theme");
+    const primitives = inCollection("Primitives");
+    const kindOf = (row2) => row2.font === "title" ? "title" : "text";
+    const familyTokenOf = (kind) => kind === "title" ? ts.titleFamilyToken : ts.familyToken;
+    const tokenOf = (kind, weight) => (kind === "title" ? ts.titleWeightToken : ts.weightToken).replace("{weight}", weight);
+    const themeModes = (_b = (_a = plan.collections.find((c) => c.name === "Theme")) == null ? void 0 : _a.modes) != null ? _b : [];
+    const textOf = (token, mode) => {
+      const alias = themeVariables.get(token).values[mode].alias;
+      return Object.values(primitives.get(alias).values)[0];
+    };
+    if (!themeVariables.has(ts.familyToken)) return { styles: [], report: [] };
+    const styles = [];
+    const report = [];
+    for (const [group, rows] of Object.entries(ts.groups)) {
+      if (!platforms.includes(group)) continue;
+      let sameAsNormal = 0;
+      for (const row2 of rows) {
+        const kind = kindOf(row2);
+        const define = (name, letterSpacing, asked) => {
+          var _a2;
+          const weight = [asked, ...(_a2 = ts.weightFallback[asked]) != null ? _a2 : []].find((w) => themeVariables.has(tokenOf(kind, w)));
+          const weightToken = tokenOf(kind, weight);
+          const familyToken = familyTokenOf(kind);
+          styles.push({
+            name,
+            fontSize: row2.size,
+            lineHeight: row2.lineHeight,
+            letterSpacing,
+            familyToken,
+            weightToken,
+            fonts: themeModes.map((m) => ({ family: textOf(familyToken, m), style: textOf(weightToken, m) }))
+          });
+          return weight;
+        };
+        const full = `${group}/${row2.name}`;
+        const normal = define(full, row2.letterSpacing, row2.weight);
+        if (!row2.emphasized) continue;
+        const emphasized = define(full + ts.emphasizedSuffix, row2.emphasized.letterSpacing, row2.emphasized.weight);
+        if (emphasized === normal && kindOf(row2) === "text") sameAsNormal++;
+      }
+      if (sameAsNormal > 0) {
+        report.push(warning(
+          "text_style_emphasis",
+          group,
+          "emphasized variants heavier than their normal style",
+          `${sameAsNormal} the same`,
+          `${sameAsNormal} emphasized text style(s) in ${group} look the same as their normal style, because the font does not have every weight.`
+        ));
+      }
+    }
+    return { styles, report };
+  }
+  function findOrphanTextStyles(spec, namesInFile) {
+    const ts = spec.textStyles;
+    const groups = Object.entries(ts.groups);
+    const made = new Set(groups.flatMap(([group, rows]) => rows.flatMap((r) => [
+      `${group}/${r.name}`,
+      ...r.emphasized ? [`${group}/${r.name}${ts.emphasizedSuffix}`] : []
+    ])));
+    return namesInFile.filter((name) => groups.some(([g]) => name.startsWith(`${g}/`)) && !made.has(name)).map((name) => warning(
+      "orphan_text_style",
+      name,
+      "made by the plugin",
+      "not made by the plugin",
+      "This text style is not one the plugin makes. It was left untouched; the plugin never deletes text styles."
+    ));
+  }
+  var shortNumber = (n) => String(Math.round(n * 100) / 100);
+  function buildTextStyleTables(spec, live) {
+    const ts = spec.textStyles;
+    const byName = new Map(live.map((s) => [s.name, s]));
+    const tables = [];
+    for (const [group, rows] of Object.entries(ts.groups)) {
+      const sections = [];
+      for (const row2 of rows) {
+        const part = row2.name.includes("/") ? row2.name.split("/")[0] : row2.tableSection;
+        const sectionName = part ? `${group}/${part}` : group;
+        const found = [`${group}/${row2.name}`, `${group}/${row2.name}${ts.emphasizedSuffix}`].map((name) => byName.get(name)).filter((s) => !!s);
+        if (found.length === 0) continue;
+        let section = sections.find((x) => x.name === sectionName);
+        if (!section) sections.push(section = { name: sectionName, rows: [] });
+        section.rows.push(...found);
+      }
+      const count = sections.reduce((n, x) => n + x.rows.length, 0);
+      if (count > 0) tables.push({ group, count, description: ts.tables.descriptions[group], sections });
+    }
+    return tables;
   }
 
   // src/font-preview-figma.ts
@@ -3193,7 +3318,7 @@
       node.fontName = fontName;
       node.fontSize = line.fontSize;
       node.lineHeight = { unit: "PIXELS", value: line.lineHeight };
-      node.letterSpacing = { unit: "PIXELS", value: line.letterSpacing };
+      node.letterSpacing = spacingUnit(line.letterSpacing);
       node.fills = [{ type: "SOLID", color: { r: 0, g: 0, b: 0 } }];
       node.characters = line.text;
       const svg = await node.exportAsync({ format: "SVG_STRING", useAbsoluteBounds: true });
@@ -4192,101 +4317,6 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     }, opacity !== void 0 ? { opacity } : {});
   }
 
-  // src/text-styles.ts
-  var warning = (check, token, expected, actual, message) => ({ check, severity: "warning", collection: "Text styles", token, mode: "", expected, actual, message });
-  function buildTextStyles(spec, plan, platforms = Object.keys(spec.textStyles.groups)) {
-    var _a, _b;
-    const ts = spec.textStyles;
-    if (platforms.length === 0) return { styles: [], report: [] };
-    const inCollection = (collection) => new Map(plan.variables.filter((v) => v.collection === collection).map((v) => [v.name, v]));
-    const themeVariables = inCollection("Theme");
-    const primitives = inCollection("Primitives");
-    const kindOf = (row2) => row2.font === "title" ? "title" : "text";
-    const familyTokenOf = (kind) => kind === "title" ? ts.titleFamilyToken : ts.familyToken;
-    const tokenOf = (kind, weight) => (kind === "title" ? ts.titleWeightToken : ts.weightToken).replace("{weight}", weight);
-    const themeModes = (_b = (_a = plan.collections.find((c) => c.name === "Theme")) == null ? void 0 : _a.modes) != null ? _b : [];
-    const textOf = (token, mode) => {
-      const alias = themeVariables.get(token).values[mode].alias;
-      return Object.values(primitives.get(alias).values)[0];
-    };
-    if (!themeVariables.has(ts.familyToken)) return { styles: [], report: [] };
-    const styles = [];
-    const report = [];
-    for (const [group, rows] of Object.entries(ts.groups)) {
-      if (!platforms.includes(group)) continue;
-      let sameAsNormal = 0;
-      for (const row2 of rows) {
-        const kind = kindOf(row2);
-        const define = (name, letterSpacing, asked) => {
-          const weight = [asked, ...ts.weightFallback[asked]].find((w) => themeVariables.has(tokenOf(kind, w)));
-          const weightToken = tokenOf(kind, weight);
-          const familyToken = familyTokenOf(kind);
-          styles.push({
-            name,
-            fontSize: row2.size,
-            lineHeight: row2.lineHeight,
-            letterSpacing,
-            familyToken,
-            weightToken,
-            fonts: themeModes.map((m) => ({ family: textOf(familyToken, m), style: textOf(weightToken, m) }))
-          });
-          return weight;
-        };
-        const full = `${group}/${row2.name}`;
-        const normal = define(full, row2.letterSpacing, row2.weight);
-        if (!row2.emphasized) continue;
-        const emphasized = define(full + ts.emphasizedSuffix, row2.emphasized.letterSpacing, row2.emphasized.weight);
-        if (emphasized === normal && row2.emphasized.weight !== row2.weight) sameAsNormal++;
-      }
-      if (sameAsNormal > 0) {
-        report.push(warning(
-          "text_style_emphasis",
-          group,
-          "emphasized variants heavier than their normal style",
-          `${sameAsNormal} the same`,
-          `${sameAsNormal} emphasized text style(s) in ${group} look the same as their normal style, because the font does not have every weight.`
-        ));
-      }
-    }
-    return { styles, report };
-  }
-  function findOrphanTextStyles(spec, namesInFile) {
-    const ts = spec.textStyles;
-    const groups = Object.entries(ts.groups);
-    const made = new Set(groups.flatMap(([group, rows]) => rows.flatMap((r) => [
-      `${group}/${r.name}`,
-      ...r.emphasized ? [`${group}/${r.name}${ts.emphasizedSuffix}`] : []
-    ])));
-    return namesInFile.filter((name) => groups.some(([g]) => name.startsWith(`${g}/`)) && !made.has(name)).map((name) => warning(
-      "orphan_text_style",
-      name,
-      "made by the plugin",
-      "not made by the plugin",
-      "This text style is not one the plugin makes. It was left untouched; the plugin never deletes text styles."
-    ));
-  }
-  var shortNumber = (n) => String(Math.round(n * 100) / 100);
-  function buildTextStyleTables(spec, live) {
-    const ts = spec.textStyles;
-    const byName = new Map(live.map((s) => [s.name, s]));
-    const tables = [];
-    for (const [group, rows] of Object.entries(ts.groups)) {
-      const sections = [];
-      for (const row2 of rows) {
-        const part = row2.name.includes("/") ? row2.name.split("/")[0] : row2.tableSection;
-        const sectionName = part ? `${group}/${part}` : group;
-        const found = [`${group}/${row2.name}`, `${group}/${row2.name}${ts.emphasizedSuffix}`].map((name) => byName.get(name)).filter((s) => !!s);
-        if (found.length === 0) continue;
-        let section = sections.find((x) => x.name === sectionName);
-        if (!section) sections.push(section = { name: sectionName, rows: [] });
-        section.rows.push(...found);
-      }
-      const count = sections.reduce((n, x) => n + x.rows.length, 0);
-      if (count > 0) tables.push({ group, count, description: ts.tables.descriptions[group], sections });
-    }
-    return tables;
-  }
-
   // src/text-styles-figma.ts
   var same = (a, b) => Math.abs(a - b) < 1e-3;
   function fontLoader(problems) {
@@ -4306,7 +4336,7 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
   }
   function sameNumbers(style, def) {
     const { lineHeight, letterSpacing } = style;
-    return same(style.fontSize, def.fontSize) && lineHeight.unit === "PIXELS" && same(lineHeight.value, def.lineHeight) && letterSpacing.unit === "PIXELS" && same(letterSpacing.value, def.letterSpacing);
+    return same(style.fontSize, def.fontSize) && lineHeight.unit === "PIXELS" && same(lineHeight.value, def.lineHeight) && letterSpacing.unit === spacingUnit(def.letterSpacing).unit && same(letterSpacing.value, spacingUnit(def.letterSpacing).value);
   }
   async function writeTextStyles(defs) {
     var _a, _b, _c, _d, _e;
@@ -4348,7 +4378,7 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
         else await figma.loadFontAsync(style.fontName);
         style.fontSize = def.fontSize;
         style.lineHeight = { unit: "PIXELS", value: def.lineHeight };
-        style.letterSpacing = { unit: "PIXELS", value: def.letterSpacing };
+        style.letterSpacing = spacingUnit(def.letterSpacing);
         style.setBoundVariable("fontFamily", family);
         style.setBoundVariable("fontStyle", weight);
         if (isNew) summary.created++;
@@ -4395,6 +4425,14 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
       if (typeof value === "string") return value;
       return value && typeof value === "object" && "type" in value && value.type === "VARIABLE_ALIAS" ? textIn(value.id, "") : null;
     };
+    const titleWeight = ts.titleWeightToken.replace("{weight}", "default");
+    const chosenWeight = (id) => {
+      const names = new Set(collection.modes.map((m) => {
+        var _a2;
+        return weightSlotOf((_a2 = textIn(id, m.modeId)) != null ? _a2 : "");
+      }));
+      return names.size === 1 ? [...names][0] : "per theme";
+    };
     const live = styles.map((s) => {
       var _a2, _b2, _c2;
       const weightId = (_b2 = (_a2 = s.boundVariables) == null ? void 0 : _a2.fontStyle) == null ? void 0 : _b2.id;
@@ -4405,7 +4443,7 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
         fontSize: s.fontSize,
         lineHeight: describe(s.lineHeight),
         letterSpacing: describe(s.letterSpacing),
-        weight: token ? token.split("/").pop() : s.fontName.style
+        weight: !token ? s.fontName.style : token === titleWeight ? chosenWeight(weightId) : token.split("/").pop()
       };
     });
     const tables = buildTextStyleTables(spec, live);
@@ -4909,6 +4947,7 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     bindNumber(f, ["itemSpacing"], ctx, b.gap);
     if (b.shadow.length) {
       f.effects = b.shadow.map((l) => shadowEffect(l, ctx.vars));
+      f.clipsContent = f.strokes.length > 0;
     }
     return f;
   }
@@ -4950,6 +4989,10 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
   }
 
   // src/components.ts
+  var clipsContent = (f) => {
+    var _a;
+    return (_a = f.clip) != null ? _a : !!f.border && !!f.effect && !f.children.some((c) => c.kind === "ring");
+  };
   var ICONS = {
     add: "M12 5v14M5 12h14",
     "chevron-down": "M6 9l6 6 6-6",
@@ -5794,11 +5837,11 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     set.resizeWithoutConstraints(right - GAP3 + PAD, bottom - GAP3 + PAD);
   }
   async function drawFrame(node, f, ctx, links) {
-    var _a, _b, _c, _d;
+    var _a, _b, _c;
     node.layoutMode = f.dir;
-    node.clipsContent = (_a = f.clip) != null ? _a : false;
-    node.primaryAxisAlignItems = (_b = f.main) != null ? _b : "MIN";
-    node.counterAxisAlignItems = (_c = f.cross) != null ? _c : "CENTER";
+    node.clipsContent = clipsContent(f);
+    node.primaryAxisAlignItems = (_a = f.main) != null ? _a : "MIN";
+    node.counterAxisAlignItems = (_b = f.cross) != null ? _b : "CENTER";
     node.fills = f.bg ? [paint2(ctx, f.bg, node)] : [];
     node.strokes = f.border ? [paint2(ctx, f.border, node)] : [];
     node.strokeAlign = "INSIDE";
@@ -5822,7 +5865,7 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
       if (node.children[index] !== made) node.insertChild(Math.min(index, node.children.length - 1), made);
       index++;
     }
-    node.minHeight = (_d = f.minHeight) != null ? _d : null;
+    node.minHeight = (_c = f.minHeight) != null ? _c : null;
     const fixedW = typeof f.width === "number", fixedH = typeof f.height === "number";
     if (fixedW || fixedH) node.resize(fixedW ? f.width : node.width, fixedH ? f.height : node.height);
     node.layoutSizingHorizontal = fixedW ? "FIXED" : f.width === "fill" ? "FILL" : "HUG";
@@ -6141,6 +6184,7 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
       // palette steps, lightest first
       hueShift: tokens_default.primitives.hueShift,
       // where the hue knobs start, and how far they go
+      titleWeights: { allowed: tokens_default.inputs.titleFontWeights.allowed, default: tokens_default.inputs.titleFontWeights.default, fallback: tokens_default.textStyles.weightFallback },
       maxThemes: tokens_default.inputs.numberOfThemes.maximum,
       firstThemeName: tokens_default.collections.Theme.firstModeName,
       // default names

@@ -95,6 +95,7 @@ async function settingsForThisFile(): Promise<{ inputs: Inputs | null; hasTokens
     darkFillDefault: spec.inputs.darkTextFillStep.default,
     steps: [...spec.primitives.steps].sort((a, b) => a - b), // palette steps, lightest first
     hueShift: spec.primitives.hueShift, // where the hue knobs start, and how far they go
+    titleWeights: { allowed: spec.inputs.titleFontWeights.allowed, default: spec.inputs.titleFontWeights.default, fallback: spec.textStyles.weightFallback },
     maxThemes: spec.inputs.numberOfThemes.maximum,
     firstThemeName: spec.collections.Theme.firstModeName, // default names
     customThemeName: spec.collections.Theme.customModeName,
@@ -109,7 +110,7 @@ async function settingsForThisFile(): Promise<{ inputs: Inputs | null; hasTokens
 
 figma.ui.onmessage = async (msg: {
   type: string; inputs: Inputs; write: boolean; options: ExportChoice; mode: string; width: number; height: number;
-  id: string; fontFamily: string; titleFontFamily: string; choices: ComponentChoices;
+  id: string; fontFamily: string; titleFontFamily: string; titleWeight?: string; choices: ComponentChoices;
 }) => {
   // While the resize handle is dragged, the window follows it. The size is remembered when it is released.
   if (msg.type === "resize" || msg.type === "resize-end") {

@@ -438,13 +438,14 @@ All Theme typography tokens have all variable scopes disabled. Figma type: STRIN
 | typography/font-weight/medium | Typography/Font-weight/{Medium} | Typography/Font-weight/{Medium} |
 | typography/font-weight/semibold | Typography/Font-weight/{Semibold} | Typography/Font-weight/{Semibold} |
 | typography/font-weight/bold | Typography/Font-weight/{Bold} | Typography/Font-weight/{Bold} |
+| typography/font-weight/title/default | User input (title weight) | User input (title weight) |
 | typography/font-weight/title/light | Typography/Font-weight/{Light} | Typography/Font-weight/{Light} |
 | typography/font-weight/title/regular | Typography/Font-weight/{Regular} | Typography/Font-weight/{Regular} |
 | typography/font-weight/title/medium | Typography/Font-weight/{Medium} | Typography/Font-weight/{Medium} |
 | typography/font-weight/title/semibold | Typography/Font-weight/{Semibold} | Typography/Font-weight/{Semibold} |
 | typography/font-weight/title/bold | Typography/Font-weight/{Bold} | Typography/Font-weight/{Bold} |
 
-**Titles.** Titles have their own font tokens: `typography/font-family/title` and `typography/font-weight/title/{weight}`. The title family always exists, and so does at least one title weight. In a theme without its own title font they link to the same Primitives as the text tokens, so a title font can be chosen later without relinking anything. Section 6.1.3 lists the text styles that use them.
+**Titles.** Titles have their own font tokens: `typography/font-family/title` and `typography/font-weight/title/{weight}`. The title family always exists, and so does at least one title weight. `typography/font-weight/title/default` is the weight the user chose for the titles of each theme, and it always exists. In a theme without its own title font they link to the same Primitives as the text tokens, so a title font can be chosen later without relinking anything. Section 6.1.3 lists the text styles that use them.
 
 **Renamed token.** `typography/font-family` is now `typography/font-family/default`. In a file that has the old name and not the new one, the plugin renames the variable in place. The list is in `tokens.json`, under `theme.renamedTokens`.
 
@@ -1036,6 +1037,7 @@ The plugin asks for each input below. Every palette input is a HEX value. The pl
 | Hue shift | Per color, in each theme | Optional | Three points, each a step and a shift in whole degrees from -60 to 60 (section 5.5), for brand, status and custom colors. Neutral colors have none | No shift |
 | Font families | Per theme | Mandatory | String | None |
 | Title font family | Per theme | Optional | String | The theme's font family |
+| Title weight | Per theme | Optional | One of: light, regular, medium, semibold, bold | bold |
 | Custom roles | Global | Optional | Zero or more role names: lowercase letters and numbers, with single hyphens between them | None added |
 | Custom colors | Per theme | Mandatory for each custom role | HEX, each | None |
 | Dark | Global | Optional | Include or not | Included |
@@ -1059,9 +1061,10 @@ Rules for inputs:
 - Custom roles add colors beyond brand and the status roles, such as `promo`. A role name uses lowercase letters and numbers, with single hyphens between them, such as `7` or `brand-2`. It is unique and not one of: neutral, brand, success, danger, warning, info, base, disabled, input, selected, focus, inverse, shadow, surface, fixed, link, action. Each theme supplies its own HEX for every custom role. A custom role generates the same tokens and checks as a status role: a Primitive palette per hue (section 5.3), the Theme tokens `color/{role}/{step}` and `color/{role}/alpha/a{NN}` (section 2.1), the Appearance tokens in section 3.3, and the checks in section 3.4.
 - Collections choose what Generate tokens writes besides Primitives and Theme, which are always written because every other collection links to them. A collection that is not chosen is not written, and its checks are skipped, so they cannot stop generation. Its variables and modes already in the file are left as they are and are not reported as `orphan_variable` or `orphan_mode`. ColorScheme does not need Appearance, because it links to Theme.
 - Text style platforms choose which groups of text styles are written (section 6.1.3). A group that is not chosen is not written, and its warnings are skipped. Its text styles already in the file are left as they are. With no platform chosen, no text style is written.
-- The plugin chooses the font weights; they are not an input. It uses the non-italic styles that the font family has in Figma and that match a weight slot in section 2.2, when spaces and letter case are ignored. A family with no matching style uses its first style. Every style used becomes a Primitive `Typography/Font-weight/{Style}`.
+- The plugin chooses the font weights, except the weight of titles. It uses the non-italic styles that the font family has in Figma and that match a weight slot in section 2.2, when spaces and letter case are ignored. A family with no matching style uses its first style. Every style used becomes a Primitive `Typography/Font-weight/{Style}`.
 - A weight slot is created when it matches in at least one theme. A theme without a match uses the closest weight its font has, in the order of the table in section 6.1.3, or else the family's first style, and the report says so (`text_style_weight`, a warning). When no slot matches in any theme, only the regular slot is created.
 - A theme can have its own title font. Without one, titles use the theme's font family. Its weights are chosen in the same way.
+- The title weight applies to every title of the theme, on all platforms. The plugin window lists only the weights that the title font has. When the font does not have the weight, the closest one is used, and the report says so when the user had chosen it (`text_style_weight`).
 - A font family with no style in Figma, such as one that is not installed, stops generation as `missing_input`. The report names the font.
 - Extra appearances are named by the user. One the user does not name is named Custom appearance, then Custom appearance 2, Custom appearance 3, and so on, with the lowest number that is free. A name uses letters, numbers, and single spaces, is unique, and is not Light or Dark. An invalid or duplicated name stops generation as `missing_input`.
 - An extra appearance copies the value of every Appearance token from its base. It also has its own canvas step: white or 50 for a Light base (default white), and 950, 900, 850, or black for a Dark base (default 900). The light or dark canvas rule below applies to it with that step. The light and dark canvas step inputs apply to Light and Dark themselves. It has its own text fill step too (default 900 for a Light base and white for a Dark base), and the text fill rules below apply to it with that step.
@@ -1468,8 +1471,8 @@ Both JSON exports use the same structure:
 
 - **When.** After Generate tokens writes the variables. The check that runs when the Generate tab opens writes no text style.
 - **What.** One group of Figma text styles per platform: android, ios, and web. The values are in `tokens.json` under `textStyles`.
-- **Font family and weight.** Each style links its font family to `typography/font-family/default`, and its font weight to `typography/font-weight/{weight}`. Titles link to `typography/font-family/title` and `typography/font-weight/title/{weight}` instead (see "Titles" below). There is one set of styles for all themes. A frame's Theme mode decides which font it shows.
-- **Other values.** Size, line height, and letter spacing are plain pixel values. They do not link to Size tokens.
+- **Font family and weight.** Each style links its font family to `typography/font-family/default`, and its font weight to `typography/font-weight/{weight}`. Titles link to `typography/font-family/title` and `typography/font-weight/title/default` instead (see "Titles" below). There is one set of styles for all themes. A frame's Theme mode decides which font it shows.
+- **Other values.** Size, line height, and letter spacing are plain pixel values. Web headings are the exception: their letter spacing is a percentage of the font size. None of them link to Size tokens.
 - **Names.** Lowercase, with a slash only where a group exists: `{platform}/{role}/{size}` or `{platform}/{name}`. An emphasized variant adds `-emphasized` to the name. It has the same size and line height.
 - **Finding styles.** The plugin finds an existing style by its name, and updates it. It never creates duplicates, and a style whose values match is not changed. A change made by hand to one of these styles is replaced.
 - **Removed styles.** The plugin never deletes a text style. A style in the android, ios, or web group that the plugin no longer makes is reported as `orphan_text_style`. Styles in other groups are not the plugin's.
@@ -1485,6 +1488,8 @@ Both JSON exports use the same structure:
 
 > Note: Every style named display, headline, or title uses the title font, whatever its size, and so do the web headings. Material 3 itself uses its plain typeface for title/medium and title/small.
 
+**Title weight.** In the tables below, `default` is the title weight the user chose for each theme (section 5.1). An emphasized title always uses `typography/font-weight/title/bold`, so it is never lighter than the normal one. When the title weight is Bold, the two look the same.
+
 A weight token exists only when a font in use has that weight (section 5.1). A style that asks for a missing weight uses the first of these that exists:
 
 | Style asks for | Then tries |
@@ -1497,7 +1502,7 @@ A weight token exists only when a font in use has that weight (section 5.1). A s
 
 Two warnings cover what this can cause:
 
-- `text_style_emphasis`: in a group, one or more emphasized variants end up with the same weight as their normal style because a weight is missing. `ios/headline-emphasized` is not counted, because Apple lists the same weight for both.
+- `text_style_emphasis`: in a group, one or more emphasized variants end up with the same weight as their normal style because a weight is missing. Titles are not counted, because the user chooses their weight.
 - `text_style_weight`: a theme's font lacks a weight that another theme's font has, or has no standard weight at all, so the closest one is used (section 5.1). There is one line per theme and font.
 
 **Tables.** The plugin draws one table per group on a page called "Text styles", in this order: android, ios, web. A group with no style in the file has no table. With no Theme collection in the file, no table is drawn.
@@ -1506,22 +1511,22 @@ Two warnings cover what this can cause:
 - **Page.** The plugin finds the page it made before (it carries a hidden tag, so it is found even if renamed), or a page named "Text styles". Otherwise it creates one.
 - **Replacing.** The rules are the same as for the color tables (section 6.1.1). The new tables are drawn first, and the earlier ones are removed only once all new ones are finished. Nothing else on the page is touched.
 - **Rows.** One per text style, in the order of the tables below, grouped by role. A style's emphasized variant follows it.
-- **Columns.** The style's name, one sample per theme, then size, line height, letter spacing, and weight. Each sample uses the text style itself, in an explicit Theme mode, so it shows that theme's font. The weight is the weight token the style links to.
+- **Columns.** The style's name, one sample per theme, then size, line height, letter spacing, and weight. Each sample uses the text style itself, in an explicit Theme mode, so it shows that theme's font. The weight is the weight token the style links to. For titles it is the weight the user chose, or "per theme" when the themes have different ones.
 - **A font that is not available.** The sample is drawn in the table's own font and says so, and the report lists the problem.
 
-**android.** The Material 3 type scale. `display/medium` is `displayMedium` in Jetpack Compose, and `display/medium-emphasized` is `displayMediumEmphasized`. The values come from the Compose Material 3 type scale tokens.
+**android.** The Material 3 type scale. `display/medium` is `displayMedium` in Jetpack Compose, and `display/medium-emphasized` is `displayMediumEmphasized`. The values come from the Compose Material 3 type scale tokens, except the weight of titles.
 
 | Style | Size | Line height | Letter spacing | Weight | Emphasized letter spacing | Emphasized weight |
 |---|---:|---:|---:|---|---:|---|
-| android/display/large | 57 | 64 | -0.2 | regular | 0 | medium |
-| android/display/medium | 45 | 52 | 0 | regular | 0 | medium |
-| android/display/small | 36 | 44 | 0 | regular | 0 | medium |
-| android/headline/large | 32 | 40 | 0 | regular | 0 | medium |
-| android/headline/medium | 28 | 36 | 0 | regular | 0 | medium |
-| android/headline/small | 24 | 32 | 0 | regular | 0 | medium |
-| android/title/large | 22 | 28 | 0 | regular | 0 | medium |
-| android/title/medium | 16 | 24 | 0.2 | medium | 0.15 | bold |
-| android/title/small | 14 | 20 | 0.1 | medium | 0.1 | bold |
+| android/display/large | 57 | 64 | -0.2 | default | 0 | bold |
+| android/display/medium | 45 | 52 | 0 | default | 0 | bold |
+| android/display/small | 36 | 44 | 0 | default | 0 | bold |
+| android/headline/large | 32 | 40 | 0 | default | 0 | bold |
+| android/headline/medium | 28 | 36 | 0 | default | 0 | bold |
+| android/headline/small | 24 | 32 | 0 | default | 0 | bold |
+| android/title/large | 22 | 28 | 0 | default | 0 | bold |
+| android/title/medium | 16 | 24 | 0.2 | default | 0.15 | bold |
+| android/title/small | 14 | 20 | 0.1 | default | 0.1 | bold |
 | android/body/large | 16 | 24 | 0.5 | regular | 0.15 | medium |
 | android/body/medium | 14 | 20 | 0.2 | regular | 0.25 | medium |
 | android/body/small | 12 | 16 | 0.4 | regular | 0.4 | medium |
@@ -1529,15 +1534,15 @@ Two warnings cover what this can cause:
 | android/label/medium | 12 | 16 | 0.5 | medium | 0.5 | bold |
 | android/label/small | 11 | 16 | 0.5 | medium | 0.5 | bold |
 
-**ios.** Apple's text styles at the default Dynamic Type size, with the emphasized weight from Apple's table. The names follow SwiftUI, in lowercase: `large-title` is `.largeTitle`, `title` is Apple's Title 1, and `caption` is Apple's Caption 1. Letter spacing is 0, because Apple's values are for its San Francisco fonts.
+**ios.** Apple's text styles at the default Dynamic Type size, with the emphasized weight from Apple's table, except for titles. The names follow SwiftUI, in lowercase: `large-title` is `.largeTitle`, `title` is Apple's Title 1, and `caption` is Apple's Caption 1. Letter spacing is 0, because Apple's values are for its San Francisco fonts.
 
 | Style | Size | Line height | Letter spacing | Weight | Emphasized letter spacing | Emphasized weight |
 |---|---:|---:|---:|---|---:|---|
-| ios/large-title | 34 | 41 | 0 | regular | 0 | bold |
-| ios/title | 28 | 34 | 0 | regular | 0 | bold |
-| ios/title2 | 22 | 28 | 0 | regular | 0 | bold |
-| ios/title3 | 20 | 25 | 0 | regular | 0 | semibold |
-| ios/headline | 17 | 22 | 0 | semibold | 0 | semibold |
+| ios/large-title | 34 | 41 | 0 | default | 0 | bold |
+| ios/title | 28 | 34 | 0 | default | 0 | bold |
+| ios/title2 | 22 | 28 | 0 | default | 0 | bold |
+| ios/title3 | 20 | 25 | 0 | default | 0 | bold |
+| ios/headline | 17 | 22 | 0 | default | 0 | bold |
 | ios/body | 17 | 22 | 0 | regular | 0 | semibold |
 | ios/callout | 16 | 21 | 0 | regular | 0 | semibold |
 | ios/subheadline | 15 | 20 | 0 | regular | 0 | semibold |
@@ -1545,17 +1550,17 @@ Two warnings cover what this can cause:
 | ios/caption | 12 | 16 | 0 | regular | 0 | semibold |
 | ios/caption2 | 11 | 13 | 0 | regular | 0 | semibold |
 
-**web.** The web has no official scale, so this one belongs to this specification. Only body, label, and caption styles have emphasized variants. Headings are already Semibold or Bold, so they have no clearly heavier version.
+**web.** The web has no official scale, so this one belongs to this specification. Only body, label, and caption styles have emphasized variants. Headings are Bold unless the user chooses another title weight, so they have no emphasized version.
 
 | Style | Size | Line height | Letter spacing | Weight | Emphasized letter spacing | Emphasized weight |
 |---|---:|---:|---:|---|---:|---|
-| web/display | 64 | 72 | 0 | bold | — | — |
-| web/h1 | 48 | 56 | 0 | bold | — | — |
-| web/h2 | 40 | 48 | 0 | bold | — | — |
-| web/h3 | 32 | 40 | 0 | semibold | — | — |
-| web/h4 | 28 | 36 | 0 | semibold | — | — |
-| web/h5 | 24 | 32 | 0 | semibold | — | — |
-| web/h6 | 20 | 28 | 0 | semibold | — | — |
+| web/display | 64 | 72 | -3% | default | — | — |
+| web/h1 | 48 | 56 | -2% | default | — | — |
+| web/h2 | 40 | 48 | -2% | default | — | — |
+| web/h3 | 32 | 40 | -2% | default | — | — |
+| web/h4 | 28 | 36 | -2% | default | — | — |
+| web/h5 | 24 | 32 | -2% | default | — | — |
+| web/h6 | 20 | 28 | -1% | default | — | — |
 | web/body/large | 20 | 28 | 0 | regular | 0 | semibold |
 | web/body/medium | 16 | 24 | 0 | regular | 0 | semibold |
 | web/body/small | 14 | 20 | 0 | regular | 0 | semibold |
@@ -1572,6 +1577,7 @@ The plugin draws example components on a page called "Components showcase", so p
 - **Replacing.** As for the color tables (section 6.1.1): the new showcase is drawn first, and the one drawn by an earlier run is removed only once the new one is finished. Nothing else on the page is touched.
 - **Layout.** One row per text style platform (Android, iOS, web) whose text styles the showcase needs are all in the file. One panel per theme and appearance, set to that theme and appearance, on `color/elevation/surface/canvas/default`.
 - **Tokens.** Every color, padding, gap, corner radius, border width, and text is bound to an Appearance or Theme variable or to a text style. Only the shadow sizes, the icon dots, and the widths of the layout are plain values.
+- **Clip content.** A frame with both a stroke and an effect has "Clip content" on, so the effect does not change the stroke. The exception is a frame with a focus ring, because the ring sits outside the frame and would be hidden.
 - **Missing tokens.** A part that needs a token that is not in the file, such as the danger button when danger is turned off, is left out. The other parts do not move.
 
 | Component | What it shows | Main tokens |
