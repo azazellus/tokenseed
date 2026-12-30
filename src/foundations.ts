@@ -302,7 +302,8 @@ function orderedColors(spec: Spec, inputs: Inputs): (NamedColorInput & { theme: 
 
 // Section 1.1.8 rule 6: the status and custom colors whose OKLCH hue is close to the brand of their own theme.
 // The brand has priority, so the notice is always about the other color. A color with no hue is left out.
-function colorsCloseToBrand(colors: ReturnType<typeof orderedColors>, maxDegrees: number) {
+// shares tells whether a color uses the brand's palette: then the notice says so, whatever the hue shift.
+function colorsCloseToBrand(colors: ReturnType<typeof orderedColors>, maxDegrees: number, shares: (theme: number, role: string) => boolean) {
   const hasHue = (hex: string): boolean => hslHue(hex) !== null;
   const out: { theme: number; role: string; hex: string; label: string; degrees: number; message: string; note: string }[] = [];
   for (const c of colors) {
@@ -310,11 +311,15 @@ function colorsCloseToBrand(colors: ReturnType<typeof orderedColors>, maxDegrees
     if (c.exact || !brand || !hasHue(c.hex) || !hasHue(brand.hex)) continue;
     // A color with a hue shift is compared by its hue at step 500, where solid fills are.
     const degrees = hueDistance((hexToOklch(c.hex).H + shiftAt(c.hueShift, 500) + 360) % 360, hexToOklch(brand.hex).H);
-    if (degrees > maxDegrees) continue;
+    const shared = shares(c.theme, c.role);
+    if (degrees > maxDegrees && !shared) continue;
     out.push({
       theme: c.theme, role: c.role, hex: c.hex, label: c.label, degrees,
-      message: `The hue of ${c.label} (${c.hex}) is close to the brand color (${brand.hex}), so the two may be hard to tell apart.`,
-      note: "Its hue is close to the brand color, so the two may be hard to tell apart.",
+      message: shared
+        ? `The hue of ${c.label} (${c.hex}) is almost the same as the brand color (${brand.hex}), so it uses the brand's palette.`
+        : `The hue of ${c.label} (${c.hex}) is close to the brand color (${brand.hex}), so the two may be hard to tell apart.`,
+      note: shared ? "It uses the brand's palette, because the two colors have almost the same hue."
+        : "Its hue is close to the brand color, so the two may be hard to tell apart.",
     });
   }
   return out;
@@ -368,7 +373,8 @@ export function namePalettes(spec: Spec, inputs: Inputs) {
     return { ...s, theme: c.theme, role: c.role };
   });
   // One notice per color: being close to the brand already covers looking like the brand's palette.
-  const closeToBrand = colorsCloseToBrand(colors, spec.primitives.paletteNaming.closeToBrandDegrees);
+  const closeToBrand = colorsCloseToBrand(colors, spec.primitives.paletteNaming.closeToBrandDegrees,
+    (theme, role) => paletteOf(theme, role) === paletteOf(theme, "brand"));
   const similarOthers = similar.filter((s) => !(s.otherPalette === paletteOf(s.theme, "brand")
     && closeToBrand.some((c) => c.theme === s.theme && c.role === s.role)));
   return { ...result, similar: similarOthers, closeToBrand, paletteOf, build, colors, neutralNaming, neutralBuilt, neutralNameOf, neutralStepsOf };
@@ -675,8 +681,10 @@ export function buildPlan(spec: Spec, inputs: Inputs): Plan {
   };
   for (const [name, hex] of Object.entries(spec.primitives.baseColors) as [string, string][]) prim(name, "COLOR", hex);
   const gray = spec.primitives.neutralPalette;
-  for (const step of spec.primitives.steps) prim(`Color/${gray.name}/${step}`, "COLOR", gray.steps[String(step)]);
-  // Tinted neutrals first, right after Gray, then the other palettes.
+  // Gray only when something uses it: a theme with no tinted neutral, or a color with no hue (section 1.1.6).
+  const usesGray = [...naming.neutralNaming.assignments, ...naming.assignments].some((a) => a.palette === gray.name);
+  if (usesGray) for (const step of spec.primitives.steps) prim(`Color/${gray.name}/${step}`, "COLOR", gray.steps[String(step)]);
+  // Tinted neutrals first, then the other palettes.
   for (const p of [...naming.neutralBuilt, ...palettes]) {
     for (const step of spec.primitives.steps) prim(`Color/${p.name}/${step}`, "COLOR", p.steps[step].hex);
   }

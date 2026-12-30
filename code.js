@@ -22,7 +22,7 @@
 
   // spec/tokens.json
   var tokens_default = {
-    version: "1.53.0",
+    version: "1.54.0",
     description: "Source of truth for the design foundations specification (foundations-spec.md). Palette HEX values are user inputs and palette names come from primitives.paletteNaming; this file defines the rules, inputs, Theme mappings, alpha tokens, Appearance mappings, and ColorScheme mappings.",
     collections: {
       Primitives: { modes: ["Default"] },
@@ -209,6 +209,7 @@
       },
       neutralPalette: {
         name: "Gray",
+        createdWhen: "Something uses it: a theme with no tinted neutral (neutralTint), or a color with no hue (paletteNaming.achromatic). Otherwise it is not created.",
         steps: {
           "950": "#0D0D0D",
           "900": "#141414",
@@ -295,12 +296,12 @@
         achromatic: { rule: "A HEX whose R, G and B are equal (white, black, pure grays) has no hue.", palette: "Gray", result: "The role uses the fixed neutral palette (neutralPalette). No palette is generated for it.", brandRule: "A brand color with no hue is reported as brand_without_hue (warning), because every brand token of its theme is then gray. The plugin form starts with a white brand color, so the notice also tells the user that no brand color was chosen yet." },
         order: "Colors are named theme by theme, in theme order. Within a theme: brand, then success, danger, warning, info (the status roles in use), then the custom roles in their order.",
         shareWithinDegrees: 1,
-        shareRule: "A status or custom color whose hue is within shareWithinDegrees of a palette already named (on the hue circle) uses that palette, in any theme. The palette is generated from the first color that made it. Colors share only at the same saturation level, palettes made by a brand color included. They also share only when their hue curves (primitives.hueShift) give the same shift at every step, and a brand palette with a hue shift is shared only by a brand color with the same HEX and the same light and dark points. A brand color keeps its exact HEX (section 5.2), so it only shares a palette made by a brand color with the same HEX; otherwise it makes its own palette.",
+        shareRule: "A status or custom color first looks at the brand color of its own theme. It uses the brand's palette when their hues are within shareWithinDegrees, in HSL or in OKLCH, and the color has no hue shift or the same one as the brand: the same light and dark points, and no shift at its middle point. Otherwise, a status or custom color whose hue is within shareWithinDegrees of a palette already named (on the hue circle) uses that palette, in any theme. The palette is generated from the first color that made it. Colors share only at the same saturation level, palettes made by a brand color included. They also share only when their hue curves (primitives.hueShift) give the same shift at every step, and a brand palette with a hue shift is otherwise shared only by a brand color with the same HEX and the same light and dark points. A brand color keeps its exact HEX (section 5.2), so it only shares a palette made by a brand color with the same HEX; otherwise it makes its own palette.",
         freeNameRule: "Otherwise the color makes a new palette named by its hue's range. When that name is already taken, it takes the nearest free name on the circle (counted in names). When the two nearest free names are equally far, the one whose center is closer to 240\xB0 (the colder side) is used. When all names are taken, generation stops as missing_input.",
         similarMaxStepDifference: 0.03,
         similarRule: "After the palettes are generated, each palette is compared with every palette made before it in the naming order. When no step differs from the same step of an earlier palette by more than similarMaxStepDifference (OKLab distance, the measure of hueOnlyPalette.shiftNotice), it is reported as similar_palette (warning) against the closest such palette: the two palettes look almost the same. Hues are not compared, because HSL hues are uneven around the circle. The plugin form shows the same notice next to the color. A brand has priority over the other colors, so a palette made by a brand color is never reported.",
         closeToBrandDegrees: 13,
-        closeToBrandRule: "A status or custom color whose OKLCH hue is within closeToBrandDegrees of the brand of its own theme is reported as close_to_brand (warning), also when the two share a palette. The notice is about the other color, never the brand, and the plugin form shows it next to that color. A color with a hue shift is compared by its hue at step 500. A color with no hue (R, G, and B equal) is left out. A color with this notice gets no similar_palette notice against that brand.",
+        closeToBrandRule: "A status or custom color whose OKLCH hue is within closeToBrandDegrees of the brand of its own theme is reported as close_to_brand (warning), also when the two share a palette. A color that uses the brand's palette is always reported, and its notice says that it uses the brand's palette. The notice is about the other color, never the brand, and the plugin form shows it next to that color. A color with a hue shift is compared by its hue at step 500. A color with no hue (R, G, and B equal) is left out. A color with this notice gets no similar_palette notice against that brand.",
         rename: "The plugin remembers which color (theme and role) made each palette. When a later run gives that color's palette a new name, and the old name is not used by any palette of the new run, the plugin renames the old palette's variables in place (Color/Old/{step} becomes Color/New/{step}), so layers and aliases that use them are kept. If a variable with the new name already exists, the old palette is not renamed and is reported as orphan_variable. Nothing is deleted."
       },
       contrastPairsRule: "backgroundPalette neutral is the neutral palette of the theme that uses the palette being checked: Color/Gray, or that theme's tinted neutral (neutralTint). A palette used by several themes must meet each pairing against the neutral of every one of them. self is the palette itself. The brand HEX never changes: when the brand fails a self pairing at its own step, the background step of that pairing gets lighter instead (section 5.4 step 2).",
@@ -2221,6 +2222,16 @@
     const outer = [c.hueShift[0], c.hueShift[c.hueShift.length - 1]];
     return outer.every((p) => p.shift === 0) ? "" : `brand ${JSON.stringify(outer)}`;
   }
+  function sharesWithBrand(c, brand, maxDegrees) {
+    var _a, _b;
+    const [a, b] = [hslHue(c.hex), hslHue(brand.hex)];
+    if (a === null || b === null || ((_a = c.saturation) != null ? _a : DEFAULT_SATURATION) !== ((_b = brand.saturation) != null ? _b : DEFAULT_SATURATION)) return false;
+    if (hueDistance(a, b) > maxDegrees && hueDistance(hexToOklch(c.hex).H, hexToOklch(brand.hex).H) > maxDegrees) return false;
+    const curve = c.hueShift;
+    if (!curve || curve.every((p) => p.shift === 0)) return true;
+    const middle = curve.slice(1, -1);
+    return middle.every((p) => p.shift === 0) && curveKey(__spreadProps(__spreadValues({}, c), { exact: true })) === curveKey(brand);
+  }
   function assignPaletteNames(naming, achromaticPalette, colors) {
     var _a;
     const names = naming.names;
@@ -2236,6 +2247,13 @@
       const hue = hslHue(hex);
       if (hue === null) {
         assignments.push({ source: c.source, hex, palette: achromaticPalette });
+        continue;
+      }
+      const brand = c.exact || c.theme === void 0 ? void 0 : colors.find((x) => x.exact && x.theme === c.theme);
+      const brandPalette = brand && palettes.find((p) => p.sources.includes(brand.source));
+      if (brand && brandPalette && sharesWithBrand(c, brand, shareWithin)) {
+        brandPalette.sources.push(c.source);
+        assignments.push({ source: c.source, hex, palette: brandPalette.name });
         continue;
       }
       const level = (_a = c.saturation) != null ? _a : DEFAULT_SATURATION;
@@ -2457,22 +2475,23 @@
     }
     return out;
   }
-  function colorsCloseToBrand(colors, maxDegrees) {
+  function colorsCloseToBrand(colors, maxDegrees, shares) {
     const hasHue = (hex) => hslHue(hex) !== null;
     const out = [];
     for (const c of colors) {
       const brand = colors.find((x) => x.theme === c.theme && x.exact);
       if (c.exact || !brand || !hasHue(c.hex) || !hasHue(brand.hex)) continue;
       const degrees = hueDistance((hexToOklch(c.hex).H + shiftAt(c.hueShift, 500) + 360) % 360, hexToOklch(brand.hex).H);
-      if (degrees > maxDegrees) continue;
+      const shared = shares(c.theme, c.role);
+      if (degrees > maxDegrees && !shared) continue;
       out.push({
         theme: c.theme,
         role: c.role,
         hex: c.hex,
         label: c.label,
         degrees,
-        message: `The hue of ${c.label} (${c.hex}) is close to the brand color (${brand.hex}), so the two may be hard to tell apart.`,
-        note: "Its hue is close to the brand color, so the two may be hard to tell apart."
+        message: shared ? `The hue of ${c.label} (${c.hex}) is almost the same as the brand color (${brand.hex}), so it uses the brand's palette.` : `The hue of ${c.label} (${c.hex}) is close to the brand color (${brand.hex}), so the two may be hard to tell apart.`,
+        note: shared ? "It uses the brand's palette, because the two colors have almost the same hue." : "Its hue is close to the brand color, so the two may be hard to tell apart."
       });
     }
     return out;
@@ -2527,7 +2546,11 @@
       const c = colors.find((x) => x.source === s.source);
       return __spreadProps(__spreadValues({}, s), { theme: c.theme, role: c.role });
     });
-    const closeToBrand = colorsCloseToBrand(colors, spec.primitives.paletteNaming.closeToBrandDegrees);
+    const closeToBrand = colorsCloseToBrand(
+      colors,
+      spec.primitives.paletteNaming.closeToBrandDegrees,
+      (theme, role) => paletteOf(theme, role) === paletteOf(theme, "brand")
+    );
     const similarOthers = similar.filter((s) => !(s.otherPalette === paletteOf(s.theme, "brand") && closeToBrand.some((c) => c.theme === s.theme && c.role === s.role)));
     return __spreadProps(__spreadValues({}, result), { similar: similarOthers, closeToBrand, paletteOf, build, colors, neutralNaming, neutralBuilt, neutralNameOf, neutralStepsOf });
   }
@@ -2876,7 +2899,8 @@
     };
     for (const [name, hex] of Object.entries(spec.primitives.baseColors)) prim(name, "COLOR", hex);
     const gray = spec.primitives.neutralPalette;
-    for (const step of spec.primitives.steps) prim(`Color/${gray.name}/${step}`, "COLOR", gray.steps[String(step)]);
+    const usesGray = [...naming.neutralNaming.assignments, ...naming.assignments].some((a) => a.palette === gray.name);
+    if (usesGray) for (const step of spec.primitives.steps) prim(`Color/${gray.name}/${step}`, "COLOR", gray.steps[String(step)]);
     for (const p of [...naming.neutralBuilt, ...palettes]) {
       for (const step of spec.primitives.steps) prim(`Color/${p.name}/${step}`, "COLOR", p.steps[step].hex);
     }

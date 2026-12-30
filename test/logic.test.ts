@@ -1134,7 +1134,24 @@ const tinted = buildPlan(spec, tintedInputs);
 assert.equal(tinted.ok, true, JSON.stringify(tinted.report.filter((r) => r.severity === "error")));
 assert.equal(neutralAlias(tinted, "Main theme"), "Color/Slate/500"); // HSL hue 216.6°
 assert.equal(neutralAlias(tinted, "Custom theme"), "Color/Taupe/500"); // HSL hue 30.4°
-assert.ok(tinted.variables.some((v) => v.name === "Color/Slate/50") && tinted.variables.some((v) => v.name === "Color/Gray/50"));
+assert.ok(tinted.variables.some((v) => v.name === "Color/Slate/50"));
+// Color/Gray is made only when something uses it (section 1.1.6): a plain neutral in any theme, or a color with no hue.
+{
+  const graySteps = (inputs: Inputs) => {
+    const p = buildPlan(spec, inputs);
+    assert.ok(p.ok);
+    // Whatever is made, every link leads to a variable of the plan.
+    const names = new Set(p.variables.map((v) => v.name));
+    for (const v of p.variables) for (const x of Object.values(v.values) as any[]) if (x?.alias) assert.ok(names.has(x.alias), `${v.name} links to ${x.alias}`);
+    return p.variables.filter((v) => v.name.startsWith("Color/Gray/")).length;
+  };
+  assert.equal(graySteps(tintedInputs), 0);
+  assert.equal(graySteps({ numberOfThemes: 2, themes: [tintedInputs.themes[0], themeB] }), 13, "one theme keeps the plain neutral");
+  const white = { ...tintedInputs.themes[0], brand: { hex: "#FFFFFF" } };
+  assert.equal(graySteps({ numberOfThemes: 1, themes: [white] }), 13, "a white brand uses Gray");
+  const grayCustom = { ...tintedInputs.themes[0], custom: { extra: { hex: "#777777" } } };
+  assert.equal(graySteps({ numberOfThemes: 1, themes: [grayCustom], customRoles: ["extra"] }), 13, "an added gray color uses Gray");
+}
 // Black and white stay pure, and the neutral alpha tokens still link to them.
 assert.deepEqual(tinted.variables.find((v) => v.name === "color/neutral/white")!.values["Main theme"], { alias: "Color/White" });
 // The same tint in two themes shares one palette.
@@ -1593,6 +1610,31 @@ assert.equal(SATURATION_FACTORS[DEFAULT_SATURATION], 1);
   const both = two(theme({}), theme({ hueShift: curve(20, 0, 0) }));
   assert.ok(both.palettes.every((p) => spec.primitives.paletteNaming.names.includes(p.name)));
   assert.notDeepEqual(hexesOf(both.build().find((p) => p.name === both.paletteOf(0, "danger"))), hexesOf(both.build().find((p) => p.name === both.paletteOf(1, "danger"))));
+
+  // A color almost the same as the brand of its own theme uses the brand's palette (section 1.1.8 rule 2).
+  {
+    const shift = curve(-24, 0, 0, [50, 400, 950]);
+    const greens = (brand: any, success: any) => namePalettes(spec, { numberOfThemes: 1, themes: [{ ...themeA, brand: { hex: "#58A653", ...brand }, success: { hex: "#48A13F", ...success } }] });
+    const one = (brand: any, success: any) => { const n = greens(brand, success); return n.paletteOf(0, "brand") === n.paletteOf(0, "success"); };
+    assert.ok(one({}, {}), "0.7° apart in OKLCH, 1.9° in HSL");
+    assert.ok(one({ hueShift: shift }, { hueShift: shift }), "the same hue shift");
+    assert.ok(one({ hueShift: shift }, {}), "a hue shift on the brand only");
+    assert.ok(one({ hueShift: shift }, { hueShift: curve(0, 0, 0) }), "a hue shift that is on but moves nothing");
+    assert.ok(one({ hueShift: shift }, { hueShift: curve(-24, 0, 0) }), "the middle point's step does not count");
+    assert.ok(!one({}, { hueShift: shift }), "a hue shift on the status color only");
+    assert.ok(!one({ hueShift: shift }, { hueShift: curve(-20, 0, 0) }), "another hue shift");
+    assert.ok(!one({ hueShift: shift }, { hueShift: curve(-24, 10, 0) }), "a shift in the middle");
+    assert.ok(!one({}, { hex: "#3FA14A" }), "3.6° apart");
+    // The brand keeps its HEX, and the notice says that the palette is shared.
+    const n = greens({ hueShift: shift }, { hueShift: shift });
+    assert.ok(Object.values(n.build().find((p) => p.name === n.paletteOf(0, "brand"))!.steps).some((s) => s.hex === "#58A653"));
+    assert.match(n.closeToBrand.find((c) => c.role === "success")!.note, /uses the brand's palette/);
+    assert.match(greens({}, { hex: "#3FA14A" }).closeToBrand[0].note, /close to the brand/);
+    // The brand of its own theme comes before a palette of another theme.
+    const t = (brand: string) => ({ ...themeA, brand: { hex: brand }, success: { hex: "#58A653" } });
+    const later = namePalettes(spec, { numberOfThemes: 2, themes: [t("#2F6FED"), t("#58A653")] });
+    assert.equal(later.paletteOf(1, "success"), later.paletteOf(1, "brand"));
+  }
 
   // The input checks: a curve that breaks a rule stops generation.
   const checks = (hueShift: any) => checksOf({ numberOfThemes: 1, themes: [theme({ hueShift })] });
