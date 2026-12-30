@@ -21,7 +21,7 @@ You pick a few colors and fonts. The plugin builds full color palettes, checks t
 
 **Text style tables**, one each for Android, iOS, and web, drawn on a page called "Text styles". Each row shows a real sample for every theme, with its size, line height, letter spacing, and weight.
 
-**Components**, if you want them: buttons, form fields, messages, menus, tabs, and cards, built with your tokens. Each kind has its own page, such as "❖ Buttons". They follow every theme and color mode.
+**Components**, if you want them: buttons, form fields, messages, dialogs, tooltips, menus, tabs, cards, avatars, and list items, built with your tokens. Each kind has its own page, such as "❖ Buttons". They follow every theme and color mode.
 
 **Exports for developers:** Appearance or ColorScheme tokens as JSON, or ColorScheme tokens as Kotlin.
 

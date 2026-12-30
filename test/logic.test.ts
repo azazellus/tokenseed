@@ -12,7 +12,7 @@ import { appearanceRenames, themeRenames, buildPlan, namePalettes, themeModeName
 import type { Inputs, Plan, ThemeInput } from "../src/foundations.ts";
 import { buildTables } from "../src/tables.ts";
 import { buildShowcase, showcaseVariables } from "../src/showcase.ts";
-import { allLayers, alreadyThere, buildComponents, clipsContent, componentNames, figmaName, ICONS, layerVariables, readChoices, variantName } from "../src/components.ts";
+import { allLayers, alreadyThere, buildComponents, clipsContent, componentNames, figmaName, ICONS, layerVariables, readChoices, variantName, withWhatIsThere } from "../src/components.ts";
 import { buildTextStyles, buildTextStyleTables, findOrphanTextStyles, shortNumber, spacingUnit } from "../src/text-styles.ts";
 import { appearancePreviews, brandStar } from "../src/previews.ts";
 import { addMissingModes, nameModes } from "../src/modes-figma.ts";
@@ -2107,7 +2107,7 @@ assert.ok(checksOf({ numberOfThemes: 1, themes: [{ ...themeA, custom: { action: 
   assert.deepEqual(["Button", "Icon button", "Menu item", "Icon/chevron-down"].map(figmaName), ["Button", "IconButton", "MenuItem", "Icon/ChevronDown"]);
   assert.equal(new Set(all.made.sets.map((s) => figmaName(s.name))).size, all.made.sets.length);
   // Every control that can be focused shows it.
-  for (const name of ["Button", "Icon button", "Input field", "Text area", "Select", "Checkbox", "Radio button", "Switch", "Menu item", "Tab"]) {
+  for (const name of ["Button", "Icon button", "Input field", "Text area", "Select", "Checkbox", "Radio button", "Switch", "Menu item", "Tab", "List item"]) {
     const focus = set(all, name).variants.filter((v) => v.props.State === "Focus" && v.props.Error !== "On");
     assert.ok(focus.length > 0 && focus.every((v) => layerVariables(v.root).includes("color/border/focus")), name);
   }
@@ -2126,10 +2126,36 @@ assert.ok(checksOf({ numberOfThemes: 1, themes: [{ ...themeA, custom: { action: 
     ["default", "success/default", "warning/default", "danger/default", "info/default"].map((b) => [`color/border/${b}`, "size/border/sm", "shadow/convex"]));
   // Each message type has its own icon.
   assert.deepEqual(set(all, "Message").variants.map((v) => (v.root.children[0] as { icon: string }).icon), ["success", "warning", "danger", "info"]);
+  // Dialog, Tooltip, Avatar and List item.
+  assert.deepEqual(["Dialog", "Tooltip", "Avatar", "List item"].map((n) => set(all, n).variants.length), [2, 5, 6, 20]);
+  // A component used inside another one is made before it, and has the variant and the properties that are asked for.
+  for (const [i, s] of all.made.sets.entries()) for (const l of s.variants.flatMap((v) => allLayers(v.root))) if (l.kind === "use") {
+    const at = all.made.sets.findIndex((x) => x.name === l.set), used = all.made.sets[at];
+    assert.ok(at >= 0 && at < i, `${s.name}: ${l.set}`);
+    assert.ok(used.variants.some((v) => variantName(v.props) === variantName(l.variant)), `${s.name}: ${l.set} ${variantName(l.variant)}`);
+    for (const name of l.off ?? []) assert.ok(name in used.toggles, `${s.name}: ${name}`);
+    if (l.icon) assert.ok(all.made.icons.includes(l.icon));
+  }
+  // In a selected list item the avatar is one step stronger than the row.
+  for (const v of set(all, "List item").variants) {
+    const avatar = v.root.children.find((l) => l.name === "Avatar") as { bg?: string };
+    assert.equal(avatar.bg, v.props.State === "Selected" ? "color/bg/selected/soft" : undefined);
+  }
+  // The tooltip's arrow is on the side opposite to its position.
+  assert.deepEqual(set(all, "Tooltip").variants.map((v) => v.root.children.flatMap((l) => (l.kind === "arrow" ? [l.side] : [])).join()), ["", "bottom", "top", "right", "left"]);
+  // With nothing else in the file, a list item has no Switch and no Tag, and a dialog has no row of buttons.
+  {
+    const alone = withWhatIsThere(set(all, "List item"), () => false);
+    assert.deepEqual([alone.set.variants.length, alone.missing], [10, ["Switch", "Tag"]]);
+    const names = (has: boolean) => withWhatIsThere(set(all, "Dialog"), () => has).set.variants[0].root.children.map((l) => l.name);
+    assert.deepEqual([names(false), names(true)], [["Content"], ["Content", "Actions"]]);
+    assert.deepEqual(withWhatIsThere(set(all, "List item"), () => true), { set: set(all, "List item"), missing: [] });
+  }
   // Danger turned off: its variants are left out, and the rest is made.
   const noDanger = make({}, { numberOfThemes: 1, themes: [themeA], statusRoles: ["success", "warning", "info"] });
   assert.equal(set(noDanger, "Message").variants.length, 3);
   assert.ok(set(noDanger, "Button").variants.every((v) => v.props.Style === "Brand"));
+  assert.deepEqual(set(noDanger, "Dialog").variants.map((v) => v.props.Type), ["Default"]);
   assert.ok(!set(noDanger, "Menu").variants[0].root.children.some((l) => l.name === "Divider"));
   // Without the chosen platform's text styles nothing is made, and the user is told.
   const noWeb = make({}, undefined, (n) => !n.startsWith("web/"));

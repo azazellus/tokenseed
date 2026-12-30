@@ -35,8 +35,14 @@ export type Icon = { kind: "icon"; name: string; icon: string; size: number; col
 // The focus ring: it floats around its parent, so a focused component keeps its size.
 export type FocusRing = { kind: "ring"; name: string; border: string; borderWidth: string; gap: string; radius: string };
 // An instance of another component. optional: left out when that component is not in the file.
-export type Use = { kind: "use"; name: string; set: string; variant: Record<string, string>; texts: Record<string, string>; fill?: boolean; optional?: boolean };
-export type Layer = Frame | Words | Icon | FocusRing | Use;
+// off: its on/off properties that are turned off. icon: the icon it shows. bg: a background of its own here. shownBy: the on/off property that shows it.
+export type Use = {
+  kind: "use"; name: string; set: string; variant: Record<string, string>; texts: Record<string, string>;
+  fill?: boolean; optional?: boolean; off?: string[]; icon?: string; bg?: string; shownBy?: string;
+};
+// The arrow of a tooltip: a square turned by 45 degrees, half outside the middle of one side.
+export type Arrow = { kind: "arrow"; name: string; side: "top" | "bottom" | "left" | "right"; size: number; color: string };
+export type Layer = Frame | Words | Icon | FocusRing | Arrow | Use;
 
 export type Variant = { props: Record<string, string>; root: Frame }; // props: { Size: "Small", State: "Hover" }
 export type ComponentSet = {
@@ -61,7 +67,9 @@ export const ICONS: Record<string, string> = {
   add: "M12 5v14M5 12h14",
   "chevron-down": "M6 9l6 6 6-6",
   check: "M5 12.5l4.5 4.5L19 7.5",
+  "chevron-right": "M9 6l6 6-6 6",
   close: "M6 6l12 12M18 6L6 18",
+  user: "M16 8a4 4 0 1 1-8 0a4 4 0 0 1 8 0M4.5 20a7.5 7.5 0 0 1 15 0",
   success: "M21 12a9 9 0 1 1-18 0a9 9 0 0 1 18 0M8 12.3l2.8 2.8 5-5.6",
   danger: "M21 12a9 9 0 1 1-18 0a9 9 0 0 1 18 0M9 9l6 6M15 9l-6 6",
   warning: "M21 12a9 9 0 1 1-18 0a9 9 0 0 1 18 0M12 7.5v5.5M12 16.4v.1",
@@ -353,6 +361,79 @@ export function buildComponents(spec: Spec, choices: ComponentChoices, source: {
     },
   }];
 
+  // ---------- Dialog, tooltip, avatar and list item ----------
+  const dialogs = (): Variant[] => {
+    const d = c.dialog;
+    const button = (name: string, Style: string, Hierarchy: string, Label: string, shownBy?: string): Use =>
+      ({ kind: "use", name, set: "Button", variant: { Size: "Medium", Style, Hierarchy, State: "Default" }, texts: { Label }, optional: true, shownBy });
+    return Object.entries(d.types as Record<string, string>).filter(([, Style]) => variables.has(`color/bg/action/${c.button.styles[Style]}/default`)).map(([Type, Style]) => ({
+      props: { Type },
+      root: {
+        kind: "frame", name: "", dir: "VERTICAL", cross: "MIN", width: lay.dialogWidth, bg: d.bg, border: d.border, borderWidth: stroke,
+        radius: d.radius, padV: d.padding, padH: d.padding, gap: d.gap, effect: effect("menu"),
+        children: [
+          { kind: "frame", name: "Content", dir: "VERTICAL", cross: "MIN", width: "fill", gap: d.textGap, children: [
+            { kind: "frame", name: "Header", dir: "HORIZONTAL", cross: "MIN", width: "fill", gap: d.textGap, children: [
+              words("Title", "Dialog title", d.title, "title", { fill: true }),
+              { kind: "use", name: "Close", set: "Icon button", variant: { Size: "Medium", Style: "Brand", Hierarchy: "Ghost", State: "Default" }, texts: {}, icon: "close", optional: true, shownBy: "Show close" },
+            ] },
+            words("Body", "Explain what happens next.", d.body, "body", { fill: true, shownBy: "Show body" }),
+          ] },
+          { kind: "frame", name: "Actions", dir: "HORIZONTAL", main: "MAX", width: "fill", gap: d.buttonGap, children: [
+            button("Cancel", "Brand", "Secondary", "Cancel", "Show cancel"),
+            button("Confirm", Style, "Primary", Type === "Danger" ? "Delete" : "Confirm"),
+          ] },
+        ],
+      },
+    }));
+  };
+  // Position is where the tooltip is, seen from what it explains: the arrow is on the opposite side.
+  const tooltips = (): Variant[] => Object.entries(c.tooltip.positions as Record<string, Arrow["side"] | null>).map(([Position, side]) => ({
+    props: { Position },
+    root: {
+      kind: "frame", name: "", dir: "HORIZONTAL", bg: c.tooltip.bg, radius: c.tooltip.radius, padV: c.tooltip.paddingVertical, padH: c.tooltip.paddingHorizontal,
+      children: [
+        ...(side ? [{ kind: "arrow", name: "Arrow", side, size: lay.tooltipArrow, color: c.tooltip.bg } as Arrow] : []),
+        words("Label", "Tooltip", c.tooltip.text, "helper"),
+      ],
+    },
+  }));
+  const avatars = (): Variant[] => Object.keys(lay.avatar).flatMap((Size) => ["Initials", "Icon"].map((Content): Variant => {
+    const a = c.avatar, initials = Content === "Initials";
+    return {
+      props: { Size, Content },
+      root: {
+        kind: "frame", name: "", dir: "HORIZONTAL", main: "CENTER", width: lay.avatar[Size], height: lay.avatar[Size],
+        bg: initials ? a.initials.bg : a.icon.bg, border: a.border, borderWidth: stroke, radius: a.radius,
+        children: [initials ? words("Initials", "AB", a.initials.text, Size === "Large" ? "label" : "tag", {})
+          : { kind: "icon", name: "Icon", icon: "user", size: lay.avatarIcon[Size], color: a.icon.icon, swap: "Icon" }],
+      },
+    };
+  }));
+  const listItems = (): Variant[] => Object.entries(c.listItem.states as Record<string, any>).flatMap(([State, s]) => ["None", "Chevron", "Switch", "Tag"].map((Trailing): Variant => {
+    const i = c.listItem;
+    const trailing: Record<string, Layer[]> = {
+      None: [],
+      Chevron: [{ kind: "icon", name: "Chevron", icon: "chevron-right", size: lay.icon, color: s.chevron }],
+      Switch: [{ kind: "use", name: "Switch", set: "Switch", variant: { Selected: "On", State: State === "Disabled" ? "Disabled" : "Default" }, texts: {}, off: ["Show label"] }],
+      Tag: [{ kind: "use", name: "Tag", set: "Tag", variant: { Type: "Neutral" }, texts: {} }],
+    };
+    return {
+      props: { State, Trailing },
+      root: {
+        kind: "frame", name: "", dir: "HORIZONTAL", width: lay.listItemWidth, minHeight: lay.listItemHeight, bg: s.bg, border: s.border, borderWidth: s.border && strong,
+        radius: i.radius, padV: i.paddingVertical, padH: i.paddingHorizontal, gap: i.gap,
+        children: [
+          { kind: "icon", name: "Icon", icon: "info", size: lay.icon, color: s.icon, swap: "Icon", shownBy: "Show icon" },
+          { kind: "use", name: "Avatar", set: "Avatar", variant: { Size: "Medium", Content: "Initials" }, texts: {}, bg: s.avatar, optional: true, shownBy: "Show avatar" },
+          { kind: "frame", name: "Text", dir: "VERTICAL", cross: "MIN", width: "fill", children: [
+            words("Title", "List item", s.text, "body", { fill: true }), words("Description", "Description", s.description, "helper", { fill: true, shownBy: "Show description" })] },
+          ...trailing[Trailing],
+        ],
+      },
+    };
+  }));
+
   // The chosen ones, in the order of the list. A component used inside another comes before it.
   const fieldToggles = { "Show label": true, "Show helper": true };
   const make: Record<string, () => void> = {
@@ -377,6 +458,10 @@ export function buildComponents(spec: Spec, choices: ComponentChoices, source: {
       if (plan.sets.some((s) => s.name === "Tab")) add("Tabs", "Switches between views.", tabs());
     },
     Card: () => add("Card", "Groups related content on a raised surface.", card()),
+    Dialog: () => add("Dialog", "Asks for a decision before going on. Put color/elevation/surface/scrim behind it.", dialogs(), { "Show close": true, "Show body": true, "Show cancel": true }),
+    Tooltip: () => add("Tooltip", "Explains a control on hover or focus. Position is where the tooltip is; the arrow points at the control.", tooltips()),
+    Avatar: () => add("Avatar", "Stands for a person or a team.", avatars()),
+    "List item": () => add("List item", "One row of a list, such as a setting or a person.", listItems(), { "Show icon": true, "Show avatar": false, "Show description": true }),
   };
   for (const name of componentNames(spec)) if (choices.components.includes(name)) make[name]();
 
@@ -392,7 +477,7 @@ export function buildComponents(spec: Spec, choices: ComponentChoices, source: {
     plan.problems.push(`No component was made: the file does not have the shadow tokens. Update the tokens first, or turn shadows and effects off.`);
     return { ...plan, sets: [], effectStyles: [] };
   }
-  const usedIcons = new Set(layers.map((l) => (l.kind === "icon" ? l.icon : "")));
+  const usedIcons = new Set(layers.map((l) => (l.kind === "icon" || l.kind === "use" ? l.icon : "")));
   plan.icons = Object.keys(ICONS).filter((n) => usedIcons.has(n));
   return plan;
 }
@@ -402,12 +487,27 @@ export function allLayers(l: Layer): Layer[] {
   return l.kind === "frame" ? [l, ...l.children.flatMap(allLayers)] : [l];
 }
 
+// A component as it can be made now. has: whether the plugin's component with that name is in the file.
+// - A variant that is about another component, such as a list item with a Switch, needs that component.
+// - An optional one is only left out, and a frame that would be empty without it goes too.
+export function withWhatIsThere(set: ComponentSet, has: (name: string) => boolean): { set: ComponentSet; missing: string[] } {
+  const missing = new Set<string>();
+  const variants = set.variants.filter((v) => {
+    const lacks = allLayers(v.root).flatMap((l) => (l.kind === "use" && !l.optional && !has(l.set) ? [l.set] : []));
+    for (const name of lacks) missing.add(name);
+    return lacks.length === 0;
+  });
+  const empty = (l: Layer): boolean => l.kind === "frame" && l.children.length > 0 && l.children.every((c) => c.kind === "use" && !has(c.set));
+  const trim = (f: Frame): Frame => ({ ...f, children: f.children.filter((c) => !empty(c)).map((c) => (c.kind === "frame" ? trim(c) : c)) });
+  return { set: { ...set, variants: variants.map((v) => ({ ...v, root: trim(v.root) })) }, missing: [...missing] };
+}
+
 // Every variable name a layer and the layers inside it use.
 export function layerVariables(root: Layer): string[] {
   const names = allLayers(root).flatMap((l) =>
     l.kind === "frame" ? [l.bg, l.border, l.borderWidth, l.radius, l.padV, l.padH, l.gap]
       : l.kind === "ring" ? [l.border, l.borderWidth, l.gap, l.radius]
-      : l.kind === "use" ? [] : [l.color]);
+      : l.kind === "use" ? [l.bg] : [l.color]);
   return [...new Set(names.filter((n): n is string => n !== undefined))];
 }
 

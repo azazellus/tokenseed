@@ -1631,9 +1631,13 @@ The plugin makes Figma components from the tokens, each on its own page. The use
 | Forms | Checkbox, Radio button, Switch | Selected (Off, On), State (Default, Focus, Disabled) | Label, Show label |
 | Feedback | Message | Type (Success, Warning, Danger, Info), each with its own icon: a check, an exclamation mark, an x, an i | Title, Body, Show close |
 | Feedback | Tag | Type (Neutral, Success, Warning, Danger, Info) | Label |
+| Feedback | Dialog | Type (Default, Danger) | Title, Body, Show body, Show close, Show cancel |
+| Feedback | Tooltip | Position (No arrow, Top, Bottom, Left, Right) | Label |
 | Navigation and layout | Menu, with its Menu item | State (Default, Hover, Selected, Focus, Disabled, Danger) on Menu item | Label on Menu item |
 | Navigation and layout | Tabs, with its Tab | State (Default, Hover, Focus, Selected) on Tab | Label on Tab |
 | Navigation and layout | Card | None | Title, Body |
+| Navigation and layout | Avatar | Size (Small, Medium, Large), Content (Initials, Icon) | Initials, Icon |
+| Navigation and layout | List item | State (Default, Hover, Selected, Focus, Disabled), Trailing (None, Chevron, Switch, Tag) | Title, Description, Show description, Icon, Show icon, Show avatar |
 
 **Fields.** Input field, Text area, and Select share three properties.
 
@@ -1650,6 +1654,13 @@ The plugin makes Figma components from the tokens, each on its own page. The use
 - **Height.** 52 pixels, with either value of the Size option.
 - **Helper text.** It starts where the label starts, with the same padding as the field.
 - **Prototype.** A click on a Default or Hover field changes it to Focus, animated in 0.15 seconds. A variant that already has a prototype interaction keeps its own.
+
+**Components inside others.** Dialog and List item use other components that the plugin made.
+
+- **Dialog.** Its buttons are the Button component, and its close button is the Icon button component. Without them in the file, the dialog is made without buttons. The scrim behind a dialog is not part of the component: use `color/elevation/surface/scrim`.
+- **Tooltip.** Position is where the tooltip is, seen from what it explains. The arrow is on the opposite side.
+- **List item.** The Switch and Tag variants need those components in the file. Otherwise they are left out and reported. Show avatar needs Avatar. In the Selected state the avatar has `color/bg/selected/soft`, so it stands out from the row.
+- **Avatar.** Sizes of 24, 32, and 40 pixels, with either value of the Size option.
 
 The icons are small components named `Icon/{Name}`, such as Icon/ChevronDown, so any icon can be swapped for another component. A card has a button when the file has the Button component the plugin made.
 
@@ -1672,7 +1683,7 @@ The plugin saves the choices in the file.
 | shadow/convex | Primary and secondary buttons, Select, Tag, selected controls, switch knob | convex |
 | shadow/concave | Input field, Text area, unselected controls, segmented tab bar | concave |
 | shadow/convex+drop | Card, selected segmented tab | convex, drop |
-| shadow/menu | Menu | card |
+| shadow/menu | Menu, Dialog | card |
 
 ### 6.2 Failure conditions
 

@@ -3,8 +3,8 @@
 // Made again, a component is updated in place: it keeps its identity, so the instances in the file stay linked.
 // It finds its own components and layers by a plugin tag. Components and layers made by the user are never touched.
 
-import { alreadyThere, buildComponents, clipsContent, componentNames, figmaName, ICONS, variantName } from "./components.ts";
-import type { ComponentChoices, ComponentSet, Frame, Icon, Layer, Words } from "./components.ts";
+import { alreadyThere, buildComponents, clipsContent, componentNames, figmaName, ICONS, variantName, withWhatIsThere } from "./components.ts";
+import type { Arrow, ComponentChoices, ComponentSet, Frame, Icon, Layer, Words } from "./components.ts";
 import { loadStyleFonts, shadowEffect } from "./showcase-figma.ts";
 import type { Spec } from "./foundations.ts";
 
@@ -94,7 +94,10 @@ export async function writeComponents(spec: Spec, choices: ComponentChoices): Pr
     try {
       const existing = ctx.made.has(set.name);
       const page = pageOf.get(set.name)!;
-      await writeSet(page, set, ctx, problems);
+      const now = withWhatIsThere(set, (name) => ctx.made.has(name));
+      if (now.set.variants.length === 0) throw new Error(`it needs ${now.missing.join(" and ")}, which the plugin has not made in this file.`);
+      for (const name of now.missing) problems.push(`${set.name} has no variants with a ${name}, because the plugin has not made ${name} in this file. Choose both, then generate again.`);
+      await writeSet(page, now.set, ctx, problems);
       pages.add(page.name);
       // A part made for another component, such as Menu item, is not counted: the user did not choose it.
       if (componentNames(spec).includes(set.name)) { if (existing) updated++; else created++; }
@@ -487,6 +490,8 @@ async function drawFrame(node: FrameNode | ComponentNode, f: Frame, ctx: Ctx, li
   node.layoutSizingVertical = fixedH ? "FIXED" : f.height === "fill" ? "FILL" : "HUG";
   // The ring follows its parent's final size.
   const ring = f.children.find((c) => c.kind === "ring");
+  const arrow = f.children.find((c) => c.kind === "arrow");
+  if (arrow?.kind === "arrow") placeArrow(node.children.find((n) => getTag(n, LAYER_TAG) === arrow.name) as RectangleNode, node, arrow);
   if (ring?.kind === "ring") placeRing(node.children.find((n) => getTag(n, LAYER_TAG) === ring.name) as FrameNode, node, ctx.vars.get(ring.gap)!);
 }
 
@@ -514,11 +519,23 @@ async function drawLayer(parent: FrameNode | ComponentNode, l: Layer, old: Scene
     bind(node, ["topLeftRadius", "topRightRadius", "bottomLeftRadius", "bottomRightRadius"], ctx, l.radius);
     return node; // drawFrame places it, once the parent has its size
   }
+  if (l.kind === "arrow") {
+    const node = old?.type === "RECTANGLE" ? old : tag(figma.createRectangle());
+    if (node.parent !== parent) parent.appendChild(node);
+    node.layoutPositioning = "ABSOLUTE";
+    node.fills = [paint(ctx, l.color, node)];
+    return node; // drawFrame places it, like the ring
+  }
   if (l.kind === "text") return drawText(parent, l, old, ctx, links, tag);
   if (l.kind === "icon") return drawIcon(parent, l, old, ctx, links, tag);
 
   // An instance of another component. One that is there is kept, with whatever was typed in it.
-  if (old?.type === "INSTANCE") return old;
+  const shown = (n: InstanceNode): InstanceNode => {
+    if (l.bg) n.fills = [paint(ctx, l.bg, n)];
+    if (l.shownBy) links.push({ node: n, field: "visible", prop: l.shownBy });
+    return n;
+  };
+  if (old?.type === "INSTANCE") return shown(old);
   const main = ctx.made.get(l.set);
   if (!main) {
     if (l.optional) return null;
@@ -526,17 +543,20 @@ async function drawLayer(parent: FrameNode | ComponentNode, l: Layer, old: Scene
   }
   const wanted = { ...l.variant, ...extraProps(main, l.variant) };
   const source = main.type === "COMPONENT_SET" ? main.children.find((c) => sameVariant(c.name, wanted)) : main;
+  if (source?.type !== "COMPONENT" && l.optional) return null; // that variant needed a token the file does not have
   if (source?.type !== "COMPONENT") throw new Error(`the ${l.set} component has no variant ${variantName(l.variant)}.`);
   const node = tag(source.createInstance());
   parent.appendChild(node);
-  const texts: Record<string, string> = {};
-  for (const key of Object.keys(node.componentProperties)) {
-    const value = l.texts[key.split("#")[0]];
-    if (value !== undefined) texts[key] = value;
+  const values: Record<string, string | boolean> = {};
+  for (const [key, p] of Object.entries(node.componentProperties)) {
+    const name = key.split("#")[0];
+    if (l.texts[name] !== undefined) values[key] = l.texts[name];
+    else if (l.off?.includes(name)) values[key] = false;
+    else if (l.icon && p.type === "INSTANCE_SWAP") values[key] = ctx.icons.get(l.icon)!.id;
   }
-  node.setProperties(texts);
+  node.setProperties(values);
   if (l.fill) node.layoutSizingHorizontal = "FILL";
-  return node;
+  return shown(node);
 }
 
 // The ring sits outside its parent by the gap on every side, and follows it when it is resized.
@@ -547,6 +567,20 @@ function placeRing(ring: FrameNode, parent: FrameNode | ComponentNode, gap: Vari
   ring.x = -value;
   ring.y = -value;
   ring.constraints = { horizontal: "STRETCH", vertical: "STRETCH" };
+}
+
+// The arrow: its center is on the middle of its side, and stays there when the text gets longer.
+function placeArrow(node: RectangleNode, parent: FrameNode | ComponentNode, a: Arrow): void {
+  const x = a.side === "left" ? 0 : a.side === "right" ? parent.width : parent.width / 2;
+  const y = a.side === "top" ? 0 : a.side === "bottom" ? parent.height : parent.height / 2;
+  const turn = Math.SQRT1_2; // the sine and cosine of 45 degrees
+  node.constraints = { horizontal: "MIN", vertical: "MIN" };
+  node.resize(a.size, a.size);
+  node.relativeTransform = [[turn, -turn, x], [turn, turn, y - a.size * turn]];
+  node.constraints = {
+    horizontal: a.side === "left" ? "MIN" : a.side === "right" ? "MAX" : "CENTER",
+    vertical: a.side === "top" ? "MIN" : a.side === "bottom" ? "MAX" : "CENTER",
+  };
 }
 
 async function drawText(parent: FrameNode | ComponentNode, l: Words, old: SceneNode | undefined, ctx: Ctx, links: Link[], tag: <T extends SceneNode>(n: T) => T): Promise<TextNode> {
