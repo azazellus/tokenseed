@@ -30,12 +30,12 @@ export type ThemeInput = {
   custom?: Record<string, HueInput>; // one color per custom role (Inputs.customRoles)
   saturation?: number; // the slider for the colors of this theme, neutrals and the brand HEX aside: 1 to 10, 5 when omitted (section 5.1)
   fontFamily: string;
-  // Selected styles of the font family, with the font's own names ("Semi Bold"). When empty, the
-  // available styles that match a weight slot are used (section 5.1).
-  fontWeights?: string[];
-  // The non-italic styles the family has in Figma. Supplied by the Figma layer; when present, every
-  // selected weight must be one of them.
+  // The non-italic styles the family has in Figma, with the font's own names ("Semi Bold"). Supplied by the
+  // Figma layer: the plugin chooses the weights from them, the user does not (section 5.1).
   availableWeights?: string[];
+  // The font of titles (section 5.1). Without it, titles use the font above.
+  titleFontFamily?: string;
+  availableTitleWeights?: string[]; // supplied by the Figma layer, like availableWeights
 };
 
 // An extra appearance mode (section 5.1): copies Light or Dark, with its own canvas step
@@ -216,6 +216,24 @@ function limitDarkShift(value: string, limit: number): string {
 // The weight slot a style fills: its name without spaces, in lowercase ("Semi Bold" -> "semibold").
 export function weightSlotOf(style: string): string {
   return style.replace(/\s+/g, "").toLowerCase();
+}
+
+// The weight slots of the Theme tokens: light, regular, medium, semibold, bold.
+function weightSlots(spec: Spec): string[] {
+  return (Object.values(spec.theme.typography) as string[]).filter((src) => src.startsWith("auto:text.")).map((src) => src.split(".")[1]);
+}
+
+// The styles of a font that the plugin uses: those that match a weight slot, or its first style when none does.
+export function standardWeights(spec: Spec, available: string[] = []): string[] {
+  const slots = weightSlots(spec);
+  const matching = available.filter((w) => slots.includes(weightSlotOf(w)));
+  return matching.length > 0 ? matching : available.slice(0, 1);
+}
+
+// The style a slot uses, among a font's standard weights: its match, or the closest one the font has.
+export function closestWeight(spec: Spec, weights: string[], slot: string): string | undefined {
+  return [slot, ...(spec.textStyles.weightFallback[slot] as string[])]
+    .map((s) => weights.find((w) => weightSlotOf(w) === s)).find((w) => w) ?? weights[0];
 }
 
 // ---------- Small helpers ----------
@@ -448,40 +466,46 @@ export function buildPlan(spec: Spec, inputs: Inputs): Plan {
     if (t.neutral?.hex?.trim()) checkHue(t.neutral, "neutral color", themeModes[i]);
   });
 
-  // Font family and weights (section 5.1). Weight slots are the input:fontWeights.{slot} entries.
-  const slots = (Object.values(spec.theme.typography) as string[])
-    .filter((src) => src.startsWith("input:fontWeights."))
-    .map((src) => src.split(".")[1]);
-  const weightsByTheme: string[][] = [];
-  themes.forEach((t, i) => {
-    const mode = themeModes[i];
-    if (!t.fontFamily?.trim()) {
-      add("missing_input", "Theme", "font family", mode, "font family name", "", `${mode} needs a font family.`);
-    }
-    const available = t.availableWeights;
-    const weights = t.fontWeights && t.fontWeights.length > 0
-      ? t.fontWeights
-      : (available ?? []).filter((w) => slots.includes(weightSlotOf(w)));
-    for (const w of weights) {
-      if (available && !available.includes(w)) {
-        add("missing_input", "Theme", "font weights", mode, `a style of ${t.fontFamily}`, w,
-          `"${w}" is not a style of ${t.fontFamily}.`);
-      }
-    }
-    weightsByTheme.push(weights);
-  });
+  // Fonts (section 5.1). Titles use the theme's title font, or its font family when it has none.
+  // The plugin chooses the weights: the styles of each font that match a weight slot (theme.typography, auto:text.{slot}).
+  const titleFamilyOf = (t: ThemeInput): string => t.titleFontFamily?.trim() || (t.fontFamily ?? "").trim();
+  const slots = weightSlots(spec);
+  // The weights of one kind of font (text or title), given each theme's family and the styles it has in Figma.
+  const chooseWeights = (fonts: { family: string; available?: string[]; sameAsText?: boolean }[]) => {
+    const weights = fonts.map((font) => standardWeights(spec, font.available));
+    const match = (slot: string, i: number): string | undefined => weights[i].find((w) => weightSlotOf(w) === slot);
+    // The slots to create: those that match in at least one theme, or regular when none does.
+    const matched = slots.filter((slot) => fonts.some((_, i) => match(slot, i)));
+    const created = matched.length > 0 ? matched : ["regular"];
+    // The style a slot uses in theme i: its match, or the closest weight the font has.
+    const styleFor = (slot: string, i: number): string => closestWeight(spec, weights[i], slot)!;
+    return { fonts, weights, match, created, styleFor };
+  };
+  const textWeights = chooseWeights(themes.map((t) => ({ family: (t.fontFamily ?? "").trim(), available: t.availableWeights })));
+  const titleWeights = chooseWeights(themes.map((t) => (t.titleFontFamily?.trim()
+    ? { family: titleFamilyOf(t), available: t.availableTitleWeights }
+    : { family: titleFamilyOf(t), available: t.availableWeights, sameAsText: true })));
 
-  // A slot needs a style in every theme, so a slot matched in only some themes is an error.
-  // A slot matched in no theme is simply not created (the input is optional).
-  const styleForSlot = (slot: string, i: number): string | undefined =>
-    weightsByTheme[i].find((w) => weightSlotOf(w) === slot);
-  for (const slot of slots) {
-    const missing = themes.filter((_, i) => !styleForSlot(slot, i));
-    if (missing.length > 0 && missing.length < themes.length) {
-      const fonts = [...new Set(missing.map((t) => t.fontFamily))].join(", ");
-      add("missing_input", "Theme", `typography/font-weight/${slot}`, "Global", `a ${slot} style in every theme`,
-        `no match in ${fonts}`, `The ${slot} weight is selected in some themes but has no match in ${fonts}.`);
+  themes.forEach((t, i) => {
+    if (!t.fontFamily?.trim()) {
+      add("missing_input", "Theme", "font family", themeModes[i], "font family name", "", `${themeModes[i]} needs a font family.`);
     }
+  });
+  for (const [kind, label] of [[textWeights, "font family"], [titleWeights, "title font family"]] as const) {
+    kind.fonts.forEach((font, i) => {
+      if (!font.family || font.sameAsText) return; // reported above, or with the text font
+      if (kind.weights[i].length === 0) {
+        add("missing_input", "Theme", label, themeModes[i], "a font installed on this computer", font.family,
+          `${font.family} has no styles in Figma. Install it, or choose another ${label} for ${themeModes[i]}.`);
+        return;
+      }
+      // One line per theme and font, naming every weight that had to be replaced.
+      const replaced = kind.created.filter((slot) => !kind.match(slot, i));
+      if (replaced.length === 0) return;
+      const list = replaced.map((slot) => `${kind.styleFor(slot, i)} for ${slot}`).join(", ");
+      add("text_style_weight", "Theme", label, themeModes[i], replaced.join(", "), kind.weights[i].join(", "),
+        `${font.family} does not have every weight, so ${themeModes[i]} uses ${list}.`);
+    });
   }
 
   // Appearance modes: Light, Dark when included, and the extra appearances (section 5.1).
@@ -614,10 +638,10 @@ export function buildPlan(spec: Spec, inputs: Inputs): Plan {
     for (const step of spec.primitives.steps) prim(`Color/${p.name}/${step}`, "COLOR", p.steps[step].hex);
   }
   for (const v of spec.primitives.sizes) prim(sizeName(v), "FLOAT", v);
-  const families = [...new Set(themes.map((t) => t.fontFamily.trim()))];
+  const families = [...new Set([...themes.map((t) => t.fontFamily.trim()), ...themes.map(titleFamilyOf)])];
   for (const f of families) prim(`Typography/Font-family/${f}`, "STRING", f);
-  // One Primitive per selected style, across all themes, in the order first selected.
-  const usedWeights = [...new Set(weightsByTheme.flat())];
+  // One Primitive per style in use, across all themes, in the order first selected.
+  const usedWeights = [...new Set([...textWeights.weights.flat(), ...titleWeights.weights.flat()])];
   for (const w of usedWeights) prim(`Typography/Font-weight/${w}`, "STRING", w);
   for (const o of spec.primitives.opacities) prim(`Opacity/${o}`, "FLOAT", o, ["OPACITY"]);
 
@@ -664,11 +688,14 @@ export function buildPlan(spec: Spec, inputs: Inputs): Plan {
   for (const [name, src] of Object.entries(spec.theme.typography) as [string, string][]) {
     if (src === "input:fontFamilies") {
       theme(name, "STRING", Object.fromEntries(themeModes.map((m, i) => [m, { alias: `Typography/Font-family/${themes[i].fontFamily.trim()}` }])));
-    } else if (src.startsWith("input:fontWeights.")) {
-      // A slot links, in each theme, to the selected style with the same name (spaces and case ignored).
-      const slot = src.split(".")[1];
-      if (themes.some((_, i) => !styleForSlot(slot, i))) continue; // no match: the slot is not created
-      theme(name, "STRING", Object.fromEntries(themeModes.map((m, i) => [m, { alias: `Typography/Font-weight/${styleForSlot(slot, i)}` }])));
+    } else if (src === "input:titleFontFamilies") {
+      theme(name, "STRING", Object.fromEntries(themeModes.map((m, i) => [m, { alias: `Typography/Font-family/${titleFamilyOf(themes[i])}` }])));
+    } else if (src.startsWith("auto:")) {
+      // A weight slot, for example auto:title.bold: the style it uses in each theme.
+      const [kind, slot] = src.slice("auto:".length).split(".");
+      const chosen = kind === "title" ? titleWeights : textWeights;
+      if (!chosen.created.includes(slot)) continue; // no font has this weight: the slot is not created
+      theme(name, "STRING", Object.fromEntries(themeModes.map((m, i) => [m, { alias: `Typography/Font-weight/${chosen.styleFor(slot, i)}` }])));
     }
   }
 
@@ -990,6 +1017,12 @@ export function appearanceRenames(spec: Spec, customRoles: string[], namesInFile
   }
   const inFile = new Set(namesInFile);
   return Object.fromEntries(Object.entries(all).filter(([from, to]) => inFile.has(from) && !inFile.has(to)));
+}
+
+// Section 2.2, theme.renamedTokens: the same for Theme tokens.
+export function themeRenames(spec: Spec, namesInFile: string[]): Record<string, string> {
+  const inFile = new Set(namesInFile);
+  return Object.fromEntries((Object.entries(spec.theme.renamedTokens.tokens) as [string, string][]).filter(([from, to]) => inFile.has(from) && !inFile.has(to)));
 }
 
 // Theme mode names: the user's name for each theme, or the default names in tokens.json

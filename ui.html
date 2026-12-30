@@ -23,14 +23,14 @@
     --icon-fixed-light: #ffffff; /* color/icon/fixed/light: the same in every mode (the brand star) */
     --add-bg: #f9f9fa;    /* color/elevation/surface/overlay/deep: the "Add …" placeholder sections */
     --field: #ffffff;     /* color/bg/input */
-    --action-bg: #ffffff; /* color/bg/action: buttons, weight chips and the selected tab */
+    --action-bg: #ffffff; /* color/bg/action: buttons and the selected tab */
     --on-action: #ffffff; /* color/text/inverse: text on the main button and the slider thumb */
     --track: #e1e3e6;     /* color/bg/neutral/soft: the slider's line */
     --tab-track: #f9f9fa; /* color/elevation/surface/overlay/deep: behind the three tabs, and the theme tabs not selected */
     --glow: #e2e5ff;      /* the center of the soft light behind the logo on the landing page */
     --border: rgba(0, 0, 0, 0.16);         /* color/border/default */
     --brand-line: rgba(85, 58, 223, 0.36); /* color/border/brand/default: "Add …" sections */
-    --accent: #553adf;    /* brand text and icons, selected weight chips */
+    --accent: #553adf;    /* brand text and icons */
     --action: #553adf;    /* main button, ticked checkboxes, slider thumb */
     --accent-soft: #f5f6ff;
     --selected-line: #7b79f4;
@@ -40,7 +40,7 @@
     --warning: #886100;
     --success: #1a7a52;
     --bar-shadow: rgba(0, 0, 0, 0.12); /* under the top bar */
-    --convex: inset 0 -4px 8px rgba(0, 0, 0, 0.04), inset 0 4px 8px rgba(255, 255, 255, 0.12);   /* panels, buttons, chips, dropdowns */
+    --convex: inset 0 -4px 8px rgba(0, 0, 0, 0.04), inset 0 4px 8px rgba(255, 255, 255, 0.12);   /* panels, buttons, dropdowns */
     --concave: inset 0 -4px 12px rgba(255, 255, 255, 0.48), inset 0 4px 8px rgba(0, 0, 0, 0.04); /* typed fields, the tabs' track, "Add …" sections */
     --convex-bottom: inset 0 -4px 8px rgba(0, 0, 0, 0.04); /* the theme box: --convex without its top light, which would show as a band under the tabs */
     --tab-shadow: var(--concave), var(--convex); /* theme tabs not selected */
@@ -222,7 +222,9 @@
   .color-pop .hue .thumb { position: absolute; top: 4px; left: calc(4px + (100% - 24px) * var(--position)); width: 16px; height: 16px; border-radius: 50%; pointer-events: none;
     background: var(--action); box-shadow: var(--convex), inset 0 0 0 2px #ffffff, 0 0 0 0.5px rgba(0, 0, 0, 0.16), 0 1px 6px rgba(0, 0, 0, 0.12); }
   html.picking, html.picking * { cursor: none !important; } /* dragging a picker knob: no cursor over it */
-  .color-pop .pop-row { display: flex; gap: 8px; }
+  .color-pop .pop-row { position: relative; display: flex; gap: 8px; }
+  /* The system color panel opens from this invisible field, which sits under the eyedropper button. */
+  .color-pop .system-color { position: absolute; left: 0; bottom: 0; width: 40px; height: 40px; padding: 0; border: 0; opacity: 0; pointer-events: none; }
   .color-pop .eyedrop { width: 40px; height: 40px; flex-shrink: 0; }
   .color-pop .pop-field { flex: 1; min-width: 0; height: 40px; display: flex; align-items: center; gap: 8px; padding: 2px 12px 2px 2px; border-radius: 8px;
     background: var(--field); box-shadow: var(--line), var(--concave); }
@@ -236,23 +238,6 @@
   .palette { display: flex; flex: 1 1 0; min-width: 0; height: 40px; border-radius: 8px; overflow: hidden; }
   .palette > span { flex: 1 0 0; display: flex; align-items: center; justify-content: center; }
 
-  /* Typography: font family and font weights side by side. */
-  .typo { flex-direction: row; gap: 32px; align-items: flex-start; }
-  .typo .col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-  .typo h2 { padding: 0; }
-  .typo .col.family h2 { width: 238px; }
-  .typo .col.weight-col { flex: 1; }
-  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
-  /* A weight is a toggle chip. Off: white with the style name. On: light purple, bold, with a "×" to turn it off.
-     The hidden checkbox keeps it accessible; the script mirrors it as the class "on". */
-  .chip { position: relative; display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 12px; border-radius: 512px;
-    background: var(--action-bg); box-shadow: var(--line), var(--convex); color: var(--text); font-weight: 400; cursor: pointer; white-space: nowrap; }
-  .chip input { position: absolute; opacity: 0; width: 0; height: 0; margin: 0; }
-  .chip .x { display: none; width: 16px; height: 16px; }
-  .chip.on { padding-right: 8px; background: var(--accent-soft); box-shadow: inset 0 0 0 0.5px var(--selected-line), var(--convex); color: var(--accent); font-weight: 600; }
-  .chip.on .x { display: block; }
-  /* The ring only for keyboard focus: a mouse click on a chip or a dropdown shows none. */
-  .chip:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
 
   /* Checkboxes: 16px, blue with the design's check icon when ticked. */
   input.cb {
@@ -461,10 +446,16 @@
   .group-box .rows { display: flex; flex-direction: column; gap: 16px; }
   /* "Add color": a recessed strip as tall as a palette, with the button in the middle. */
   .add-row { display: flex; align-items: center; justify-content: center; height: 48px; border-radius: 8px; background: var(--add-bg); box-shadow: var(--line), var(--concave); }
+  /* The font of the theme, and the one for its titles, side by side. */
   .typo-box { flex-direction: row; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+  /* The two fonts at work, drawn by Figma: a title and a line of text. Its height is fixed, so nothing jumps while a font loads. */
+  .font-preview { flex: 1 0 100%; min-width: 0; box-sizing: border-box; min-height: 100px; padding: 16px; border-radius: 8px; overflow: hidden;
+    display: flex; flex-direction: column; justify-content: center; gap: 8px; background: var(--add-bg); box-shadow: var(--line), var(--concave); color: var(--text); }
+  .font-preview svg { display: block; max-width: 100%; height: auto; overflow: visible; } /* script fonts reach past their box */
+  .font-preview .text { color: var(--text-bold); }
+  .font-preview .missing { font: 14px/20px var(--sans); color: var(--text-bold); }
+  .font-preview.loading > * { opacity: 0.4; }
   .typo-box .col { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-  .typo-box .col.weights { flex: 1; }
-  .typo-box .chips { gap: 4px; }
   /* A color: its name over its HEX field, then its palette with the step numbers in the tiles. */
   .color-row { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
   .label-col { width: 104px; flex-shrink: 0; display: flex; flex-direction: column; gap: 4px; }
@@ -491,9 +482,6 @@
   .pill:not(:disabled):active, .round:active { background: var(--btn-pressed); }
   .pill.primary:not(:disabled):hover { background: var(--btn-primary-hover); }
   .pill.primary:not(:disabled):active { background: var(--btn-primary-pressed); }
-  /* Font weight pills (the Pill component): 12px on both sides, selected or not. */
-  .chip, .chip.on { padding: 0 12px; font-weight: 600; }
-  .chip.on .x { display: none; }
   /* The slider is dragged by its knob (or anywhere on the track); the hidden range input keeps the keyboard. */
   .sat-control .slider { cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; }
   .sat-control .slider input { pointer-events: none; }
@@ -984,7 +972,6 @@
   // ---------- Values sent by the plugin (from spec/tokens.json and Figma) ----------
   let FONTS = {}; // font family -> non-italic styles
   let GRAY = {}; // Gray palette step -> HEX, for the canvas swatches
-  let SLOTS = []; // weight slots: light, regular, medium, semibold, bold
   let LIGHT_STEPS = ["white", 50];
   let DARK_STEPS = [950, 900, 850, "black"];
   let DARK_DEFAULT = 900;
@@ -1015,12 +1002,6 @@
   const NEUTRAL_DEFAULT = { hex: "#808080" };
   const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const newKey = () => Math.random().toString(36).slice(2, 10);
-  const slotOf = (style) => style.replace(/\s+/g, "").toLowerCase();
-
-  // Usual weight order, lightest first, so the checkboxes read top to bottom from thin to black.
-  const WEIGHT_ORDER = ["hairline", "thin", "extralight", "ultralight", "light", "book", "regular", "normal", "medium",
-    "semibold", "demibold", "bold", "extrabold", "ultrabold", "black", "heavy"];
-  const weightRank = (s) => { const i = WEIGHT_ORDER.indexOf(slotOf(s)); return i < 0 ? WEIGHT_ORDER.length : i; };
 
   // ---------- Panel title with rename (pencil) and delete (trash) ----------
   // options: { name, canRename, canDelete, placeholder, onDelete, startEditing, defaultName, tab }
@@ -1104,6 +1085,7 @@
       <div class="hue" aria-label="Hue"><span class="thumb"></span></div>
       <div class="pop-row">
         <button type="button" class="round eyedrop" aria-label="Pick a color from the screen">${icon("colorize", 24)}</button>
+        <input type="color" class="system-color" tabindex="-1" aria-hidden="true">
         <div class="pop-field"><span class="preview"></span>
           <input type="text" class="pop-hex" aria-label="HEX" spellcheck="false" maxlength="7">
           <button type="button" class="copy" aria-label="Copy HEX">${cardIcon("copy", 20)}</button>
@@ -1192,12 +1174,19 @@
         ?? (text.select(), document.execCommand("copy"));
     });
 
-    // The eyedropper: only where the browser offers it (it hides otherwise).
-    const eye = pop.querySelector(".eyedrop");
-    if (!("EyeDropper" in window)) eye.classList.add("hidden");
-    eye.addEventListener("click", async () => {
-      try { const r = await new window.EyeDropper().open(); [h, sat, val] = toHsv(r.sRGBHex.slice(0, 7).toUpperCase()); write(); }
-      catch { /* cancelled, or blocked in this window */ }
+    // The eyedropper. Some apps that run Figma do not offer one, or block it: the button then opens the system's
+    // own color panel, which on a Mac has an eyedropper too. The button is always there.
+    const system = pop.querySelector(".system-color");
+    const pick = (hex) => { [h, sat, val] = toHsv(hex.slice(0, 7).toUpperCase()); write(); };
+    system.addEventListener("input", () => pick(system.value));
+    const openSystem = () => {
+      system.value = current();
+      try { system.showPicker(); } catch { system.click(); }
+    };
+    pop.querySelector(".eyedrop").addEventListener("click", async () => {
+      if (!("EyeDropper" in window)) return openSystem();
+      try { pick((await new window.EyeDropper().open()).sRGBHex); }
+      catch (e) { if (e.name !== "AbortError") openSystem(); } // AbortError: the user pressed Escape
     });
 
     // Close on a click outside, or Escape.
@@ -1383,9 +1372,11 @@
       </div>
       <div class="group typography"><h2>Typography</h2>
         <div class="group-box typo-box">
-          <div class="col family"><h3>Font family</h3>
-            <div class="picker font"><span class="text"></span>${icon("arrow", 16)}<select aria-label="Font family"></select></div></div>
-          <div class="col weights"><h3>Font weights</h3><div class="chips"></div></div>
+          <div class="col"><h3>Font family</h3>
+            <div class="picker font" data-font="text"><span class="text"></span>${icon("arrow", 16)}<select aria-label="Font family"></select></div></div>
+          <div class="col"><h3>Title font family</h3>
+            <div class="picker font" data-font="title"><span class="text"></span>${icon("arrow", 16)}<select aria-label="Title font family"></select></div></div>
+          <div class="font-preview" aria-live="polite"></div>
         </div>
       </div>`);
     const paletteRows = panel.querySelector(".group.palettes .rows"); // every color of the theme, in one list
@@ -1410,9 +1401,11 @@
     // Custom color rows that already exist (added in the first theme) appear in a new theme too.
     for (const id of customIds) addCustomRow(panel, id, saved?.custom?.[id]);
 
-    // Typography: a new theme starts with the font and weights of the theme it copies (the first theme).
-    const font = saved?.fontFamily || copyFrom?.fontFamily() || (FONTS.Inter ? "Inter" : Object.keys(FONTS)[0] || "");
-    setupFont(panel, font, saved?.fontWeights || copyFrom?.fontWeights());
+    // Typography: a new theme starts with the fonts of the theme it copies (the first theme).
+    setupFont(panel, "text", saved?.fontFamily || copyFrom?.fontFamily() || (FONTS.Inter ? "Inter" : Object.keys(FONTS)[0] || ""));
+    // Titles use the same font until another one is chosen.
+    setupFont(panel, "title", saved ? saved.titleFontFamily || "" : copyFrom?.titleFontFamily() || "");
+    askFontPreview(panel);
     refreshAddTheme();
     return panel;
   }
@@ -1490,32 +1483,42 @@
     show();
   }
 
-  // The font dropdown lists the installed families; the weight chips list that family's styles.
-  function setupFont(panel, family, weights) {
-    const picker = panel.querySelector(".picker.font");
+  // A font dropdown lists the installed families. The plugin chooses the weights itself.
+  // The one for titles also offers "Same as font family", with an empty value.
+  const SAME_FONT = "Same as font family";
+  function setupFont(panel, kind, family) {
+    const isTitle = kind === "title";
+    const picker = panel.querySelector(`.picker.font[data-font="${kind}"]`);
     const select = picker.querySelector("select");
     const families = Object.keys(FONTS).sort((a, b) => a.localeCompare(b));
     if (family && !FONTS[family]) families.unshift(family); // saved, but not installed on this computer
-    select.innerHTML = families.map((f) => `<option value="${esc(f)}">${esc(f)}${FONTS[f] ? "" : " (not installed)"}</option>`).join("");
+    select.innerHTML = (isTitle ? `<option value="">${SAME_FONT}</option>` : "")
+      + families.map((f) => `<option value="${esc(f)}">${esc(f)}${FONTS[f] ? "" : " (not installed)"}</option>`).join("");
     select.value = family;
-    const box = panel.querySelector(".chips");
-    const render = (keep) => {
-      const f = select.value;
-      picker.querySelector(".text").textContent = f;
-      const styles = [...(FONTS[f] || [])].sort((a, b) => weightRank(a) - weightRank(b));
-      // Keep the ticked styles that this family has; if none, tick the styles that fill a weight slot.
-      let ticked = (keep || []).filter((w) => styles.includes(w));
-      if (ticked.length === 0) ticked = styles.filter((w) => SLOTS.includes(slotOf(w)));
-      // One toggle chip per style; a ticked chip is purple with a "×".
-      box.innerHTML = styles.length
-        ? styles.map((w) => `<label class="chip${ticked.includes(w) ? " on" : ""}"><input type="checkbox" value="${esc(w)}" ${ticked.includes(w) ? "checked" : ""}><span>${esc(w)}</span></label>`).join("")
-        : `<span style="color: var(--muted)">No styles found for this font.</span>`;
-      for (const cb of box.querySelectorAll("input")) cb.onchange = () => cb.parentElement.classList.toggle("on", cb.checked);
-    };
-    select.onchange = () => render(panel.fontWeights());
-    panel.fontFamily = () => select.value;
-    panel.fontWeights = () => [...box.querySelectorAll("input:checked")].map((b) => b.value);
-    render(weights);
+    const show = () => { picker.querySelector(".text").textContent = select.value || SAME_FONT; };
+    select.onchange = () => { show(); askFontPreview(panel); };
+    panel[isTitle ? "titleFontFamily" : "fontFamily"] = () => select.value;
+    show();
+  }
+
+  // Asks Figma to draw the preview of a theme's two fonts. It answers with "font-preview-result".
+  // Only the answer to the last question counts: a slow font may answer after a newer choice.
+  function askFontPreview(panel) {
+    panel.previewId = newKey();
+    panel.querySelector(".font-preview").classList.add("loading");
+    parent.postMessage({ pluginMessage: {
+      type: "font-preview", id: panel.previewId, fontFamily: panel.fontFamily(), titleFontFamily: panel.titleFontFamily(),
+    } }, "*");
+  }
+  function showFontPreview({ id, lines }) {
+    const panel = themePanels().find((p) => p.previewId === id);
+    if (!panel) return;
+    const box = panel.querySelector(".font-preview");
+    box.classList.remove("loading");
+    // The drawings come from Figma, with the letters as shapes. A font that is not available is named instead.
+    box.innerHTML = lines.map((l) => (l.svg
+      ? `<div class="${l.kind}" role="img" aria-label="${esc(`${l.family}: ${l.text}`)}">${l.svg}</div>`
+      : `<div class="missing">${esc(l.family || "This font")} is not available, so it has no preview.</div>`)).join("");
   }
 
   // The four status colors are always in use: the window has no switch to turn one off.
@@ -1786,7 +1789,8 @@
     const roles = statusRoles();
     const customRoles = customIds.map(roleOf);
     const themes = panels.map((p) => {
-      const t = { brand: p.colors.brand.get(), neutral: p.colors.neutral.get(), saturation: p.saturation(), fontFamily: p.fontFamily(), fontWeights: p.fontWeights() };
+      const t = { brand: p.colors.brand.get(), neutral: p.colors.neutral.get(), saturation: p.saturation(), fontFamily: p.fontFamily() };
+      if (p.titleFontFamily()) t.titleFontFamily = p.titleFontFamily();
       for (const r of roles) t[r] = p.colors[r].get();
       t.custom = {};
       customIds.forEach((id, i) => { t.custom[customRoles[i]] = p.querySelector(`[data-custom="${id}"] .fields`).get(); });
@@ -1837,7 +1841,7 @@
         colors,
         saturation: t.saturation,
         fontFamily: t.fontFamily,
-        fontWeights: t.fontWeights,
+        titleFontFamily: t.titleFontFamily,
       });
     }
     for (const role of inputs.customRoles || []) {
@@ -2071,7 +2075,6 @@
     if (msg.type === "saved-inputs") {
       FONTS = msg.fonts || {};
       GRAY = msg.ui?.gray || {};
-      SLOTS = msg.ui?.slots || [];
       LIGHT_STEPS = msg.ui?.lightSteps || LIGHT_STEPS;
       DARK_STEPS = msg.ui?.darkSteps || DARK_STEPS;
       DARK_DEFAULT = msg.ui?.darkDefault ?? DARK_DEFAULT;
@@ -2090,6 +2093,7 @@
       document.getElementById("landing").classList.toggle("hidden", hasTokens);
       document.documentElement.classList.add("ready");
     }
+    if (msg.type === "font-preview-result") showFontPreview(msg);
     if (msg.type === "names-result") { showPalettes(msg.palettes || []); showSimilar(msg.similar || []); showPreviews(msg.previews || []); }
     if (msg.type === "failure") {
       if (msg.action === "export") {

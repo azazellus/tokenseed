@@ -60,6 +60,7 @@ tokenseed/
 │   ├── saved-inputs.ts  ← decides which settings the form opens with
 │   ├── window-size.ts   ← the limits of the plugin window's size
 │   ├── previews.ts      ← works out the real colors of each appearance card in the window
+│   ├── font-preview.ts  ← describes the font preview in the window (font-preview-figma.ts draws it)
 │   ├── export.ts        ← builds the developer exports (JSON and Kotlin)
 │   ├── figma.ts         ← the Figma side: talks to the window and writes the variables
 │   ├── modes-figma.ts   ← finds, renames, and adds modes in the file

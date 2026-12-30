@@ -3,9 +3,11 @@
 // Implements foundations-spec.md sections 5.8 and 6.3. It never deletes variables or modes.
 
 import spec from "../spec/tokens.json";
-import { buildPlan, hueOnlyShifts, namePalettes, appearanceRenames } from "./foundations.ts";
+import { buildPlan, hueOnlyShifts, namePalettes, appearanceRenames, themeRenames } from "./foundations.ts";
 import type { CollectionName, Inputs, Plan, ReportEntry, Value, VariableDef } from "./foundations.ts";
 import { appearancePreviews, brandStar } from "./previews.ts";
+import { fontPreviewLines } from "./font-preview.ts";
+import { drawFontPreview } from "./font-preview-figma.ts";
 import { chosenPlatforms, skippedCollections, tableSourceAfterWrite } from "./selection.ts";
 import { fileHasTokens, inputsToShow, readSavedInputs } from "./saved-inputs.ts";
 import { clampWindowSize, WINDOW_SIZE } from "./window-size.ts";
@@ -49,7 +51,7 @@ figma.clientStorage.getAsync(UI_MODE_KEY).then((mode) => {
   if (mode) figma.ui.postMessage({ type: "ui-mode", mode });
 });
 
-// The font families installed in Figma, with their non-italic styles (for the font and weight lists).
+// The font families installed in Figma, with their non-italic styles (for the font lists and the weights).
 let fontStyles: Record<string, string[]> | null = null;
 async function loadFontStyles(): Promise<Record<string, string[]>> {
   if (fontStyles) return fontStyles;
@@ -78,9 +80,6 @@ async function settingsForThisFile(): Promise<{ inputs: Inputs | null; hasTokens
   // Values from spec/tokens.json that the form shows, so the form never holds its own copy.
   const ui = {
     gray: spec.primitives.neutralPalette.steps, // swatches of the canvas dropdowns
-    slots: Object.values(spec.theme.typography as Record<string, string>)
-      .filter((src) => src.startsWith("input:fontWeights."))
-      .map((src) => src.split(".")[1]), // weight styles ticked by default
     lightSteps: spec.inputs.lightCanvasStep.allowed,
     darkSteps: spec.inputs.darkCanvasStep.allowed,
     darkDefault: spec.inputs.darkCanvasStep.default,
@@ -102,6 +101,7 @@ async function settingsForThisFile(): Promise<{ inputs: Inputs | null; hasTokens
 
 figma.ui.onmessage = async (msg: {
   type: string; inputs: Inputs; write: boolean; options: ExportChoice; mode: string; width: number; height: number;
+  id: string; fontFamily: string; titleFontFamily: string;
 }) => {
   // While the resize handle is dragged, the window follows it. The size is remembered when it is released.
   if (msg.type === "resize" || msg.type === "resize-end") {
@@ -114,13 +114,23 @@ figma.ui.onmessage = async (msg: {
   if (msg.type === "tables") return updateTablesOnly();
   if (msg.type === "export") return exportTokens(msg.options);
   if (msg.type === "names") return previewNames(msg.inputs);
+  if (msg.type === "font-preview") {
+    // The id goes back with the answer, so the window knows which theme and which choice it belongs to.
+    const lines = fontPreviewLines(spec, msg, await loadFontStyles());
+    const drawings = await Promise.all(lines.map(async (l) => ({
+      kind: l.kind, family: l.family, text: l.text, svg: await drawFontPreview(l).catch(() => null),
+    })));
+    return figma.ui.postMessage({ type: "font-preview-result", id: msg.id, lines: drawings });
+  }
   if (msg.type !== "run") return;
   try {
-    // Each theme's available styles let the plan check the selected weights (section 5.1).
+    // The plan chooses the font weights from the styles each font has (section 5.1).
     const fonts = await loadFontStyles();
     const inputs: Inputs = {
       ...msg.inputs,
-      themes: (msg.inputs.themes ?? []).map((t) => ({ ...t, availableWeights: fonts[t.fontFamily?.trim()] })),
+      themes: (msg.inputs.themes ?? []).map((t) => ({
+        ...t, availableWeights: fonts[t.fontFamily?.trim()], availableTitleWeights: fonts[t.titleFontFamily?.trim() ?? ""],
+      })),
     };
     const plan = buildPlan(spec, inputs);
     const existing = await figma.variables.getLocalVariablesAsync();
@@ -133,6 +143,7 @@ figma.ui.onmessage = async (msg: {
     let renames: Record<string, string> = {};
     // Appearance tokens with a new name in this version are renamed in place too (section 3.2).
     let tokenRenames: Record<string, string> = {};
+    let themeTokenRenames: Record<string, string> = {}; // the same for Theme tokens (section 2.2)
     // Collections the user did not choose (section 5.1): not written, and what the file holds in them is left alone,
     // so their variables and modes are not orphans and their tokens are not renamed.
     const skipped: string[] = skippedCollections(spec, inputs);
@@ -142,13 +153,15 @@ figma.ui.onmessage = async (msg: {
     if (plan.ok) {
       modes = matchModes(plan, inputs, collections);
       renames = plannedPaletteRenames(plan, existing, collections);
+      themeTokenRenames = themeRenames(spec, variablesIn("Theme", existing, collections).map((v) => v.name));
       if (!skipped.includes("Appearance")) {
-        tokenRenames = appearanceRenames(spec, inputs.customRoles ?? [], appearanceVariables(existing, collections).map((v) => v.name));
+        tokenRenames = appearanceRenames(spec, inputs.customRoles ?? [], variablesIn("Appearance", existing, collections).map((v) => v.name));
       }
       const renamed = (name: string) => Object.keys(renames).some((old) => name.startsWith(`Color/${old}/`));
       report.push(
         ...findOrphans(plan, existing, collections).filter((r) => inChosenCollection(r)
           && !(r.collection === "Primitives" && renamed(r.token))
+          && !(r.collection === "Theme" && r.token in themeTokenRenames)
           && !(r.collection === "Appearance" && r.token in tokenRenames)),
         ...findOrphanModes(modes, collections).filter(inChosenCollection),
         ...textStyles.report,
@@ -162,7 +175,10 @@ figma.ui.onmessage = async (msg: {
       // Collections and modes come first: Figma may refuse a mode, and then nothing has changed yet.
       const ready = addMissingModes(modes, collections, (name) => figma.variables.createVariableCollection(name));
       const renamedPalettes = renamePalettes(renames, existing, collections);
-      const renamedTokens = renameAppearanceTokens(tokenRenames, existing, collections);
+      const renamedTokens = [
+        ...renameTokens("Theme", themeTokenRenames, existing, collections),
+        ...renameTokens("Appearance", tokenRenames, existing, collections),
+      ];
       summary = writePlan(plan, existing, ready.collections, ready.modes);
       summary.renamed = [...renamedPalettes, ...renamedTokens];
       await storePaletteSources(plan);
@@ -385,20 +401,20 @@ function rgbaToHex(c: RGBA, keepAlpha = false): string {
   return "#" + channels.map((v) => Math.round(v * 255).toString(16).padStart(2, "0")).join("").toUpperCase();
 }
 
-// The variables of the Appearance collection.
-function appearanceVariables(existing: Variable[], collections: VariableCollection[]): Variable[] {
-  const id = collections.find((c) => c.name === "Appearance")?.id;
+// The variables of one collection.
+function variablesIn(collection: string, existing: Variable[], collections: VariableCollection[]): Variable[] {
+  const id = collections.find((c) => c.name === collection)?.id;
   return existing.filter((v) => v.variableCollectionId === id);
 }
 
-// Renames Appearance variables in place (old name -> new name), so layers that use them keep working.
+// Renames the variables of one collection in place (old name -> new name), so layers that use them keep working.
 // Returns one line per renamed variable.
-function renameAppearanceTokens(renames: Record<string, string>, existing: Variable[], collections: VariableCollection[]): string[] {
+function renameTokens(collection: string, renames: Record<string, string>, existing: Variable[], collections: VariableCollection[]): string[] {
   const done: string[] = [];
-  for (const v of appearanceVariables(existing, collections)) {
+  for (const v of variablesIn(collection, existing, collections)) {
     const to = renames[v.name];
     if (!to) continue;
-    done.push(`Appearance token ${v.name} was renamed to ${to}.`);
+    done.push(`${collection} token ${v.name} was renamed to ${to}.`);
     v.name = to;
   }
   return done;

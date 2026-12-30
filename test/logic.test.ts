@@ -7,7 +7,8 @@ import { ANCHOR_CHROMA_REFERENCE, MAX_ADJUSTMENTS, MIN_CHROMA, CHROMA_MULT, buil
 import { validateHex } from "../src/validate.ts";
 import { assignPaletteNames, hslHue, hueDistance, paletteRenames } from "../src/naming.ts";
 import { readFileSync } from "node:fs";
-import { appearanceRenames, buildPlan, namePalettes, themeModeNames, weightSlotOf } from "../src/foundations.ts";
+import { fontPreviewLines } from "../src/font-preview.ts";
+import { appearanceRenames, themeRenames, buildPlan, namePalettes, themeModeNames, weightSlotOf } from "../src/foundations.ts";
 import type { Inputs, Plan, ThemeInput } from "../src/foundations.ts";
 import { buildTables } from "../src/tables.ts";
 import { buildShowcase, showcaseVariables } from "../src/showcase.ts";
@@ -81,7 +82,7 @@ const themeA: ThemeInput = {
   warning: { hex: "#F4C430" },
   info: { hex: "#1D4ED8" },
   fontFamily: "Inter",
-  // As the Figma layer reports them for Inter (non-italic). No weights selected: the slot matches are used.
+  // As the Figma layer reports them for Inter (non-italic). The ones that match a weight slot are used.
   availableWeights: ["Thin", "Light", "Regular", "Medium", "Semi Bold", "Bold", "Black"],
 };
 const checksOf = (inputs: Inputs, s = spec) => buildPlan(s, inputs).report.filter((r) => r.severity === "error").map((r) => r.check);
@@ -115,8 +116,8 @@ assert.equal(plan.ok, true, JSON.stringify(plan.report.filter((r) => r.severity 
 const count = (c: string) => plan.variables.filter((v) => v.collection === c).length;
 // Primitives: Black + White, Gray 13, five palettes x 13, 28 sizes, 1 family, 5 slot-matching weights, 15 opacities.
 assert.equal(count("Primitives"), 2 + 13 + 5 * 13 + 28 + 1 + 5 + 15);
-// Theme: neutral 15, five other roles x 13, alpha 30 + 75, typography 6, size 11 + 16 + 5.
-assert.equal(count("Theme"), 15 + 5 * 13 + 30 + 75 + 6 + 32);
+// Theme: neutral 15, five other roles x 13, alpha 30 + 75, typography 12 (6 for text, 6 for titles), size 11 + 16 + 5.
+assert.equal(count("Theme"), 15 + 5 * 13 + 30 + 75 + 12 + 32);
 assert.equal(count("Appearance"), Object.keys(spec.appearance.tokens).length);
 
 const find = (c: string, name: string) => plan.variables.find((v) => v.collection === c && v.name === name)!;
@@ -136,7 +137,7 @@ noOp36.primitives.opacities = noOp36.primitives.opacities.filter((o: number) => 
 const brokenOp = buildPlan(noOp36, { numberOfThemes: 1, themes: [themeA] });
 assert.equal(brokenOp.ok, false);
 assert.ok(brokenOp.report.some((r) => r.check === "unresolved_reference" && r.expected === "Primitives: Opacity/36"));
-assert.deepEqual(find("Theme", "typography/font-family").values, { "Main theme": { alias: "Typography/Font-family/Inter" } });
+assert.deepEqual(find("Theme", "typography/font-family/default").values, { "Main theme": { alias: "Typography/Font-family/Inter" } });
 assert.deepEqual(find("Theme", "size/border/sm").values, { "Main theme": { alias: "Size/0-5" } });
 assert.deepEqual(find("Theme", "size/border/sm").scopes, ["STROKE_FLOAT"]);
 assert.deepEqual(find("Primitives", "Opacity/48").scopes, ["OPACITY"]);
@@ -288,13 +289,6 @@ assert.deepEqual(plan2.variables.find((v) => v.name === "color/brand/400")!.valu
 });
 assert.equal(plan2.variables.filter((v) => v.name === "Color/Red/500").length, 1);
 assert.ok(plan2.variables.some((v) => v.name === "Typography/Font-family/Garamond"));
-
-// 5f. A weight picked in one theme only is an error; a weight picked in no theme is not created.
-assert.ok(checksOf({ numberOfThemes: 2, themes: [themeA, { ...themeB, fontWeights: ["Regular", "Bold"] }] }, spec).includes("missing_input"));
-const planW = buildPlan(spec, { numberOfThemes: 1, themes: [{ ...themeA, fontWeights: ["Regular", "Bold"] }] });
-assert.equal(planW.ok, true);
-assert.equal(planW.variables.some((v) => v.name === "typography/font-weight/light"), false);
-assert.equal(planW.variables.some((v) => v.name === "Typography/Font-weight/Light"), false);
 
 // 5g. More than two themes, and extra appearances based on Light or Dark (section 5.1).
 const themeC: ThemeInput = { ...themeA, brand: { hex: "#E4572E" }, fontFamily: "Roboto" };
@@ -608,28 +602,29 @@ assert.equal(exportName("color/bg/brand-2/bold", { keepColorPrefix: false, namin
 assert.equal(exportName("color/bg/7/bold", { keepColorPrefix: false, naming: "pascal" }), "Bg7Bold");
 assert.ok(checksOf({ numberOfThemes: 2, themes: [promoA, themeB], customRoles: ["promo"] }).includes("missing_input"));
 
-// 12. Font weights follow the family's own styles (inputs.fontWeights).
+// 12. The plugin chooses the font weights from the family's own styles (section 5.1).
 const findPlan = (p: any, name: string) => p.variables.find((v: any) => v.name === name);
 assert.ok(findPlan(plan, "Typography/Font-weight/Semi Bold"));
 assert.deepEqual(findPlan(plan, "typography/font-weight/semibold").values, { "Main theme": { alias: "Typography/Font-weight/Semi Bold" } });
-assert.equal(findPlan(plan, "Typography/Font-weight/Thin"), undefined); // matches no slot, so not selected by default
-// Different names per family fill the same slot.
-const garamond = { ...themeA, fontFamily: "Garamond", availableWeights: ["Regular", "SemiBold", "Bold", "ExtraBold"], fontWeights: ["Regular", "SemiBold", "Bold", "ExtraBold"] };
-const interPicked = { ...themeA, fontWeights: ["Regular", "Semi Bold", "Bold", "Thin"] };
-const planF = buildPlan(spec, { numberOfThemes: 2, themes: [interPicked, { ...garamond, brand: themeB.brand }] });
+assert.equal(findPlan(plan, "Typography/Font-weight/Thin"), undefined); // matches no slot, so it is not used
+// Different names per family fill the same slot. Garamond has no Light or Medium: the closest is used, and reported once.
+const garamond = { ...themeA, fontFamily: "Garamond", availableWeights: ["Regular", "SemiBold", "Bold", "ExtraBold"] };
+const planF = buildPlan(spec, { numberOfThemes: 2, themes: [themeA, { ...garamond, brand: themeB.brand }] });
 assert.equal(planF.ok, true, JSON.stringify(planF.report.filter((r) => r.severity === "error")));
-assert.deepEqual(findPlan(planF, "typography/font-weight/semibold").values, {
-  "Main theme": { alias: "Typography/Font-weight/Semi Bold" }, "Custom theme": { alias: "Typography/Font-weight/SemiBold" },
-});
-assert.ok(findPlan(planF, "Typography/Font-weight/Thin") && findPlan(planF, "Typography/Font-weight/ExtraBold")); // Primitives only
-assert.equal(findPlan(planF, "typography/font-weight/light"), undefined); // matched in no theme
-// A slot matched in some themes only: error naming the slot and the family without a match.
-const partial = buildPlan(spec, { numberOfThemes: 2, themes: [themeA, { ...garamond, brand: themeB.brand }] });
-const slotErr = partial.report.find((r) => r.token === "typography/font-weight/light")!;
-assert.equal(slotErr.check, "missing_input");
-assert.ok(slotErr.message.includes("Garamond"));
-// A style the family does not have is an error.
-assert.ok(checksOf({ numberOfThemes: 1, themes: [{ ...themeA, fontWeights: ["Book"] }] }).includes("missing_input"));
+for (const [slot, main, custom] of [["semibold", "Semi Bold", "SemiBold"], ["light", "Light", "Regular"], ["medium", "Medium", "SemiBold"]]) {
+  assert.deepEqual(findPlan(planF, `typography/font-weight/${slot}`).values, {
+    "Main theme": { alias: `Typography/Font-weight/${main}` }, "Custom theme": { alias: `Typography/Font-weight/${custom}` },
+  }, slot);
+}
+const replaced = planF.report.filter((r) => r.check === "text_style_weight");
+assert.deepEqual(replaced.map((r) => [r.severity, r.mode]), [["warning", "Custom theme"]]); // not repeated for titles, which use the same font
+assert.equal(replaced[0].message, "Garamond does not have every weight, so Custom theme uses Regular for light, SemiBold for medium.");
+// A weight that no theme's font has is not created. Weights saved by an earlier version are ignored.
+const planG = buildPlan(spec, { numberOfThemes: 1, themes: [{ ...garamond, fontWeights: ["ExtraBold"] } as ThemeInput] });
+assert.equal(findPlan(planG, "typography/font-weight/light"), undefined);
+assert.equal(findPlan(planG, "Typography/Font-weight/ExtraBold"), undefined);
+// A font that is not installed stops generation.
+assert.ok(checksOf({ numberOfThemes: 1, themes: [{ ...themeA, availableWeights: undefined }] }).includes("missing_input"));
 assert.equal(weightSlotOf("Semi Bold"), "semibold");
 
 // 13. Developer export (src/export.ts): Appearance tokens as HEX per theme and appearance.
@@ -1546,7 +1541,7 @@ assert.equal(buildPlan(spec, { numberOfThemes: 1 } as unknown as Inputs).ok, fal
   const inputsWith = (weights: string[][], families = ["Inter"]): Inputs => {
     const themes = families.map((fontFamily, i) => ({
       brand: { hex: "#553ADF" }, neutral: { hex: "#808080" }, saturation: 5, success: { hex: "#48A13F" }, danger: { hex: "#E74B3C" },
-      warning: { hex: "#CE6924" }, info: { hex: "#4785E6" }, custom: {}, fontFamily, fontWeights: weights[i], availableWeights: weights[i],
+      warning: { hex: "#CE6924" }, info: { hex: "#4785E6" }, custom: {}, fontFamily, availableWeights: weights[i],
     })) as unknown as ThemeInput[];
     return {
       numberOfThemes: themes.length, themes, themeNames: themes.map((_, i) => (i ? "Custom theme" : "Main theme")),
@@ -1561,7 +1556,7 @@ assert.equal(buildPlan(spec, { numberOfThemes: 1 } as unknown as Inputs).ok, fal
   };
   const named = (list: { name: string }[], name: string) => list.find((s) => s.name === name) as any;
 
-  // All weights selected: 71 styles with the agreed names and values, and no warning.
+  // A font with all the weights: 71 styles with the agreed names and values, and no warning.
   const all = stylesFor([["Light", "Regular", "Medium", "Semi Bold", "Bold"]]);
   assert.equal(all.styles.length, 71);
   assert.equal(new Set(all.styles.map((s) => s.name)).size, 71, "no duplicate names");
@@ -1571,10 +1566,10 @@ assert.equal(buildPlan(spec, { numberOfThemes: 1 } as unknown as Inputs).ok, fal
   assert.deepEqual(all.report, []);
   for (const s of all.styles) assert.ok(/^(android|ios|web)(\/[a-z0-9-]+)+$/.test(s.name), `lowercase name: ${s.name}`);
   const medium = named(all.styles, "android/display/medium");
-  assert.deepEqual([medium.fontSize, medium.lineHeight, medium.letterSpacing, medium.weightToken], [45, 52, 0, "typography/font-weight/regular"]);
-  assert.equal(medium.familyToken, "typography/font-family");
-  assert.equal(named(all.styles, "android/display/medium-emphasized").weightToken, "typography/font-weight/medium");
-  assert.equal(named(all.styles, "ios/title2-emphasized").weightToken, "typography/font-weight/bold");
+  assert.deepEqual([medium.fontSize, medium.lineHeight, medium.letterSpacing, medium.weightToken], [45, 52, 0, "typography/font-weight/title/regular"]);
+  assert.equal(medium.familyToken, "typography/font-family/title");
+  assert.equal(named(all.styles, "android/display/medium-emphasized").weightToken, "typography/font-weight/title/medium");
+  assert.equal(named(all.styles, "ios/title2-emphasized").weightToken, "typography/font-weight/title/bold");
   assert.equal(named(all.styles, "web/h1-emphasized"), undefined, "headings have no emphasized variant");
   assert.equal(named(all.styles, "web/body/medium-emphasized").weightToken, "typography/font-weight/semibold");
 
@@ -1586,7 +1581,7 @@ assert.equal(buildPlan(spec, { numberOfThemes: 1 } as unknown as Inputs).ok, fal
   // A missing weight falls back: Medium to Semibold, Bold to Semibold.
   const noMedium = stylesFor([["Regular", "Semi Bold"]]);
   assert.equal(named(noMedium.styles, "android/label/medium").weightToken, "typography/font-weight/semibold");
-  assert.equal(named(noMedium.styles, "ios/title-emphasized").weightToken, "typography/font-weight/semibold");
+  assert.equal(named(noMedium.styles, "ios/title-emphasized").weightToken, "typography/font-weight/title/semibold");
 
   // Only Regular: emphasized variants look the same as their normal style. That is a warning per group.
   const regularOnly = stylesFor([["Regular"]]);
@@ -1597,10 +1592,10 @@ assert.equal(buildPlan(spec, { numberOfThemes: 1 } as unknown as Inputs).ok, fal
   // ios/headline-emphasized is the same by design, so it alone is not a warning.
   assert.ok(regularOnly.report[1].message.startsWith("10 "));
 
-  // No weight slot at all: no style is written, and the report says so.
-  const none = stylesFor([["Black"]]);
-  assert.deepEqual(none.styles, []);
-  assert.deepEqual(none.report.map((r) => r.check), ["text_style_weight"]);
+  // A font with no standard weight: its only style is used everywhere.
+  const black = stylesFor([["Black"]]);
+  assert.equal(black.styles.length, 71);
+  assert.ok(black.styles.every((s) => s.fonts[0].style === "Black"));
 
   // Tables: one per group, rows in the spec's order, each emphasized variant right after its style.
   const liveFrom = (list: { name: string; fontSize: number; lineHeight: number; letterSpacing: number; weightToken: string }[]) => list.map((s) => ({
@@ -1804,6 +1799,69 @@ assert.ok(checksOf({ numberOfThemes: 1, themes: [{ ...themeA, custom: { action: 
   assert.ok(partial.problems[0].includes("ios/footnote"));
   // No text styles at all: nothing to draw.
   assert.deepEqual(showcaseOf({ numberOfThemes: 1, themes: [themeA] }, () => false).sc.platforms, []);
+}
+
+// Title font (sections 2.2, 5.1 and 6.1.3).
+{
+  const token = (p: Plan, name: string) => p.variables.find((v) => v.collection === "Theme" && v.name === name)?.values;
+  const allStyles = (p: Plan) => buildTextStyles(spec, p);
+  const inter = { ...themeA, availableWeights: ["Regular", "Medium", "Semi Bold", "Bold"] };
+  // Without a title font, titles are exactly the text font.
+  const same = buildPlan(spec, { numberOfThemes: 1, themes: [inter] });
+  assert.deepEqual(token(same, "typography/font-family/title"), token(same, "typography/font-family/default"));
+  for (const w of ["regular", "medium", "semibold", "bold"]) assert.deepEqual(token(same, `typography/font-weight/title/${w}`), token(same, `typography/font-weight/${w}`), w);
+  assert.equal(token(same, "typography/font-weight/title/light"), undefined);
+  // The styles that use it: every display, headline, title and heading.
+  const titles = allStyles(same).styles.filter((s) => s.familyToken === "typography/font-family/title").map((s) => s.name);
+  assert.ok(allStyles(same).styles.every((s) => s.weightToken.startsWith("typography/font-weight/title/") === titles.includes(s.name)));
+  assert.deepEqual(titles.filter((n) => !n.endsWith("-emphasized")), [
+    ...["display/large", "display/medium", "display/small", "headline/large", "headline/medium", "headline/small", "title/large", "title/medium", "title/small"].map((n) => `android/${n}`),
+    ...["large-title", "title", "title2", "title3", "headline"].map((n) => `ios/${n}`),
+    ...["display", "h1", "h2", "h3", "h4", "h5", "h6"].map((n) => `web/${n}`)]);
+  // One theme with its own title font, one without.
+  const playfair = { ...inter, titleFontFamily: "Playfair Display", availableTitleWeights: ["Regular", "Bold", "Black"] };
+  const two = buildPlan(spec, { numberOfThemes: 2, themes: [playfair, inter] });
+  assert.equal(two.ok, true, JSON.stringify(two.report));
+  assert.deepEqual(token(two, "typography/font-family/title"), { "Main theme": { alias: "Typography/Font-family/Playfair Display" }, "Custom theme": { alias: "Typography/Font-family/Inter" } });
+  // Playfair has no semibold here: bold is the closest, and the report says so.
+  assert.deepEqual(token(two, "typography/font-weight/title/semibold"), { "Main theme": { alias: "Typography/Font-weight/Bold" }, "Custom theme": { alias: "Typography/Font-weight/Semi Bold" } });
+  assert.ok(two.report.some((r) => r.check === "text_style_weight" && r.severity === "warning" && r.token === "title font family" && r.mode === "Main theme"));
+  assert.deepEqual(allStyles(two).styles.find((s) => s.name === "web/h1")!.fonts, [{ family: "Playfair Display", style: "Bold" }, { family: "Inter", style: "Bold" }]);
+  assert.deepEqual(allStyles(two).styles.find((s) => s.name === "web/body/medium")!.fonts.map((f) => f.family), ["Inter", "Inter"]);
+  // A font with one weight works, next to another theme or alone, even when the weight matches no slot.
+  for (const style of ["Regular", "Black"]) {
+    const single = { ...inter, titleFontFamily: "Poster", availableTitleWeights: [style] };
+    for (const themes of [[single], [single, inter], [inter, single]]) {
+      const p = buildPlan(spec, { numberOfThemes: themes.length, themes });
+      assert.equal(p.ok, true, JSON.stringify(p.report.filter((r) => r.severity === "error")));
+      assert.equal(allStyles(p).styles.length, 71);
+      assert.equal(allStyles(p).styles.find((s) => s.name === "web/h1")!.fonts[themes.indexOf(single)].style, style);
+    }
+  }
+  // A title font that is not installed stops generation, with its name in the message.
+  const gone = buildPlan(spec, { numberOfThemes: 1, themes: [{ ...inter, titleFontFamily: "Gone Sans" }] });
+  assert.ok(gone.report.some((r) => r.check === "missing_input" && r.message.includes("Gone Sans")));
+  // The old family token is renamed in place, unless the new name is already there.
+  assert.deepEqual(themeRenames(spec, ["typography/font-family"]), { "typography/font-family": "typography/font-family/default" });
+  assert.deepEqual(themeRenames(spec, ["typography/font-family", "typography/font-family/default"]), {});
+}
+
+// Font preview in the window (src/font-preview.ts).
+{
+  const styles = { Inter: themeA.availableWeights!, "Playfair Display": ["Regular", "Bold", "Black"], Poster: ["Black"] };
+  const show = (fontFamily: string, titleFontFamily = "") => fontPreviewLines(spec, { fontFamily, titleFontFamily }, styles).map((l) => [l.kind, l.family, l.style, l.fontSize]);
+  assert.deepEqual(show("Inter"), [["title", "Inter", "Semi Bold", 28], ["text", "Inter", "Regular", 16]]);
+  assert.deepEqual(show("Inter", "Playfair Display"), [["title", "Playfair Display", "Bold", 28], ["text", "Inter", "Regular", 16]]);
+  assert.deepEqual(show("Poster"), [["title", "Poster", "Black", 28], ["text", "Poster", "Black", 16]]);
+  assert.deepEqual(show("Inter", "Gone Sans")[0], ["title", "Gone Sans", null, 28]); // not available: nothing to draw
+  // The preview shows the same fonts as the text styles that Generate tokens makes.
+  for (const titleFontFamily of ["", "Playfair Display", "Poster"] as (keyof typeof styles | "")[]) {
+    const p = buildPlan(spec, { numberOfThemes: 1, themes: [{ ...themeA, titleFontFamily, availableTitleWeights: titleFontFamily ? styles[titleFontFamily] : undefined }] });
+    const made = buildTextStyles(spec, p).styles;
+    const fontOf = (name: string) => made.find((s) => s.name === name)!.fonts[0];
+    const lines = fontPreviewLines(spec, { fontFamily: "Inter", titleFontFamily }, styles);
+    assert.deepEqual(lines.map((l) => ({ family: l.family, style: l.style })), [fontOf("web/h4"), fontOf("web/body/medium")]);
+  }
 }
 
 // Modes (section 5.8): all are added before anything else changes, and a refusal leaves the file as it was.

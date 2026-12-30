@@ -292,7 +292,7 @@ Typography Primitives define all font families and font weights allowed. Figma t
 - Font family naming: `Typography/Font-family/{Family}`
 - Font weight naming: `Typography/Font-weight/{Weight}`
 
-Weights are named after the font's own weight names, exactly as Figma lists the family's styles (for example `Semi Bold` for Inter). Names can differ between font families, so the duplicate check runs within each family, not across families. For example, one family may have `SemiBold` and another `Semibold`, and both are valid. Every style the user selects becomes one weight Primitive (section 5.1).
+Weights are named after the font's own weight names, exactly as Figma lists the family's styles (for example `Semi Bold` for Inter). Names can differ between font families, so the duplicate check runs within each family, not across families. For example, one family may have `SemiBold` and another `Semibold`, and both are valid. Every style the plugin uses becomes one weight Primitive (section 5.1).
 
 #### Typography token examples
 
@@ -301,7 +301,6 @@ Weights are named after the font's own weight names, exactly as Figma lists the 
 | Typography/Font-family/Inter | Inter |
 | Typography/Font-family/Garamond | Garamond |
 | Typography/Font-weight/Light | Light |
-| Typography/Font-weight/Thin | Thin |
 | Typography/Font-weight/Regular | Regular |
 | Typography/Font-weight/Medium | Medium |
 | Typography/Font-weight/SemiBold | SemiBold |
@@ -356,7 +355,10 @@ color
 
 typography
 ├── font-family
+│   ├── default
+│   └── title
 └── font-weight
+    └── title
 
 size
 ├── padding
@@ -429,14 +431,24 @@ All Theme typography tokens have all variable scopes disabled. Figma type: STRIN
 
 | Token name | Main theme value | Custom theme value |
 |---|---|---|
-| typography/font-family | User input (font family) | User input (font family) |
+| typography/font-family/default | User input (font family) | User input (font family) |
+| typography/font-family/title | User input (title font) | User input (title font) |
 | typography/font-weight/light | Typography/Font-weight/{Light} | Typography/Font-weight/{Light} |
 | typography/font-weight/regular | Typography/Font-weight/{Regular} | Typography/Font-weight/{Regular} |
 | typography/font-weight/medium | Typography/Font-weight/{Medium} | Typography/Font-weight/{Medium} |
 | typography/font-weight/semibold | Typography/Font-weight/{Semibold} | Typography/Font-weight/{Semibold} |
 | typography/font-weight/bold | Typography/Font-weight/{Bold} | Typography/Font-weight/{Bold} |
+| typography/font-weight/title/light | Typography/Font-weight/{Light} | Typography/Font-weight/{Light} |
+| typography/font-weight/title/regular | Typography/Font-weight/{Regular} | Typography/Font-weight/{Regular} |
+| typography/font-weight/title/medium | Typography/Font-weight/{Medium} | Typography/Font-weight/{Medium} |
+| typography/font-weight/title/semibold | Typography/Font-weight/{Semibold} | Typography/Font-weight/{Semibold} |
+| typography/font-weight/title/bold | Typography/Font-weight/{Bold} | Typography/Font-weight/{Bold} |
 
-> Note: The braces show where the font's own weight name is used. Each weight token is a slot: in each theme it references the selected style of that theme's family whose name matches the slot when spaces and letter case are ignored. For example, `Semi Bold`, `SemiBold`, and `Semibold` all fill `typography/font-weight/semibold`. Section 5.1 defines how the weight names are supplied and what happens when a slot has no match.
+**Titles.** Titles have their own font tokens: `typography/font-family/title` and `typography/font-weight/title/{weight}`. The title family always exists, and so does at least one title weight. In a theme without its own title font they link to the same Primitives as the text tokens, so a title font can be chosen later without relinking anything. Section 6.1.3 lists the text styles that use them.
+
+**Renamed token.** `typography/font-family` is now `typography/font-family/default`. In a file that has the old name and not the new one, the plugin renames the variable in place. The list is in `tokens.json`, under `theme.renamedTokens`.
+
+> Note: The braces show where the font's own weight name is used. Each weight token is a slot: in each theme it references the style of that theme's family whose name matches the slot when spaces and letter case are ignored. For example, `Semi Bold`, `SemiBold`, and `Semibold` all fill `typography/font-weight/semibold`. Section 5.1 defines what happens when a slot has no match.
 
 ---
 
@@ -1022,7 +1034,7 @@ The plugin asks for each input below. Every palette input is a HEX value. The pl
 | Status colors (success, danger, warning, info) | Per theme | Mandatory for each status role in use | HEX, each | None |
 | Saturation | Per theme | Optional | A level from 1 to 10, for the theme's brand, status and custom palettes. The brand color itself and the neutral palettes do not change | 5 |
 | Font families | Per theme | Mandatory | String | None |
-| Font weights | Per theme | Optional | Any of the non-italic styles of the theme's font family, with the font's own names | The styles that match a weight slot (section 2.2) |
+| Title font family | Per theme | Optional | String | The theme's font family |
 | Custom roles | Global | Optional | Zero or more role names: lowercase letters and numbers, with single hyphens between them | None added |
 | Custom colors | Per theme | Mandatory for each custom role | HEX, each | None |
 | Dark | Global | Optional | Include or not | Included |
@@ -1046,7 +1058,10 @@ Rules for inputs:
 - Custom roles add colors beyond brand and the status roles, such as `promo`. A role name uses lowercase letters and numbers, with single hyphens between them, such as `7` or `brand-2`. It is unique and not one of: neutral, brand, success, danger, warning, info, base, disabled, input, selected, focus, inverse, shadow, surface, fixed, link, action. Each theme supplies its own HEX for every custom role. A custom role generates the same tokens and checks as a status role: a Primitive palette per hue (section 5.3), the Theme tokens `color/{role}/{step}` and `color/{role}/alpha/a{NN}` (section 2.1), the Appearance tokens in section 3.3, and the checks in section 3.4.
 - Collections choose what Generate tokens writes besides Primitives and Theme, which are always written because every other collection links to them. A collection that is not chosen is not written, and its checks are skipped, so they cannot stop generation. Its variables and modes already in the file are left as they are and are not reported as `orphan_variable` or `orphan_mode`. ColorScheme does not need Appearance, because it links to Theme.
 - Text style platforms choose which groups of text styles are written (section 6.1.3). A group that is not chosen is not written, and its warnings are skipped. Its text styles already in the file are left as they are. With no platform chosen, no text style is written.
-- Font weights are chosen from the styles that the theme's font family has in Figma. Italic styles are not offered. Every selected style becomes a Primitive `Typography/Font-weight/{Style}`. Each weight slot in section 2.2 uses the selected style whose name matches the slot when spaces and letter case are ignored. A slot that matches in no theme is not created. A slot that matches in some themes but not in others stops generation as `missing_input`; the report names the slot and the font families without a match. A selected style that the family does not have also stops generation as `missing_input`.
+- The plugin chooses the font weights; they are not an input. It uses the non-italic styles that the font family has in Figma and that match a weight slot in section 2.2, when spaces and letter case are ignored. A family with no matching style uses its first style. Every style used becomes a Primitive `Typography/Font-weight/{Style}`.
+- A weight slot is created when it matches in at least one theme. A theme without a match uses the closest weight its font has, in the order of the table in section 6.1.3, or else the family's first style, and the report says so (`text_style_weight`, a warning). When no slot matches in any theme, only the regular slot is created.
+- A theme can have its own title font. Without one, titles use the theme's font family. Its weights are chosen in the same way.
+- A font family with no style in Figma, such as one that is not installed, stops generation as `missing_input`. The report names the font.
 - Extra appearances are named by the user. One the user does not name is named Custom appearance, then Custom appearance 2, Custom appearance 3, and so on, with the lowest number that is free. A name uses letters, numbers, and single spaces, is unique, and is not Light or Dark. An invalid or duplicated name stops generation as `missing_input`.
 - An extra appearance copies the value of every Appearance token from its base. It also has its own canvas step: white or 50 for a Light base (default white), and 950, 900, 850, or black for a Dark base (default 900). The light or dark canvas rule below applies to it with that step. The light and dark canvas step inputs apply to Light and Dark themselves. It has its own text fill step too (default 900 for a Light base and white for a Dark base), and the text fill rules below apply to it with that step.
 - The dark canvas step changes `color/bg/base` (Dark) and `color/elevation/surface/canvas/default` (Dark). Both use the chosen step. With black, both use `color/neutral/black`.
@@ -1437,17 +1452,28 @@ Both JSON exports use the same structure:
 
 - **When.** After Generate tokens writes the variables. The check that runs when the Generate tab opens writes no text style.
 - **What.** One group of Figma text styles per platform: android, ios, and web. The values are in `tokens.json` under `textStyles`.
-- **Font family and weight.** Each style links its font family to `typography/font-family`, and its font weight to `typography/font-weight/{weight}`. There is one set of styles for all themes. A frame's Theme mode decides which font it shows.
+- **Font family and weight.** Each style links its font family to `typography/font-family/default`, and its font weight to `typography/font-weight/{weight}`. Titles link to `typography/font-family/title` and `typography/font-weight/title/{weight}` instead (see "Titles" below). There is one set of styles for all themes. A frame's Theme mode decides which font it shows.
 - **Other values.** Size, line height, and letter spacing are plain pixel values. They do not link to Size tokens.
 - **Names.** Lowercase, with a slash only where a group exists: `{platform}/{role}/{size}` or `{platform}/{name}`. An emphasized variant adds `-emphasized` to the name. It has the same size and line height.
 - **Finding styles.** The plugin finds an existing style by its name, and updates it. It never creates duplicates, and a style whose values match is not changed. A change made by hand to one of these styles is replaced.
 - **Removed styles.** The plugin never deletes a text style. A style in the android, ios, or web group that the plugin no longer makes is reported as `orphan_text_style`. Styles in other groups are not the plugin's.
 - **A problem while writing.** The variables are already written, so a problem with a text style, such as a font that is not installed, is reported and does not undo anything.
 
-A weight token exists only when that weight is selected (section 5.1). A style that asks for a missing weight uses the first of these that exists:
+**Titles.** These styles, with their emphasized variants, use the title font. In `tokens.json` they have `"font": "title"`.
+
+| Platform | Title font | Text font |
+|---|---|---|
+| android | display, headline, title | body, label |
+| ios | large-title, title, title2, title3, headline | body, callout, subheadline, footnote, caption, caption2 |
+| web | display, h1 to h6 | body, label, caption |
+
+> Note: Every style named display, headline, or title uses the title font, whatever its size, and so do the web headings. Material 3 itself uses its plain typeface for title/medium and title/small.
+
+A weight token exists only when a font in use has that weight (section 5.1). A style that asks for a missing weight uses the first of these that exists:
 
 | Style asks for | Then tries |
 |---|---|
+| light | regular, medium, semibold, bold |
 | regular | medium, light, semibold, bold |
 | medium | semibold, regular, bold, light |
 | semibold | bold, medium, regular, light |
@@ -1456,7 +1482,7 @@ A weight token exists only when that weight is selected (section 5.1). A style t
 Two warnings cover what this can cause:
 
 - `text_style_emphasis`: in a group, one or more emphasized variants end up with the same weight as their normal style because a weight is missing. `ios/headline-emphasized` is not counted, because Apple lists the same weight for both.
-- `text_style_weight`: no weight token exists, because the selected weights match no weight slot. No text style is written.
+- `text_style_weight`: a theme's font lacks a weight that another theme's font has, or has no standard weight at all, so the closest one is used (section 5.1). There is one line per theme and font.
 
 **Tables.** The plugin draws one table per group on a page called "Text styles", in this order: android, ios, web. A group with no style in the file has no table. With no Theme collection in the file, no table is drawn.
 

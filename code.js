@@ -22,7 +22,7 @@
 
   // spec/tokens.json
   var tokens_default = {
-    version: "1.43.0",
+    version: "1.44.0",
     description: "Source of truth for the design foundations specification (foundations-spec.md). Palette HEX values are user inputs and palette names come from primitives.paletteNaming; this file defines the rules, inputs, Theme mappings, alpha tokens, Appearance mappings, and ColorScheme mappings.",
     collections: {
       Primitives: { modes: ["Default"] },
@@ -372,14 +372,12 @@
         requirement: "mandatory",
         type: "string"
       },
-      fontWeights: {
+      titleFontFamilies: {
         scope: "theme",
         requirement: "optional",
-        type: "list",
-        allowed: "the non-italic styles of the theme's font family, as Figma lists them, with the font's own names (for example Thin, Light, Regular, Medium, Semi Bold, Bold, ExtraBold)",
-        default: "the styles of the family that match a Theme weight slot",
-        slotMatch: "A Theme weight slot (theme.typography, input:fontWeights.{slot}) uses the selected style whose name equals the slot name when spaces and letter case are ignored. For example Semi Bold and SemiBold both match semibold.",
-        rule: "Every selected style becomes a Primitive Typography/Font-weight/{Style}. A slot that matches in no theme is not created. A slot that matches in some themes but not in others is a missing_input error that names the slot and the font families without a match."
+        type: "string",
+        default: "the theme's font family (fontFamilies)",
+        rule: "The font of titles: the text styles with font title in textStyles.groups. When it is omitted, titles use the theme's font family, and the title tokens link to the same Primitives as the text tokens."
       },
       darkCanvasStep: {
         scope: "global",
@@ -615,12 +613,28 @@
         ]
       },
       typography: {
-        "typography/font-family": "input:fontFamilies",
-        "typography/font-weight/light": "input:fontWeights.light",
-        "typography/font-weight/regular": "input:fontWeights.regular",
-        "typography/font-weight/medium": "input:fontWeights.medium",
-        "typography/font-weight/semibold": "input:fontWeights.semibold",
-        "typography/font-weight/bold": "input:fontWeights.bold"
+        "typography/font-family/default": "input:fontFamilies",
+        "typography/font-family/title": "input:titleFontFamilies",
+        "typography/font-weight/light": "auto:text.light",
+        "typography/font-weight/regular": "auto:text.regular",
+        "typography/font-weight/medium": "auto:text.medium",
+        "typography/font-weight/semibold": "auto:text.semibold",
+        "typography/font-weight/bold": "auto:text.bold",
+        "typography/font-weight/title/light": "auto:title.light",
+        "typography/font-weight/title/regular": "auto:title.regular",
+        "typography/font-weight/title/medium": "auto:title.medium",
+        "typography/font-weight/title/semibold": "auto:title.semibold",
+        "typography/font-weight/title/bold": "auto:title.bold"
+      },
+      fontWeights: {
+        description: "The plugin chooses the weights; they are not an input. The names in theme.typography that start with auto:text or auto:title are weight slots, for the theme's font family and its title font.",
+        styles: "the non-italic styles of the font family, as Figma lists them, with the font's own names",
+        slotMatch: "A slot uses the style whose name equals the slot name when spaces and letter case are ignored. For example Semi Bold and SemiBold both match semibold. When no style matches any slot, the family's first style is used.",
+        rule: "Every style used becomes a Primitive Typography/Font-weight/{Style}. A slot is created when it matches in at least one theme. A theme without a match uses the first weight in textStyles.weightFallback that its font has, or else the family's first style, and the report says so (text_style_weight, a warning). When no slot matches in any theme, only the regular slot is created. A font family with no style in Figma, such as one that is not installed, is a missing_input error."
+      },
+      renamedTokens: {
+        description: "Theme tokens that had another name in earlier versions: old name -> new name. The variable is renamed in place, like appearance.renamedTokens.",
+        tokens: { "typography/font-family": "typography/font-family/default" }
       },
       customRoles: {
         description: "For every role in inputs.customRoles: the color expansion color/{role}/{step} (13 tokens) aliased per theme to that theme's customColors palette, and the 15 alpha tokens color/{role}/alpha/a{NN} built like a colored role (theme.alpha.coloredSourceStep, coloredNamePattern, linked opacity).",
@@ -1178,9 +1192,11 @@
       ]
     },
     textStyles: {
-      description: "Figma text styles made with the variables (section 6.1.3). Each style links its font family and font weight to the Theme typography tokens, so it follows the Theme mode. Size, line height and letter spacing are plain pixel values. The emphasized variant of a style has the same size and line height, and its name ends in emphasizedSuffix.",
-      familyToken: "typography/font-family",
+      description: "Figma text styles made with the variables (section 6.1.3). Each style links its font family and font weight to the Theme typography tokens, so it follows the Theme mode. Styles with font title use titleFamilyToken and titleWeightToken; the others use familyToken and weightToken. Size, line height and letter spacing are plain pixel values. The emphasized variant of a style has the same size and line height, and its name ends in emphasizedSuffix.",
+      familyToken: "typography/font-family/default",
       weightToken: "typography/font-weight/{weight}",
+      titleFamilyToken: "typography/font-family/title",
+      titleWeightToken: "typography/font-weight/title/{weight}",
       emphasizedSuffix: "-emphasized",
       tables: {
         page: "Text styles",
@@ -1193,7 +1209,8 @@
         }
       },
       weightFallback: {
-        description: "A weight token exists only when that weight is selected. A style that asks for a missing weight uses the first of these that exists.",
+        description: "A weight token exists only when a font in use has that weight. A style that asks for a missing weight uses the first of these that exists.",
+        light: ["regular", "medium", "semibold", "bold"],
         regular: ["medium", "light", "semibold", "bold"],
         medium: ["semibold", "regular", "bold", "light"],
         semibold: ["bold", "medium", "regular", "light"],
@@ -1201,15 +1218,15 @@
       },
       groups: {
         android: [
-          { name: "display/large", size: 57, lineHeight: 64, letterSpacing: -0.2, weight: "regular", emphasized: { letterSpacing: 0, weight: "medium" } },
-          { name: "display/medium", size: 45, lineHeight: 52, letterSpacing: 0, weight: "regular", emphasized: { letterSpacing: 0, weight: "medium" } },
-          { name: "display/small", size: 36, lineHeight: 44, letterSpacing: 0, weight: "regular", emphasized: { letterSpacing: 0, weight: "medium" } },
-          { name: "headline/large", size: 32, lineHeight: 40, letterSpacing: 0, weight: "regular", emphasized: { letterSpacing: 0, weight: "medium" } },
-          { name: "headline/medium", size: 28, lineHeight: 36, letterSpacing: 0, weight: "regular", emphasized: { letterSpacing: 0, weight: "medium" } },
-          { name: "headline/small", size: 24, lineHeight: 32, letterSpacing: 0, weight: "regular", emphasized: { letterSpacing: 0, weight: "medium" } },
-          { name: "title/large", size: 22, lineHeight: 28, letterSpacing: 0, weight: "regular", emphasized: { letterSpacing: 0, weight: "medium" } },
-          { name: "title/medium", size: 16, lineHeight: 24, letterSpacing: 0.2, weight: "medium", emphasized: { letterSpacing: 0.15, weight: "bold" } },
-          { name: "title/small", size: 14, lineHeight: 20, letterSpacing: 0.1, weight: "medium", emphasized: { letterSpacing: 0.1, weight: "bold" } },
+          { name: "display/large", font: "title", size: 57, lineHeight: 64, letterSpacing: -0.2, weight: "regular", emphasized: { letterSpacing: 0, weight: "medium" } },
+          { name: "display/medium", font: "title", size: 45, lineHeight: 52, letterSpacing: 0, weight: "regular", emphasized: { letterSpacing: 0, weight: "medium" } },
+          { name: "display/small", font: "title", size: 36, lineHeight: 44, letterSpacing: 0, weight: "regular", emphasized: { letterSpacing: 0, weight: "medium" } },
+          { name: "headline/large", font: "title", size: 32, lineHeight: 40, letterSpacing: 0, weight: "regular", emphasized: { letterSpacing: 0, weight: "medium" } },
+          { name: "headline/medium", font: "title", size: 28, lineHeight: 36, letterSpacing: 0, weight: "regular", emphasized: { letterSpacing: 0, weight: "medium" } },
+          { name: "headline/small", font: "title", size: 24, lineHeight: 32, letterSpacing: 0, weight: "regular", emphasized: { letterSpacing: 0, weight: "medium" } },
+          { name: "title/large", font: "title", size: 22, lineHeight: 28, letterSpacing: 0, weight: "regular", emphasized: { letterSpacing: 0, weight: "medium" } },
+          { name: "title/medium", font: "title", size: 16, lineHeight: 24, letterSpacing: 0.2, weight: "medium", emphasized: { letterSpacing: 0.15, weight: "bold" } },
+          { name: "title/small", font: "title", size: 14, lineHeight: 20, letterSpacing: 0.1, weight: "medium", emphasized: { letterSpacing: 0.1, weight: "bold" } },
           { name: "body/large", size: 16, lineHeight: 24, letterSpacing: 0.5, weight: "regular", emphasized: { letterSpacing: 0.15, weight: "medium" } },
           { name: "body/medium", size: 14, lineHeight: 20, letterSpacing: 0.2, weight: "regular", emphasized: { letterSpacing: 0.25, weight: "medium" } },
           { name: "body/small", size: 12, lineHeight: 16, letterSpacing: 0.4, weight: "regular", emphasized: { letterSpacing: 0.4, weight: "medium" } },
@@ -1218,11 +1235,11 @@
           { name: "label/small", size: 11, lineHeight: 16, letterSpacing: 0.5, weight: "medium", emphasized: { letterSpacing: 0.5, weight: "bold" } }
         ],
         ios: [
-          { name: "large-title", size: 34, lineHeight: 41, letterSpacing: 0, weight: "regular", emphasized: { letterSpacing: 0, weight: "bold" } },
-          { name: "title", size: 28, lineHeight: 34, letterSpacing: 0, weight: "regular", emphasized: { letterSpacing: 0, weight: "bold" } },
-          { name: "title2", size: 22, lineHeight: 28, letterSpacing: 0, weight: "regular", emphasized: { letterSpacing: 0, weight: "bold" } },
-          { name: "title3", size: 20, lineHeight: 25, letterSpacing: 0, weight: "regular", emphasized: { letterSpacing: 0, weight: "semibold" } },
-          { name: "headline", size: 17, lineHeight: 22, letterSpacing: 0, weight: "semibold", emphasized: { letterSpacing: 0, weight: "semibold" } },
+          { name: "large-title", font: "title", size: 34, lineHeight: 41, letterSpacing: 0, weight: "regular", emphasized: { letterSpacing: 0, weight: "bold" } },
+          { name: "title", font: "title", size: 28, lineHeight: 34, letterSpacing: 0, weight: "regular", emphasized: { letterSpacing: 0, weight: "bold" } },
+          { name: "title2", font: "title", size: 22, lineHeight: 28, letterSpacing: 0, weight: "regular", emphasized: { letterSpacing: 0, weight: "bold" } },
+          { name: "title3", font: "title", size: 20, lineHeight: 25, letterSpacing: 0, weight: "regular", emphasized: { letterSpacing: 0, weight: "semibold" } },
+          { name: "headline", font: "title", size: 17, lineHeight: 22, letterSpacing: 0, weight: "semibold", emphasized: { letterSpacing: 0, weight: "semibold" } },
           { name: "body", size: 17, lineHeight: 22, letterSpacing: 0, weight: "regular", emphasized: { letterSpacing: 0, weight: "semibold" } },
           { name: "callout", size: 16, lineHeight: 21, letterSpacing: 0, weight: "regular", emphasized: { letterSpacing: 0, weight: "semibold" } },
           { name: "subheadline", size: 15, lineHeight: 20, letterSpacing: 0, weight: "regular", emphasized: { letterSpacing: 0, weight: "semibold" } },
@@ -1231,13 +1248,13 @@
           { name: "caption2", size: 11, lineHeight: 13, letterSpacing: 0, weight: "regular", emphasized: { letterSpacing: 0, weight: "semibold" } }
         ],
         web: [
-          { name: "display", tableSection: "headings", size: 64, lineHeight: 72, letterSpacing: 0, weight: "bold" },
-          { name: "h1", tableSection: "headings", size: 48, lineHeight: 56, letterSpacing: 0, weight: "bold" },
-          { name: "h2", tableSection: "headings", size: 40, lineHeight: 48, letterSpacing: 0, weight: "bold" },
-          { name: "h3", tableSection: "headings", size: 32, lineHeight: 40, letterSpacing: 0, weight: "semibold" },
-          { name: "h4", tableSection: "headings", size: 28, lineHeight: 36, letterSpacing: 0, weight: "semibold" },
-          { name: "h5", tableSection: "headings", size: 24, lineHeight: 32, letterSpacing: 0, weight: "semibold" },
-          { name: "h6", tableSection: "headings", size: 20, lineHeight: 28, letterSpacing: 0, weight: "semibold" },
+          { name: "display", font: "title", tableSection: "headings", size: 64, lineHeight: 72, letterSpacing: 0, weight: "bold" },
+          { name: "h1", font: "title", tableSection: "headings", size: 48, lineHeight: 56, letterSpacing: 0, weight: "bold" },
+          { name: "h2", font: "title", tableSection: "headings", size: 40, lineHeight: 48, letterSpacing: 0, weight: "bold" },
+          { name: "h3", font: "title", tableSection: "headings", size: 32, lineHeight: 40, letterSpacing: 0, weight: "semibold" },
+          { name: "h4", font: "title", tableSection: "headings", size: 28, lineHeight: 36, letterSpacing: 0, weight: "semibold" },
+          { name: "h5", font: "title", tableSection: "headings", size: 24, lineHeight: 32, letterSpacing: 0, weight: "semibold" },
+          { name: "h6", font: "title", tableSection: "headings", size: 20, lineHeight: 28, letterSpacing: 0, weight: "semibold" },
           { name: "body/large", size: 20, lineHeight: 28, letterSpacing: 0, weight: "regular", emphasized: { letterSpacing: 0, weight: "semibold" } },
           { name: "body/medium", size: 16, lineHeight: 24, letterSpacing: 0, weight: "regular", emphasized: { letterSpacing: 0, weight: "semibold" } },
           { name: "body/small", size: 14, lineHeight: 20, letterSpacing: 0, weight: "regular", emphasized: { letterSpacing: 0, weight: "semibold" } },
@@ -2040,6 +2057,18 @@
   function weightSlotOf(style) {
     return style.replace(/\s+/g, "").toLowerCase();
   }
+  function weightSlots(spec) {
+    return Object.values(spec.theme.typography).filter((src) => src.startsWith("auto:text.")).map((src) => src.split(".")[1]);
+  }
+  function standardWeights(spec, available = []) {
+    const slots = weightSlots(spec);
+    const matching = available.filter((w) => slots.includes(weightSlotOf(w)));
+    return matching.length > 0 ? matching : available.slice(0, 1);
+  }
+  function closestWeight(spec, weights, slot) {
+    var _a;
+    return (_a = [slot, ...spec.textStyles.weightFallback[slot]].map((s) => weights.find((w) => weightSlotOf(w) === s)).find((w) => w)) != null ? _a : weights[0];
+  }
   function severityOf(spec, check) {
     return spec.validation.checks.warning.includes(check) ? "warning" : "error";
   }
@@ -2267,46 +2296,61 @@
       for (const role of [...activeRoles, ...customRoles]) checkHue(colorOf(t, role), `${role} color`, themeModes[i]);
       if ((_b2 = (_a2 = t.neutral) == null ? void 0 : _a2.hex) == null ? void 0 : _b2.trim()) checkHue(t.neutral, "neutral color", themeModes[i]);
     });
-    const slots = Object.values(spec.theme.typography).filter((src) => src.startsWith("input:fontWeights.")).map((src) => src.split(".")[1]);
-    const weightsByTheme = [];
+    const titleFamilyOf = (t) => {
+      var _a2, _b2;
+      return ((_a2 = t.titleFontFamily) == null ? void 0 : _a2.trim()) || ((_b2 = t.fontFamily) != null ? _b2 : "").trim();
+    };
+    const slots = weightSlots(spec);
+    const chooseWeights = (fonts) => {
+      const weights = fonts.map((font) => standardWeights(spec, font.available));
+      const match = (slot, i) => weights[i].find((w) => weightSlotOf(w) === slot);
+      const matched = slots.filter((slot) => fonts.some((_, i) => match(slot, i)));
+      const created = matched.length > 0 ? matched : ["regular"];
+      const styleFor = (slot, i) => closestWeight(spec, weights[i], slot);
+      return { fonts, weights, match, created, styleFor };
+    };
+    const textWeights = chooseWeights(themes.map((t) => {
+      var _a2;
+      return { family: ((_a2 = t.fontFamily) != null ? _a2 : "").trim(), available: t.availableWeights };
+    }));
+    const titleWeights = chooseWeights(themes.map((t) => {
+      var _a2;
+      return ((_a2 = t.titleFontFamily) == null ? void 0 : _a2.trim()) ? { family: titleFamilyOf(t), available: t.availableTitleWeights } : { family: titleFamilyOf(t), available: t.availableWeights, sameAsText: true };
+    }));
     themes.forEach((t, i) => {
       var _a2;
-      const mode = themeModes[i];
       if (!((_a2 = t.fontFamily) == null ? void 0 : _a2.trim())) {
-        add("missing_input", "Theme", "font family", mode, "font family name", "", `${mode} needs a font family.`);
+        add("missing_input", "Theme", "font family", themeModes[i], "font family name", "", `${themeModes[i]} needs a font family.`);
       }
-      const available = t.availableWeights;
-      const weights = t.fontWeights && t.fontWeights.length > 0 ? t.fontWeights : (available != null ? available : []).filter((w) => slots.includes(weightSlotOf(w)));
-      for (const w of weights) {
-        if (available && !available.includes(w)) {
+    });
+    for (const [kind, label2] of [[textWeights, "font family"], [titleWeights, "title font family"]]) {
+      kind.fonts.forEach((font, i) => {
+        if (!font.family || font.sameAsText) return;
+        if (kind.weights[i].length === 0) {
           add(
             "missing_input",
             "Theme",
-            "font weights",
-            mode,
-            `a style of ${t.fontFamily}`,
-            w,
-            `"${w}" is not a style of ${t.fontFamily}.`
+            label2,
+            themeModes[i],
+            "a font installed on this computer",
+            font.family,
+            `${font.family} has no styles in Figma. Install it, or choose another ${label2} for ${themeModes[i]}.`
           );
+          return;
         }
-      }
-      weightsByTheme.push(weights);
-    });
-    const styleForSlot = (slot, i) => weightsByTheme[i].find((w) => weightSlotOf(w) === slot);
-    for (const slot of slots) {
-      const missing = themes.filter((_, i) => !styleForSlot(slot, i));
-      if (missing.length > 0 && missing.length < themes.length) {
-        const fonts = [...new Set(missing.map((t) => t.fontFamily))].join(", ");
+        const replaced = kind.created.filter((slot) => !kind.match(slot, i));
+        if (replaced.length === 0) return;
+        const list = replaced.map((slot) => `${kind.styleFor(slot, i)} for ${slot}`).join(", ");
         add(
-          "missing_input",
+          "text_style_weight",
           "Theme",
-          `typography/font-weight/${slot}`,
-          "Global",
-          `a ${slot} style in every theme`,
-          `no match in ${fonts}`,
-          `The ${slot} weight is selected in some themes but has no match in ${fonts}.`
+          label2,
+          themeModes[i],
+          replaced.join(", "),
+          kind.weights[i].join(", "),
+          `${font.family} does not have every weight, so ${themeModes[i]} uses ${list}.`
         );
-      }
+      });
     }
     const includeDark = inputs.includeDark !== false;
     const lightStep = canvasStepOf((_d = inputs.lightCanvasStep) != null ? _d : spec.inputs.lightCanvasStep.default);
@@ -2456,9 +2500,9 @@
       for (const step of spec.primitives.steps) prim(`Color/${p.name}/${step}`, "COLOR", p.steps[step].hex);
     }
     for (const v of spec.primitives.sizes) prim(sizeName(v), "FLOAT", v);
-    const families = [...new Set(themes.map((t) => t.fontFamily.trim()))];
+    const families = [.../* @__PURE__ */ new Set([...themes.map((t) => t.fontFamily.trim()), ...themes.map(titleFamilyOf)])];
     for (const f of families) prim(`Typography/Font-family/${f}`, "STRING", f);
-    const usedWeights = [...new Set(weightsByTheme.flat())];
+    const usedWeights = [.../* @__PURE__ */ new Set([...textWeights.weights.flat(), ...titleWeights.weights.flat()])];
     for (const w of usedWeights) prim(`Typography/Font-weight/${w}`, "STRING", w);
     for (const o of spec.primitives.opacities) prim(`Opacity/${o}`, "FLOAT", o, ["OPACITY"]);
     const paletteFor = (role, i) => role === "neutral" ? naming.neutralNameOf(i) : naming.paletteOf(i, role);
@@ -2499,10 +2543,13 @@
     for (const [name, src] of Object.entries(spec.theme.typography)) {
       if (src === "input:fontFamilies") {
         theme(name, "STRING", Object.fromEntries(themeModes.map((m, i) => [m, { alias: `Typography/Font-family/${themes[i].fontFamily.trim()}` }])));
-      } else if (src.startsWith("input:fontWeights.")) {
-        const slot = src.split(".")[1];
-        if (themes.some((_, i) => !styleForSlot(slot, i))) continue;
-        theme(name, "STRING", Object.fromEntries(themeModes.map((m, i) => [m, { alias: `Typography/Font-weight/${styleForSlot(slot, i)}` }])));
+      } else if (src === "input:titleFontFamilies") {
+        theme(name, "STRING", Object.fromEntries(themeModes.map((m, i) => [m, { alias: `Typography/Font-family/${titleFamilyOf(themes[i])}` }])));
+      } else if (src.startsWith("auto:")) {
+        const [kind, slot] = src.slice("auto:".length).split(".");
+        const chosen = kind === "title" ? titleWeights : textWeights;
+        if (!chosen.created.includes(slot)) continue;
+        theme(name, "STRING", Object.fromEntries(themeModes.map((m, i) => [m, { alias: `Typography/Font-weight/${chosen.styleFor(slot, i)}` }])));
       }
     }
     for (const [category, group] of Object.entries(spec.theme.size)) {
@@ -2794,6 +2841,10 @@
     const inFile = new Set(namesInFile);
     return Object.fromEntries(Object.entries(all).filter(([from, to]) => inFile.has(from) && !inFile.has(to)));
   }
+  function themeRenames(spec, namesInFile) {
+    const inFile = new Set(namesInFile);
+    return Object.fromEntries(Object.entries(spec.theme.renamedTokens.tokens).filter(([from, to]) => inFile.has(from) && !inFile.has(to)));
+  }
   function themeModeNames(spec, n, names = []) {
     const t = spec.collections.Theme;
     const wanted = Array.from({ length: n }, (_, i) => names[i]);
@@ -2858,6 +2909,67 @@
   function brandStar(anchor, hexes) {
     if (!(anchor in hexes)) return null;
     return anchor <= STAR_LIGHT_UP_TO ? { step: anchor, color: hexes[String(STAR_DARK_STEP)] } : { step: anchor };
+  }
+
+  // src/font-preview.ts
+  function fontPreviewLines(spec, fonts, fontStyles2) {
+    var _a;
+    const line = (kind, styleName, text2, family2) => {
+      var _a2;
+      const row2 = spec.textStyles.groups.web.find((r) => r.name === styleName);
+      const weights = standardWeights(spec, fontStyles2[family2]);
+      return {
+        kind,
+        text: text2,
+        family: family2,
+        style: (_a2 = closestWeight(spec, weights, row2.weight)) != null ? _a2 : null,
+        fontSize: row2.size,
+        lineHeight: row2.lineHeight,
+        letterSpacing: row2.letterSpacing
+      };
+    };
+    const family = fonts.fontFamily.trim();
+    return [
+      line("title", "h4", spec.textStyles.tables.sample, ((_a = fonts.titleFontFamily) == null ? void 0 : _a.trim()) || family),
+      line("text", "body/medium", spec.showcase.card.body.text, family)
+    ];
+  }
+
+  // src/font-preview-figma.ts
+  var temporary = /* @__PURE__ */ new Set();
+  figma.on("close", () => {
+    for (const node of temporary) node.remove();
+  });
+  var drawn = /* @__PURE__ */ new Map();
+  async function drawFontPreview(line) {
+    if (!line.style) return null;
+    const fontName = { family: line.family, style: line.style };
+    const key = JSON.stringify(line);
+    const known = drawn.get(key);
+    if (known) return known;
+    try {
+      await figma.loadFontAsync(fontName);
+    } catch (e) {
+      return null;
+    }
+    const node = figma.createText();
+    temporary.add(node);
+    try {
+      node.name = "Tokenseed font preview";
+      node.fontName = fontName;
+      node.fontSize = line.fontSize;
+      node.lineHeight = { unit: "PIXELS", value: line.lineHeight };
+      node.letterSpacing = { unit: "PIXELS", value: line.letterSpacing };
+      node.fills = [{ type: "SOLID", color: { r: 0, g: 0, b: 0 } }];
+      node.characters = line.text;
+      const svg = await node.exportAsync({ format: "SVG_STRING", useAbsoluteBounds: true });
+      const colored = svg.replace(/fill="black"/g, 'fill="currentColor"');
+      drawn.set(key, colored);
+      return colored;
+    } finally {
+      temporary.delete(node);
+      node.remove();
+    }
   }
 
   // src/saved-inputs.ts
@@ -3451,24 +3563,24 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     const old = page.children.filter((n) => n.getPluginData(TABLE_TAG) !== "");
     let x = old.length ? Math.min(...old.map((n) => n.x)) : page.children.length ? Math.max(...page.children.map((n) => n.x + n.width)) + 200 : 0;
     const y = old.length ? Math.min(...old.map((n) => n.y)) : 0;
-    const drawn = [];
+    const drawn2 = [];
     try {
       for (const t of tables) {
         const frame2 = drawTable(t, ctx, page);
-        drawn.push(frame2);
+        drawn2.push(frame2);
         frame2.x = x;
         frame2.y = y;
         x += frame2.width + TABLE_GAP;
       }
       for (const m of maps) {
         const frame2 = drawColorMap(m, ctx, page, mapFont);
-        drawn.push(frame2);
+        drawn2.push(frame2);
         frame2.x = x;
         frame2.y = y;
         x += MAP_WIDTH + TABLE_GAP;
       }
     } catch (e) {
-      for (const f of drawn) if (!f.removed) f.remove();
+      for (const f of drawn2) if (!f.removed) f.remove();
       throw e;
     }
     for (const n of old) n.remove();
@@ -3855,43 +3967,34 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     const inCollection = (collection) => new Map(plan.variables.filter((v) => v.collection === collection).map((v) => [v.name, v]));
     const themeVariables = inCollection("Theme");
     const primitives = inCollection("Primitives");
-    const tokenOf = (weight) => ts.weightToken.replace("{weight}", weight);
-    const exists = (weight) => themeVariables.has(tokenOf(weight));
+    const kindOf = (row2) => row2.font === "title" ? "title" : "text";
+    const familyTokenOf = (kind) => kind === "title" ? ts.titleFamilyToken : ts.familyToken;
+    const tokenOf = (kind, weight) => (kind === "title" ? ts.titleWeightToken : ts.weightToken).replace("{weight}", weight);
     const themeModes = (_b = (_a = plan.collections.find((c) => c.name === "Theme")) == null ? void 0 : _a.modes) != null ? _b : [];
     const textOf = (token, mode) => {
       const alias = themeVariables.get(token).values[mode].alias;
       return Object.values(primitives.get(alias).values)[0];
     };
-    const weightPrefix = ts.weightToken.replace("{weight}", "");
-    if (![...themeVariables.keys()].some((name) => name.startsWith(weightPrefix))) {
-      return {
-        styles: [],
-        report: [warning(
-          "text_style_weight",
-          "text styles",
-          "a selected weight that matches a weight slot",
-          "none",
-          "No text style was written: the selected weights match no weight slot, such as Regular or Bold."
-        )]
-      };
-    }
+    if (!themeVariables.has(ts.familyToken)) return { styles: [], report: [] };
     const styles = [];
     const report = [];
     for (const [group, rows] of Object.entries(ts.groups)) {
       if (!platforms.includes(group)) continue;
       let sameAsNormal = 0;
       for (const row2 of rows) {
+        const kind = kindOf(row2);
         const define = (name, letterSpacing, asked) => {
-          const weight = [asked, ...ts.weightFallback[asked]].find(exists);
-          const weightToken = tokenOf(weight);
+          const weight = [asked, ...ts.weightFallback[asked]].find((w) => themeVariables.has(tokenOf(kind, w)));
+          const weightToken = tokenOf(kind, weight);
+          const familyToken = familyTokenOf(kind);
           styles.push({
             name,
             fontSize: row2.size,
             lineHeight: row2.lineHeight,
             letterSpacing,
-            familyToken: ts.familyToken,
+            familyToken,
             weightToken,
-            fonts: themeModes.map((m) => ({ family: textOf(ts.familyToken, m), style: textOf(weightToken, m) }))
+            fonts: themeModes.map((m) => ({ family: textOf(familyToken, m), style: textOf(weightToken, m) }))
           });
           return weight;
         };
@@ -3907,7 +4010,7 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
           group,
           "emphasized variants heavier than their normal style",
           `${sameAsNormal} the same`,
-          `${sameAsNormal} emphasized text style(s) in ${group} look the same as their normal style, because a weight is not selected.`
+          `${sameAsNormal} emphasized text style(s) in ${group} look the same as their normal style, because the font does not have every weight.`
         ));
       }
     }
@@ -4105,27 +4208,27 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     const old = page.children.filter((n) => n.getPluginData(TABLE_TAG2) !== "");
     let x = old.length ? Math.min(...old.map((n) => n.x)) : page.children.length ? Math.max(...page.children.map((n) => n.x + n.width)) + 200 : 0;
     const y = old.length ? Math.min(...old.map((n) => n.y)) : 0;
-    const drawn = [];
+    const drawn2 = [];
     try {
       for (const t of tables) {
-        const frame2 = await drawTable2(t, ctx, page, ts.tables.notation, drawn);
+        const frame2 = await drawTable2(t, ctx, page, ts.tables.notation, drawn2);
         frame2.x = x;
         frame2.y = y;
         x += frame2.width + TABLE_GAP2;
       }
     } catch (e) {
-      for (const f of drawn) if (!f.removed) f.remove();
+      for (const f of drawn2) if (!f.removed) f.remove();
       throw e;
     }
     for (const n of old) n.remove();
     return { page: page.name, tables: tables.length, problems };
   }
-  async function drawTable2(t, ctx, page, notation, drawn) {
+  async function drawTable2(t, ctx, page, notation, drawn2) {
     const f = ctx.fonts;
     const themes = ctx.collection.modes;
     const contentW = SIDE2 + NAME_W2 + themes.length * (GAP2 + SAMPLE_W) + GAP2 + SIZE_W + GAP2 + LINE_W + GAP2 + SPACING_W + GAP2 + WEIGHT_W + SIDE2;
     const outer = stack(page, "VERTICAL", { name: `${t.group} text styles`, gap: 0, pad: [40, 40, 40, 40] });
-    drawn.push(outer);
+    drawn2.push(outer);
     outer.fills = [solid(C.white)];
     outer.cornerRadius = 32;
     fixedWidth(outer, contentW + 80);
@@ -4807,8 +4910,6 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     const ui = {
       gray: tokens_default.primitives.neutralPalette.steps,
       // swatches of the canvas dropdowns
-      slots: Object.values(tokens_default.theme.typography).filter((src) => src.startsWith("input:fontWeights.")).map((src) => src.split(".")[1]),
-      // weight styles ticked by default
       lightSteps: tokens_default.inputs.lightCanvasStep.allowed,
       darkSteps: tokens_default.inputs.darkCanvasStep.allowed,
       darkDefault: tokens_default.inputs.darkCanvasStep.default,
@@ -4840,13 +4941,26 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     if (msg.type === "tables") return updateTablesOnly();
     if (msg.type === "export") return exportTokens(msg.options);
     if (msg.type === "names") return previewNames(msg.inputs);
+    if (msg.type === "font-preview") {
+      const lines = fontPreviewLines(tokens_default, msg, await loadFontStyles());
+      const drawings = await Promise.all(lines.map(async (l) => ({
+        kind: l.kind,
+        family: l.family,
+        text: l.text,
+        svg: await drawFontPreview(l).catch(() => null)
+      })));
+      return figma.ui.postMessage({ type: "font-preview-result", id: msg.id, lines: drawings });
+    }
     if (msg.type !== "run") return;
     try {
       const fonts = await loadFontStyles();
       const inputs = __spreadProps(__spreadValues({}, msg.inputs), {
         themes: ((_a = msg.inputs.themes) != null ? _a : []).map((t) => {
-          var _a2;
-          return __spreadProps(__spreadValues({}, t), { availableWeights: fonts[(_a2 = t.fontFamily) == null ? void 0 : _a2.trim()] });
+          var _a2, _b2, _c;
+          return __spreadProps(__spreadValues({}, t), {
+            availableWeights: fonts[(_a2 = t.fontFamily) == null ? void 0 : _a2.trim()],
+            availableTitleWeights: fonts[(_c = (_b2 = t.titleFontFamily) == null ? void 0 : _b2.trim()) != null ? _c : ""]
+          });
         })
       });
       const plan = buildPlan(tokens_default, inputs);
@@ -4856,18 +4970,20 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
       let modes = [];
       let renames = {};
       let tokenRenames = {};
+      let themeTokenRenames = {};
       const skipped = skippedCollections(tokens_default, inputs);
       const inChosenCollection = (r) => !skipped.includes(r.collection);
       const textStyles = plan.ok ? buildTextStyles(tokens_default, plan, chosenPlatforms(tokens_default, inputs)) : { styles: [], report: [] };
       if (plan.ok) {
         modes = matchModes(plan, inputs, collections);
         renames = plannedPaletteRenames(plan, existing, collections);
+        themeTokenRenames = themeRenames(tokens_default, variablesIn("Theme", existing, collections).map((v) => v.name));
         if (!skipped.includes("Appearance")) {
-          tokenRenames = appearanceRenames(tokens_default, (_b = inputs.customRoles) != null ? _b : [], appearanceVariables(existing, collections).map((v) => v.name));
+          tokenRenames = appearanceRenames(tokens_default, (_b = inputs.customRoles) != null ? _b : [], variablesIn("Appearance", existing, collections).map((v) => v.name));
         }
         const renamed = (name) => Object.keys(renames).some((old) => name.startsWith(`Color/${old}/`));
         report.push(
-          ...findOrphans(plan, existing, collections).filter((r) => inChosenCollection(r) && !(r.collection === "Primitives" && renamed(r.token)) && !(r.collection === "Appearance" && r.token in tokenRenames)),
+          ...findOrphans(plan, existing, collections).filter((r) => inChosenCollection(r) && !(r.collection === "Primitives" && renamed(r.token)) && !(r.collection === "Theme" && r.token in themeTokenRenames) && !(r.collection === "Appearance" && r.token in tokenRenames)),
           ...findOrphanModes(modes, collections).filter(inChosenCollection),
           ...textStyles.report,
           ...findOrphanTextStyles(tokens_default, (await figma.getLocalTextStylesAsync()).map((s) => s.name))
@@ -4878,7 +4994,10 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
         checkRenames(modes, collections);
         const ready = addMissingModes(modes, collections, (name) => figma.variables.createVariableCollection(name));
         const renamedPalettes = renamePalettes(renames, existing, collections);
-        const renamedTokens = renameAppearanceTokens(tokenRenames, existing, collections);
+        const renamedTokens = [
+          ...renameTokens("Theme", themeTokenRenames, existing, collections),
+          ...renameTokens("Appearance", tokenRenames, existing, collections)
+        ];
         summary = writePlan(plan, existing, ready.collections, ready.modes);
         summary.renamed = [...renamedPalettes, ...renamedTokens];
         await storePaletteSources(plan);
@@ -4954,8 +5073,8 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
   async function drawTextTables() {
     var _a;
     try {
-      const drawn = await drawTextStyleTables(tokens_default);
-      return { page: drawn == null ? void 0 : drawn.page, problems: (_a = drawn == null ? void 0 : drawn.problems) != null ? _a : [] };
+      const drawn2 = await drawTextStyleTables(tokens_default);
+      return { page: drawn2 == null ? void 0 : drawn2.page, problems: (_a = drawn2 == null ? void 0 : drawn2.problems) != null ? _a : [] };
     } catch (e) {
       return { problems: [`Text style tables were not drawn: ${e instanceof Error ? e.message : String(e)}`] };
     }
@@ -4963,8 +5082,8 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
   async function drawShowcaseSafely() {
     var _a;
     try {
-      const drawn = await drawShowcase(tokens_default);
-      return { page: (drawn == null ? void 0 : drawn.page) || void 0, problems: (_a = drawn == null ? void 0 : drawn.problems) != null ? _a : [] };
+      const drawn2 = await drawShowcase(tokens_default);
+      return { page: (drawn2 == null ? void 0 : drawn2.page) || void 0, problems: (_a = drawn2 == null ? void 0 : drawn2.problems) != null ? _a : [] };
     } catch (e) {
       return { problems: [`The components showcase was not drawn: ${e instanceof Error ? e.message : String(e)}`] };
     }
@@ -5059,17 +5178,17 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     const channels = keepAlpha && c.a !== void 0 && c.a < 1 ? [c.r, c.g, c.b, c.a] : [c.r, c.g, c.b];
     return "#" + channels.map((v) => Math.round(v * 255).toString(16).padStart(2, "0")).join("").toUpperCase();
   }
-  function appearanceVariables(existing, collections) {
+  function variablesIn(collection, existing, collections) {
     var _a;
-    const id = (_a = collections.find((c) => c.name === "Appearance")) == null ? void 0 : _a.id;
+    const id = (_a = collections.find((c) => c.name === collection)) == null ? void 0 : _a.id;
     return existing.filter((v) => v.variableCollectionId === id);
   }
-  function renameAppearanceTokens(renames, existing, collections) {
+  function renameTokens(collection, renames, existing, collections) {
     const done = [];
-    for (const v of appearanceVariables(existing, collections)) {
+    for (const v of variablesIn(collection, existing, collections)) {
       const to = renames[v.name];
       if (!to) continue;
-      done.push(`Appearance token ${v.name} was renamed to ${to}.`);
+      done.push(`${collection} token ${v.name} was renamed to ${to}.`);
       v.name = to;
     }
     return done;

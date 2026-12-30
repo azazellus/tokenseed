@@ -28,8 +28,11 @@ export function buildTextStyles(spec: Spec, plan: Plan, platforms: string[] = Ob
   const inCollection = (collection: string) => new Map(plan.variables.filter((v) => v.collection === collection).map((v) => [v.name, v]));
   const themeVariables = inCollection("Theme");
   const primitives = inCollection("Primitives");
-  const tokenOf = (weight: string): string => ts.weightToken.replace("{weight}", weight);
-  const exists = (weight: string): boolean => themeVariables.has(tokenOf(weight));
+  // A title style (font: title) links to the title font's tokens, every other style to the text font's.
+  type Kind = "title" | "text";
+  const kindOf = (row: { font?: string }): Kind => (row.font === "title" ? "title" : "text");
+  const familyTokenOf = (kind: Kind): string => (kind === "title" ? ts.titleFamilyToken : ts.familyToken);
+  const tokenOf = (kind: Kind, weight: string): string => (kind === "title" ? ts.titleWeightToken : ts.weightToken).replace("{weight}", weight);
   const themeModes = plan.collections.find((c) => c.name === "Theme")?.modes ?? [];
 
   // Theme token -> the text it resolves to in one theme: it links to a Primitive that holds the text.
@@ -38,15 +41,8 @@ export function buildTextStyles(spec: Spec, plan: Plan, platforms: string[] = Ob
     return Object.values(primitives.get(alias)!.values)[0] as string;
   };
 
-  // A weight token exists only when its weight is selected. With none at all, no style can be made.
-  const weightPrefix: string = ts.weightToken.replace("{weight}", "");
-  if (![...themeVariables.keys()].some((name) => name.startsWith(weightPrefix))) {
-    return {
-      styles: [],
-      report: [warning("text_style_weight", "text styles", "a selected weight that matches a weight slot", "none",
-        "No text style was written: the selected weights match no weight slot, such as Regular or Bold.")],
-    };
-  }
+  // A plan that was stopped by an error has no variables, so there is nothing to link a style to.
+  if (!themeVariables.has(ts.familyToken)) return { styles: [], report: [] };
 
   const styles: TextStyleDef[] = [];
   const report: ReportEntry[] = [];
@@ -55,12 +51,14 @@ export function buildTextStyles(spec: Spec, plan: Plan, platforms: string[] = Ob
     let sameAsNormal = 0;
     for (const row of rows) {
       // The weight a style really uses: the one it asks for, or the first of its fallbacks that exists.
+      const kind = kindOf(row);
       const define = (name: string, letterSpacing: number, asked: string): string => {
-        const weight: string = [asked, ...ts.weightFallback[asked]].find(exists);
-        const weightToken = tokenOf(weight);
+        const weight: string = [asked, ...ts.weightFallback[asked]].find((w: string) => themeVariables.has(tokenOf(kind, w)));
+        const weightToken = tokenOf(kind, weight);
+        const familyToken = familyTokenOf(kind);
         styles.push({
-          name, fontSize: row.size, lineHeight: row.lineHeight, letterSpacing, familyToken: ts.familyToken, weightToken,
-          fonts: themeModes.map((m) => ({ family: textOf(ts.familyToken, m), style: textOf(weightToken, m) })),
+          name, fontSize: row.size, lineHeight: row.lineHeight, letterSpacing, familyToken, weightToken,
+          fonts: themeModes.map((m) => ({ family: textOf(familyToken, m), style: textOf(weightToken, m) })),
         });
         return weight;
       };
@@ -73,7 +71,7 @@ export function buildTextStyles(spec: Spec, plan: Plan, platforms: string[] = Ob
     }
     if (sameAsNormal > 0) {
       report.push(warning("text_style_emphasis", group, "emphasized variants heavier than their normal style", `${sameAsNormal} the same`,
-        `${sameAsNormal} emphasized text style(s) in ${group} look the same as their normal style, because a weight is not selected.`));
+        `${sameAsNormal} emphasized text style(s) in ${group} look the same as their normal style, because the font does not have every weight.`));
     }
   }
   return { styles, report };

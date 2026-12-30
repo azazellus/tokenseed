@@ -48,7 +48,7 @@ A theme is one look for your product, with its own colors and fonts. Each theme 
 - a neutral color, whose hue is used to tint the grays
 - status colors: success, danger, warning, and info
 - any other colors you want to add
-- a font family with its weights
+- a font family, and a different one for titles if you like. The plugin picks the weights from the font
 
 The Saturation slider makes the status colors and any added colors softer or stronger, from level 1 to 10. It does not change the brand or neutral colors. Each color row shows the palette the plugin will make, as you type. You can type or paste a color as HEX, with or without the `#`, or as HSL, HSB or RGB, such as `HSL 160° 100 32` or `rgb(0, 133, 102)`. It becomes HEX, so the value can round slightly. A note appears under a color when its palette looks almost the same as another one, when its hue is close to the brand color, or when it will look quite different from the color you picked. The brand color never gets a closeness note, because it has priority.
 
