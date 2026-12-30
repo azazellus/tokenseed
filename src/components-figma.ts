@@ -1,10 +1,10 @@
 // Makes the Figma components described by src/components.ts, each on its own page, such as "❖ Buttons"
-// (foundations-spec.md section 6.1.5). Figma-specific. It changes no variable and no text style.
+// (components-spec.md). Figma-specific. It changes no variable and no text style.
 // Made again, a component is updated in place: it keeps its identity, so the instances in the file stay linked.
 // It finds its own components and layers by a plugin tag. Components and layers made by the user are never touched.
 
-import { alreadyThere, buildComponents, clipsContent, componentNames, figmaName, ICONS, propertyOrder, variantName, withWhatIsThere } from "./components.ts";
-import type { Arrow, ComponentChoices, ComponentSet, Frame, Icon, Layer, Words } from "./components.ts";
+import { allLayers, alreadyThere, ANYTHING, buildComponents, clipsContent, componentNames, figmaName, ICONS, propertyOrder, variantName, withWhatIsThere } from "./components.ts";
+import type { Arc, Arrow, ComponentChoices, ComponentSet, Frame, Icon, Layer, Words } from "./components.ts";
 import { loadStyleFonts, shadowEffect } from "./showcase-figma.ts";
 import type { Spec } from "./foundations.ts";
 
@@ -35,7 +35,7 @@ type Ctx = {
   made: Map<string, Main>; // the plugin's components in this file, by name
 };
 // What a layer needs from its component's properties. Filled once the properties exist.
-type Link = { node: SceneNode; field: "characters" | "visible" | "mainComponent"; prop: string };
+type Link = { node: SceneNode; field: "characters" | "visible" | "mainComponent" | "slotContentId"; prop: string; slot?: Frame };
 
 export async function writeComponents(spec: Spec, choices: ComponentChoices): Promise<ComponentsResult> {
   const collections = await figma.variables.getLocalVariableCollectionsAsync();
@@ -120,12 +120,13 @@ function pageAround(node: BaseNode | undefined): PageNode | undefined {
 }
 
 // Finds the components this plugin made earlier: by the ids saved in the file, then on its own pages.
+// One that is on no page was deleted: Figma can still give it by its id, and it must be made again.
 async function findMade(ctx: Ctx): Promise<void> {
   let ids: Record<string, string> = {};
   try { ids = JSON.parse(getTag(figma.root, FILE_IDS) || "{}"); } catch { /* unreadable: the pages are searched below */ }
   for (const [name, id] of Object.entries(ids)) {
     const n = await figma.getNodeByIdAsync(id);
-    if ((n?.type === "COMPONENT" || n?.type === "COMPONENT_SET") && !n.removed && getTag(n, SET_TAG) === name) ctx.made.set(name, n);
+    if ((n?.type === "COMPONENT" || n?.type === "COMPONENT_SET") && !n.removed && pageAround(n) && getTag(n, SET_TAG) === name) ctx.made.set(name, n);
   }
   for (const page of figma.root.children.filter((p) => getTag(p, PAGE_TAG))) {
     await page.loadAsync();
@@ -326,7 +327,7 @@ async function writeSet(page: PageNode, def: ComponentSet, ctx: Ctx, problems: s
         node = figma.createComponent();
         fresh.push(node);
         node.name = name;
-        page.appendChild(node);
+        (old?.type === "COMPONENT_SET" ? old : page).appendChild(node); // in the set at once, so a slot shares its property
       }
       await drawFrame(node, v.root, ctx, links);
       nodes.push(node);
@@ -467,21 +468,22 @@ const isSlot = (n: SceneNode | undefined): boolean => (n?.type as string | undef
 // Before a slot is made and filled. An error here leaves the component as it is.
 // - The components that go in it must be in the file, in the variants it needs.
 // - What a component had before it had a slot moves into it, when it is what the slot is for: copies keep their text.
-// - Otherwise, as in a menu made of Menu items, it is replaced. Text typed in a copy would be lost with it, so a component
+// - Otherwise it is replaced, as in a menu made of Menu items, or loses its text properties, as in a card. Text typed in a copy would be lost with it, so a component
 //   that is used in a design or published is not changed.
 async function checkSlots(old: Main | undefined, def: ComponentSet, ctx: Ctx): Promise<void> {
+  // A slot inside a group, as in a dialog, is an addition that replaces nothing.
   for (const slot of def.variants[0].root.children) {
     if (slot.kind !== "frame" || !slot.slotFor) continue;
     if (old?.type === "COMPONENT" && old.children.some((n) => isSlot(n) && getTag(n, LAYER_TAG) === slot.name)) continue;
-    if (old?.type === "COMPONENT" && (await partsForSlot(old, slot, ctx)).length) continue;
+    if (slot.slotFor !== ANYTHING && old?.type === "COMPONENT" && (await partsForSlot(old, slot, ctx)).length) continue;
     for (const l of slot.children) {
       const main = l.kind === "use" ? ctx.made.get(l.set) : undefined;
-      if (l.kind !== "use" || main?.type !== "COMPONENT_SET") continue;
+      if (l.kind !== "use" || l.optional || main?.type !== "COMPONENT_SET") continue;
       const wanted = { ...l.variant, ...extraProps(main, l.variant) };
       if (!main.children.some((c) => sameVariant(c.name, wanted))) throw new Error(`the ${l.set} component in this file is from an earlier version. Choose ${l.set} too, then generate again.`);
     }
     if (old?.type === "COMPONENT" && (!(await old.getInstancesAsync()).every(inOwnComponent) || (await isPublished(old)))) {
-      throw new Error("it is used in a design or published, and its new rows would replace the text typed there. It stays as it is. To get the new one, delete those copies and unpublish it, then generate again.");
+      throw new Error("it is used in a design or published, and the text typed there would be lost with the new version. It stays as it is. To get the new one, delete those copies and unpublish it, then generate again.");
     }
   }
 }
@@ -489,6 +491,7 @@ async function checkSlots(old: Main | undefined, def: ComponentSet, ctx: Ctx): P
 // The instances directly in a component that belong in its slot: segments in a segmented control, also ones the user added.
 async function partsForSlot(node: FrameNode | ComponentNode, slot: Frame, ctx: Ctx): Promise<InstanceNode[]> {
   const parts: InstanceNode[] = [];
+  if (slot.slotFor === ANYTHING) return parts;
   for (const n of node.children) {
     if (n.type !== "INSTANCE") continue;
     const main = await n.getMainComponentAsync();
@@ -497,17 +500,27 @@ async function partsForSlot(node: FrameNode | ComponentNode, slot: Frame, ctx: C
   return parts;
 }
 
-// Makes an empty slot in a component, with its property. Figma describes a slot as a frame with another type name, so it
-// is drawn like one. In a vertical slot, such as the one of a menu, what is added takes the full width.
-function makeSlot(owner: ComponentNode, slot: Frame, ctx: Ctx): FrameNode {
-  const before = new Set(Object.keys(owner.componentPropertyDefinitions));
+// Makes an empty slot. Figma describes a slot as a frame with another type name, so it is drawn like one.
+// Figma gives it a property of its own. linkProperties replaces that one, so every variant shares one in the right place.
+function makeSlot(parent: FrameNode | ComponentNode, slot: Frame, links: Link[]): FrameNode {
+  let owner: BaseNode = parent;
+  while (owner.type !== "COMPONENT") owner = owner.parent!;
   const node = owner.createSlot() as unknown as FrameNode;
+  if (parent !== owner) parent.appendChild(node);
   node.name = slot.name;
   setTag(node, LAYER_TAG, slot.name);
-  const key = Object.keys(owner.componentPropertyDefinitions).find((k) => !before.has(k))!;
-  const main = ctx.made.get(slot.slotFor!)!;
-  owner.editComponentProperty(key, { name: slot.name, preferredValues: [{ type: main.type, key: main.key }], slotSettings: { stretchChildOnInsert: slot.dir === "VERTICAL" } });
+  links.push({ node, field: "slotContentId", prop: slot.slotProp ?? slot.name, slot });
   return node;
+}
+
+// Figma allows no properties on what is inside a slot. Before layers move into one, their links go, and the text properties
+// the plugin made for them too. The words stay.
+function unlink(owner: ComponentNode, parts: SceneNode[], slot: Frame): void {
+  const texts = new Set(allLayers(slot).flatMap((l) => (l.kind === "text" ? [l.name] : [])));
+  for (const [key, d] of Object.entries(owner.componentPropertyDefinitions)) if (d.type === "TEXT" && texts.has(key.split("#")[0])) owner.deleteComponentProperty(key);
+  for (const n of parts.flatMap((p) => ("findAll" in p && p.type !== "INSTANCE" ? [p, ...p.findAll((x) => !x.id.startsWith("I"))] : [p]))) {
+    if (Object.keys(n.componentPropertyReferences ?? {}).length) n.componentPropertyReferences = {};
+  }
 }
 
 // Puts the properties of a component made earlier in the right order. Figma cannot move a property, so they are removed and
@@ -528,7 +541,7 @@ async function orderProperties(owner: ComponentSetNode, def: ComponentSet): Prom
 
   // What the instances and the layers have now.
   const keysNow = new Set(defs.map(([k]) => k));
-  const typed = instances.map((node) => ({ node, values: Object.entries(node.componentProperties).filter(([k]) => keysNow.has(k)).map(([k, p]) => [k, p.value] as const) }));
+  const typed = instances.map((node) => ({ node, values: Object.entries(node.componentProperties).filter(([k, p]) => keysNow.has(k) && p.type !== "SLOT").map(([k, p]) => [k, p.value] as const) }));
   const linked = variants.flatMap((v) => v.findAll((n) => !n.id.startsWith("I")))
     .map((node) => ({ node, refs: Object.entries(node.componentPropertyReferences ?? {}) as [string, string][] }))
     .filter(({ refs }) => refs.some(([, key]) => keysNow.has(key)));
@@ -536,7 +549,10 @@ async function orderProperties(owner: ComponentSetNode, def: ComponentSet): Prom
   const keys = new Map<string, string>(); // old key -> new key
   for (const [k] of defs) owner.deleteComponentProperty(k);
   for (const [k, d] of right) {
-    keys.set(k, owner.addComponentProperty(nameOf(k), d.type, d.defaultValue as string | boolean, d.preferredValues?.length ? { preferredValues: d.preferredValues } : undefined));
+    keys.set(k, owner.addComponentProperty(nameOf(k), d.type, d.type === "SLOT" ? "" : (d.defaultValue as string | boolean), {
+      ...(d.preferredValues?.length ? { preferredValues: d.preferredValues } : {}),
+      ...(d.type === "SLOT" && d.slotSettings ? { slotSettings: d.slotSettings } : {}),
+    }));
   }
   for (const { node, refs } of linked) node.componentPropertyReferences = Object.fromEntries(refs.map(([field, key]) => [field, keys.get(key) ?? key]));
   for (const { node, values } of typed) node.setProperties(Object.fromEntries(values.map(([k, value]) => [keys.get(k)!, value])));
@@ -547,17 +563,25 @@ function linkProperties(owner: Main, def: ComponentSet, links: Link[], ctx: Ctx)
   const known = new Map(Object.keys(owner.componentPropertyDefinitions).map((k) => [k.split("#")[0], k]));
   const byNode = new Map<SceneNode, NonNullable<SceneNode["componentPropertyReferences"]>>();
   const order = propertyOrder(def);
-  for (const { node, field, prop } of [...links].sort((a, b) => order.indexOf(a.prop) - order.indexOf(b.prop))) {
+  const unused = new Set<string>(); // the properties Figma made for new slots
+  for (const { node, field, prop, slot } of [...links].sort((a, b) => order.indexOf(a.prop) - order.indexOf(b.prop))) {
     let key = known.get(prop);
     if (!key) {
       if (field === "characters") key = owner.addComponentProperty(prop, "TEXT", (node as TextNode).characters);
       else if (field === "visible") key = owner.addComponentProperty(prop, "BOOLEAN", def.toggles[prop] ?? true);
-      else key = owner.addComponentProperty(prop, "INSTANCE_SWAP", ctx.icons.get(getTag(node, "icon"))!.id);
+      else if (field === "slotContentId") {
+        // In a vertical slot, such as the one of a menu, what is added takes the full width.
+        const main = ctx.made.get(slot!.slotFor!);
+        key = owner.addComponentProperty(prop, "SLOT", "", { ...(main ? { preferredValues: [{ type: main.type, key: main.key }] } : {}), slotSettings: { stretchChildOnInsert: slot!.dir === "VERTICAL" } });
+      } else key = owner.addComponentProperty(prop, "INSTANCE_SWAP", ctx.icons.get(getTag(node, "icon"))!.id);
       known.set(prop, key);
     }
-    byNode.set(node, { ...byNode.get(node), [field]: key });
+    const own = isSlot(node) ? (node.componentPropertyReferences as { slotContentId?: string } | null)?.slotContentId : undefined; // a slot keeps its link
+    if (field === "slotContentId" && own && own !== key) unused.add(own);
+    byNode.set(node, { ...(own ? { slotContentId: own } : {}), ...byNode.get(node), [field]: key });
   }
   for (const [node, refs] of byNode) node.componentPropertyReferences = refs;
+  for (const key of unused) if (key in owner.componentPropertyDefinitions) owner.deleteComponentProperty(key);
 }
 
 // Places the variants in a grid: one column per state (the last property), one row per other combination.
@@ -615,6 +639,7 @@ async function drawFrame(node: FrameNode | ComponentNode, f: Frame, ctx: Ctx, li
 
   // Sizes come last: they depend on the content. A minimum height keeps the size and still lets large text grow.
   node.minHeight = f.minHeight ?? null;
+  node.minWidth = f.minWidth ?? null;
   const fixedW = typeof f.width === "number", fixedH = typeof f.height === "number";
   if (fixedW || fixedH) node.resize(fixedW ? (f.width as number) : node.width, fixedH ? (f.height as number) : node.height);
   node.layoutSizingHorizontal = fixedW ? "FIXED" : f.width === "fill" ? "FILL" : "HUG";
@@ -632,10 +657,14 @@ async function drawContent(node: FrameNode | ComponentNode, f: Frame, ctx: Ctx, 
     if (c.kind !== "frame") continue;
     if (!c.slotFor) regroup(node, c, wanted);
     else if (!node.children.some((n) => isSlot(n) && getTag(n, LAYER_TAG) === c.name)) {
-      const parts = await partsForSlot(node, c, ctx);
+      const anything = c.slotFor === ANYTHING;
+      if (anything) for (const g of c.children) if (g.kind === "frame") regroup(node, g, wanted);
+      const parts = anything ? node.children.filter((n) => c.children.some((l) => l.name === getTag(n, LAYER_TAG))) : await partsForSlot(node, c, ctx);
       if (!parts.length) continue;
-      const slot = makeSlot(node as ComponentNode, c, ctx);
+      if (anything) unlink(node as ComponentNode, parts, c);
+      const slot = makeSlot(node, c, links);
       for (const p of parts) slot.appendChild(p);
+      if (anything) await drawFrame(slot, c, ctx, links); // its layers are brought up to date one last time
     }
   }
   // Layers from an earlier run that this version does not have any more go. Layers added by the user stay.
@@ -677,8 +706,14 @@ async function drawLayer(parent: FrameNode | ComponentNode, l: Layer, old: Scene
   if (l.kind === "frame" && l.slotFor) {
     // A slot is filled once. After that its content belongs to the user, and only the slot itself is updated.
     const isNew = !isSlot(old);
-    const node = isNew ? makeSlot(parent as ComponentNode, l, ctx) : (old as FrameNode);
+    const node = isNew ? makeSlot(parent, l, links) : (old as FrameNode);
     await drawFrame(node, l, ctx, links, !isNew);
+    if (isNew && l.emptyHeight && !node.children.length) {
+      node.resize(node.width, l.emptyHeight);
+      node.layoutSizingHorizontal = "FILL";
+      node.layoutSizingVertical = "HUG"; // it takes the height of what is put in it
+    }
+    if (l.shownBy) links.push({ node, field: "visible", prop: l.shownBy });
     return node;
   }
   if (l.kind === "frame") {
@@ -705,6 +740,13 @@ async function drawLayer(parent: FrameNode | ComponentNode, l: Layer, old: Scene
     node.layoutPositioning = "ABSOLUTE";
     node.fills = [paint(ctx, l.color, node)];
     return node; // drawFrame places it, like the ring
+  }
+  if (l.kind === "arc") {
+    const node = old?.type === "ELLIPSE" ? old : tag(figma.createEllipse());
+    if (node.parent !== parent) parent.appendChild(node);
+    drawArc(node, l);
+    node.fills = [paint(ctx, l.color, node)];
+    return node;
   }
   if (l.kind === "text") return drawText(parent, l, old, ctx, links, tag);
   if (l.kind === "icon") return drawIcon(parent, l, old, ctx, links, tag);
@@ -737,6 +779,19 @@ async function drawLayer(parent: FrameNode | ComponentNode, l: Layer, old: Scene
   node.setProperties(values);
   if (l.fill) node.layoutSizingHorizontal = "FILL";
   return shown(node);
+}
+
+// A ring, or its top quarter, that fills its parent and grows with it.
+function drawArc(node: EllipseNode, a: Arc): void {
+  node.layoutPositioning = "ABSOLUTE";
+  node.constraints = { horizontal: "MIN", vertical: "MIN" };
+  node.resize(a.size, a.size);
+  node.x = 0;
+  node.y = 0;
+  node.constraints = { horizontal: "SCALE", vertical: "SCALE" };
+  const from = a.quarter ? -Math.PI * 0.75 : 0;
+  node.arcData = { startingAngle: from, endingAngle: from + (a.quarter ? Math.PI / 2 : Math.PI * 2), innerRadius: 1 - (a.thickness * 2) / a.size };
+  node.opacity = a.opacity ?? 1;
 }
 
 // The ring sits outside its parent by the gap on every side, and follows it when it is resized.

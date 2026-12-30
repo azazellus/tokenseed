@@ -2,7 +2,7 @@
 
 This specification defines how tokens are structured, named, and generated for a design system. It is an instruction set for a Figma plugin. Follow it exactly.
 
-The machine-readable source for all mappings and inputs is `tokens.json`. If the two disagree, `tokens.json` wins and the disagreement is reported.
+The Figma components are specified in `components-spec.md`. The machine-readable source for all mappings and inputs is `tokens.json`. If the two disagree, `tokens.json` wins and the disagreement is reported.
 
 ## How to read this specification
 
@@ -1377,7 +1377,7 @@ The plugin produces seven outputs. The first three come from the check that runs
 5. **Developer exports** (section 6.1.2): Appearance tokens as JSON, and ColorScheme tokens as JSON or Kotlin.
 6. **Text styles and their tables** (section 6.1.3), written in the Figma file.
 7. **Components showcase** (section 6.1.4), drawn in the Figma file.
-8. **Components** (section 6.1.5), made in the Figma file when the user asks for them.
+8. **Components** (`components-spec.md`), made in the Figma file when the user asks for them.
 
 Do not invent hues, roles, emphasis levels, font weights, or Appearance tokens that this specification does not define.
 
@@ -1605,91 +1605,13 @@ Each part uses one text style per platform:
 | card | Card | Drop shadow color/elevation/shadow/card: 0, 4, 16, 0 |
 | convex | Primary, secondary, and danger buttons | Inner shadow color/elevation/shadow/convex/bottom: 0, -4, 8, 0. Inner shadow color/elevation/shadow/convex/top: 0, 4, 8, 0 |
 | concave | Form fields, except disabled | Inner shadow color/elevation/shadow/concave/bottom: 0, -4, 12, 0. Inner shadow color/elevation/shadow/concave/top: 0, 4, 8, 0 |
-| drop | Components only (section 6.1.5) | Drop shadow color/elevation/shadow/card: 0, 1, 6, 0 |
+| drop | Components only (`components-spec.md`) | Drop shadow color/elevation/shadow/card: 0, 1, 6, 0 |
 
 > Note: Convex shadows have a light top edge and a darker bottom edge, like a raised button. Concave shadows have a dark top edge and a light bottom edge, like a field pressed into the surface.
 
 #### 6.1.5 Components
 
-The plugin makes Figma components from the tokens, each on its own page. The user chooses which ones in the Components tab. The full description is in `tokens.json`, under `components`.
-
-- **When.** When the user presses Generate components. The tab asks for the foundation tokens first when the file has none. The plugin reads the variables and text styles in the file, and changes none of them.
-- **Pages.** Each component has its own page, named "❖ " and the component, such as "❖ Checkbox". Button and Icon button share "❖ Buttons", Radio button is on "❖ Radio", and the icons are on "❖ Icons". The full list is in `tokens.json`, under `components.pages`. The plugin finds the page it made before (it carries a hidden tag, so it is found even if renamed), or a page with that name, and adds the component below what is there. Otherwise it creates one. A component the user moved to another page stays there. When Figma does not allow more pages, components share a page and the problem is reported.
-- **Names.** In Figma a component is named in PascalCase, without spaces, such as IconButton for Icon button. Pages keep normal case.
-- **No double components.** When the file already has a component with that name that the plugin did not make, the plugin leaves it alone, makes none, and says so. Spaces, dashes, and capitals do not count, so "InputField" is Input field, and "Radio" is Radio button. Tabs and Tab are skipped together, and so are Segmented control and Segment.
-- **One set for everything.** A component is one component set for every theme and appearance, because its values are variables. No set is made per mode.
-- **Tokens.** Every color, padding, gap, corner radius, border width, and text is bound to an Appearance or Theme variable or to a text style. Strokes use `color/border` tokens only. Heights, widths, and icon sizes are plain values, in `tokens.json` under `components.sizes` and `components.layout`.
-- **Updating.** Generating again updates a component in place, so instances stay linked and keep their edits. The words in a component are kept. Values set by the plugin are set back. Components, variants, and layers added by the user are not touched, and no component is deleted. Input field and Select had three sizes in an earlier version: Medium is the one that stays, and a Small or Large variant is removed only when the plugin made it, no instance in the file uses it, and it is not published in a library. Otherwise it stays and is reported. When the user added a variant property to the component, no size is removed. When the user adds a variant property, the plugin updates the variants that have its default value.
-- **Order of the properties.** From the first layer to the last, and each Show property right before the text or icon it shows. Figma cannot move a property, so a component made earlier gets this order by removing its properties and adding them again. That happens only when the component is not published in a library and is used nowhere but inside the plugin's own components. Otherwise the order stays as it is, so no typed text is lost.
-- **Missing tokens.** A variant that needs a token that is not in the file, such as danger when danger is turned off, is left out. When a text style of the chosen platform is missing, nothing is made and the problem is reported.
-
-| Group | Component | Variants | Properties |
-|---|---|---|---|
-| Actions | Button | Size (Small, Medium, Large), Style (Brand, Danger), Hierarchy (Primary, Secondary, Ghost), State (Default, Hover, Pressed, Focus, Disabled) | Show left icon, Left icon, Label, Show right icon, Right icon |
-| Actions | Icon button | The same as Button | Icon |
-| Forms | Input field | Label position (Outside, Inside), Filled (Off, On), Error (Off, On), State (Default, Hover, Focus, Disabled) | Show label, Label, Value, Show helper, Helper |
-| Forms | Text area, Select | Filled (Off, On), Error (Off, On), State (Default, Hover, Focus, Disabled) | Show label, Label, Value, Show helper, Helper |
-| Forms | Checkbox, Radio button, Switch | Selected (Off, On), State (Default, Focus, Disabled) | Show label, Label |
-| Feedback | Message | Type (Success, Warning, Danger, Info), each with its own icon: a check, an exclamation mark, an x, an i | Title, Body, Show close |
-| Feedback | Tag | Type (Neutral, Success, Warning, Danger, Info) | Label |
-| Feedback | Dialog | Type (Default, Danger) | Title, Show close, Show body, Body, Show cancel |
-| Feedback | Tooltip | Position (No arrow, Top, Bottom, Left, Right) | Label |
-| Navigation and layout | Segmented control, with its Segment | State (Default, Hover, Focus, Selected) on Segment | Items, a slot. Label on Segment |
-| Navigation and layout | Tabs, with its Tab | State (Default, Hover, Focus, Selected) on Tab | Items, a slot. Label on Tab |
-| Navigation and layout | Card | None | Title, Body |
-| Navigation and layout | Avatar | Size (Small, Medium, Large), Content (Initials, Icon) | Initials, Icon |
-| Navigation and layout | List item | State (Default, Hover, Selected, Focus, Disabled, Danger), Trailing (None, Chevron, Check, Switch, Tag) | Show icon, Icon, Show avatar, Title, Show description, Description |
-| Navigation and layout | Menu | None | Items, a slot |
-
-**Fields.** Input field, Text area, and Select share three properties.
-
-- **State** is what the person does: Default, Hover, Focus, or Disabled.
-- **Filled** is whether the field has a value. A value that is not filled in is a placeholder, in a subtler color. In a Select, Filled means an option is chosen.
-- **Error** is whether something is wrong. The border and the helper text use the danger tokens in every state, and Focus keeps its thicker border. There is no variant with both Error and Disabled.
-- **Cursor.** In Focus, an Input field and a Text area show a text cursor of 1 by 20 pixels in `color/icon/default`: before the placeholder, or after the value when Filled is On. A filled value in Focus does not wrap: text longer than the field is cut at its edge. In a Text area, line breaks are typed by hand, and the cursor is on the last line.
-- **Earlier versions.** They had one State property with more values. Typing becomes Focus with Filled On, Filled becomes Default with Filled On, and Error becomes Default with Error and Filled On. The variants are renamed in place, so instances stay linked.
-
-**Label inside.** An Input field with Label position Inside has its label in the field.
-
-- **At rest.** When the field is empty and not in Focus, the label is in the field in the body style, and no value is shown.
-- **Raised.** In Focus, and when Filled is On, the label is at the top of the field in the helper style, with the value or the cursor below it.
-- **Height.** 52 pixels.
-- **Helper text.** It starts where the label starts, with the same padding as the field.
-- **Prototype.** A click on a Default or Hover field changes it to Focus, animated in 0.15 seconds. A variant that already has a prototype interaction keeps its own.
-
-**Components inside others.** Dialog, List item, and Menu use other components that the plugin made.
-
-- **Dialog.** The padding is 24 pixels on the left, where the text starts, and 20 on the other sides, where the buttons are. The corner radius is 36. Its buttons are the Button component, and its close button is the Icon button component. Without them in the file, the dialog is made without buttons. The scrim behind a dialog is not part of the component: use `color/elevation/surface/scrim`.
-- **Tooltip.** Position is where the tooltip is, seen from what it explains. The arrow is on the opposite side.
-- **List item.** The Switch and Tag variants need those components in the file. Otherwise they are left out and reported. Show avatar needs Avatar. In the Selected state the avatar has `color/bg/selected/soft`, so it stands out from the row. A row is 40 pixels high without a description, and 56 with one. Danger is for an action such as Delete.
-- **Menu.** Its rows are List items in a slot named Items, so rows can be added, removed, and moved in every copy. List item is the suggested content, and a row that is added takes the width of the menu. The corner radius is 16 pixels: the 12 of a row plus the 4 of padding, so the corners run parallel. The plugin fills the slot once: after that, its content is not changed. Menu needs List item in the file. Otherwise it is not made, and the problem is reported.
-- **Earlier menus.** They had rows made with a Menu item component. The plugin does not make Menu item any more, and one that is in the file stays. The rows are replaced by the slot only when the menu is not published and not used in a design. Otherwise the menu stays as it is and the problem is reported, so no typed text is lost.
-- **Avatar.** Sizes of 24, 32, and 40 pixels.
-
-**Segmented control and Tabs.** A segmented control picks one of a few options: the selected one is a raised pill in a sunken bar. Tabs switch between views: the selected one is underlined. The segments and the tabs are in a slot named Items, so they can be added, removed, and moved in every copy. Segment and Tab are the suggested content. The plugin fills the slot once, and after that its content is not changed. Segments and tabs that were there before the slot move into it, and copies keep their text. In an earlier version they were one component, Tabs, with a choice of look. A segmented Tabs in the file is renamed in place to SegmentedControl, with its part and its page, so instances stay linked and typed text is kept.
-
-The icons are small components named `Icon/{Name}`, such as Icon/ChevronDown, so any icon can be swapped for another component. A card has a button when the file has the Button component the plugin made.
-
-**Options.** The user chooses the look. The first value is the default, except for text styles, where it is web.
-
-| Option | Values | What it changes |
-|---|---|---|
-| Shadows and effects | On, Off | On makes the four effect styles below and uses them. Off makes the components flat. |
-| Strokes | Thin, Regular | The border width: size/border/sm or size/border/md. Focus borders and the selected underline always use size/border/lg. |
-| Text styles | Android, iOS, web | The platform whose text styles the components use. |
-
-The plugin saves the choices in the file.
-
-**Sizes.** Buttons are 28, 36, and 44 pixels high, fields and selects 36, and checkboxes and radio buttons 20. A height is a minimum: larger text makes the component taller. In an earlier version a Size option also offered smaller, Compact sizes. A component made with them takes the new sizes when it is generated again.
-
-**Effect styles.** They use the shadows in section 6.1.4. An effect style with the same name is updated.
-
-| Effect style | Used on | Shadows |
-|---|---|---|
-| shadow/convex | Primary and secondary buttons, Select, Tag, selected controls, switch knob | convex |
-| shadow/concave | Input field, Text area, unselected controls, segmented control | concave |
-| shadow/convex+drop | Card, selected segment | convex, drop |
-| shadow/menu | Menu, Dialog | card |
+The plugin makes Figma components from the tokens, when the user asks for them in the Components tab. They are specified in `components-spec.md`.
 
 ### 6.2 Failure conditions
 

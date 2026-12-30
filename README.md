@@ -21,7 +21,7 @@ You pick a few colors and fonts. The plugin builds full color palettes, checks t
 
 **Text style tables**, one each for Android, iOS, and web, drawn on a page called "Text styles". Each row shows a real sample for every theme, with its size, line height, letter spacing, and weight.
 
-**Components**, if you want them: buttons, form fields, messages, dialogs, tooltips, menus, segmented controls, tabs, cards, avatars, and list items, built with your tokens. Each kind has its own page, such as "❖ Buttons". They follow every theme and color mode.
+**Components**, if you want them: buttons, form fields, sliders, chips, messages, badges, spinners, dialogs, tooltips, menus, segmented controls, tabs, cards, avatars, and list items, built with your tokens. Each kind has its own page, such as "❖ Buttons". They follow every theme and color mode.
 
 **Exports for developers:** Appearance or ColorScheme tokens as JSON, or ColorScheme tokens as Kotlin.
 
@@ -86,7 +86,7 @@ Open the Components tab. It asks you to generate your tokens first if the file h
 
 Tick the components you want and choose their look: shadows on or off, thin or regular strokes, and Android, iOS, or web text styles. Then press **Generate components**.
 
-They are real Figma components, with variants for size, style, and state, and properties for their text and icons. The input field comes with its label above or inside: inside, the label shrinks and moves up when you click the field in a prototype. Press the button again after a change: the components update in place, and the instances in your designs stay linked and keep their own text.
+They are real Figma components, with variants for size, style, and state, and properties for their text and icons. The input field and the select come with their label above or inside. Inside an input field, the label shrinks and moves up when you click the field in a prototype. In a select, it moves up when an option is chosen. Press the button again after a change: the components update in place, and the instances in your designs stay linked and keep their own text.
 
 If your file already has a component of your own with the same name, such as Button, the plugin leaves it alone and does not make a second one.
 

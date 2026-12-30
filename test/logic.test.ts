@@ -12,7 +12,7 @@ import { appearanceRenames, themeRenames, buildPlan, namePalettes, themeModeName
 import type { Inputs, Plan, ThemeInput } from "../src/foundations.ts";
 import { buildTables } from "../src/tables.ts";
 import { buildShowcase, showcaseVariables } from "../src/showcase.ts";
-import { allLayers, alreadyThere, buildComponents, clipsContent, componentNames, figmaName, ICONS, layerVariables, readChoices, propertyOrder, variantName, withWhatIsThere } from "../src/components.ts";
+import { ANYTHING, allLayers, alreadyThere, buildComponents, clipsContent, componentNames, figmaName, ICONS, layerVariables, readChoices, propertyOrder, variantName, withWhatIsThere } from "../src/components.ts";
 import { buildTextStyles, buildTextStyleTables, findOrphanTextStyles, shortNumber, spacingUnit } from "../src/text-styles.ts";
 import { appearancePreviews, brandStar } from "../src/previews.ts";
 import { addMissingModes, nameModes } from "../src/modes-figma.ts";
@@ -1989,7 +1989,7 @@ assert.ok(checksOf({ numberOfThemes: 1, themes: [{ ...themeA, custom: { action: 
   assert.equal(JSON.parse(old.data).k1, oldId);
 }
 
-// Components (section 6.1.5): made only from the variables and text styles the plugin makes.
+// Components (components-spec.md): made only from the variables and text styles the plugin makes.
 {
   const make = (raw: object = {}, inputs: Inputs = { numberOfThemes: 1, themes: [themeA] }, styleFilter: (n: string) => boolean = () => true) => {
     const plan = buildPlan(spec, inputs);
@@ -2015,6 +2015,12 @@ assert.ok(checksOf({ numberOfThemes: 1, themes: [{ ...themeA, custom: { action: 
     assert.deepEqual(skip("Tab"), ["Tab", "Tabs"]); // a part and its component go together
     assert.deepEqual(skip("SegmentedControl"), ["Segment", "Segmented control"]);
     assert.deepEqual(skip("TabFolder", "CheckboxItem", "Card title"), []); // only the whole name counts
+  }
+  // Every component on the list is in the written specification, in the group it has in the window.
+  {
+    const rows = readFileSync(new URL("../spec/components-spec.md", import.meta.url), "utf8").split("\n").filter((l) => l.startsWith("| ")).map((l) => l.split(" | "));
+    for (const g of spec.components.groups as { name: string; components: string[] }[]) for (const name of g.components)
+      assert.ok(rows.some((r) => r[0] === `| ${g.name}` && r[1].split(", ").includes(name)), `${name} is in components-spec.md`);
   }
   const set = (r: ReturnType<typeof make>, name: string) => r.made.sets.find((s) => s.name === name)!;
   // Every combination of options and platforms makes every component, with nothing missing.
@@ -2049,20 +2055,31 @@ assert.ok(checksOf({ numberOfThemes: 1, themes: [{ ...themeA, custom: { action: 
       for (const e of r.made.effectStyles) for (const l of e.layers) assert.ok(r.variables.has(l.color));
     }
   const all = make();
-  assert.equal(set(all, "Button").variants.length, 90);
-  assert.equal(set(all, "Icon button").variants.length, 90);
+  assert.equal(set(all, "Button").variants.length, 108);
+  assert.equal(set(all, "Icon button").variants.length, 108);
   // Fields have one size, and State, Filled and Error in every combination but Error with Disabled.
   assert.equal(set(all, "Input field").variants.length, 28);
-  assert.equal(set(all, "Select").variants.length, 14);
+  assert.equal(set(all, "Select").variants.length, 28);
   assert.equal(set(all, "Text area").variants.length, 14);
   {
     const input = set(all, "Input field").variants;
     const one = (r: ReturnType<typeof make>, position: string, State: string) => set(r, "Input field").variants.find((v) => v.props["Label position"] === position && v.props.State === State && v.props.Filled === "Off" && v.props.Error === "Off")!;
     const box = (v: (typeof input)[number]) => allLayers(v.root).find((l) => l.name === "Field") as { minHeight: number; padH: string; children: { name: string; style: string }[] };
-    assert.deepEqual([box(one(all, "Outside", "Default")).minHeight, box(one(all, "Inside", "Default")).minHeight], [36, 52]);
+    assert.deepEqual([box(one(all, "Outside", "Default")).minHeight, box(one(all, "Inside", "Default")).minHeight], [40, 56]);
     // A size saved by an earlier version changes nothing.
     assert.deepEqual(make({ size: "compact" }).made.sets, all.made.sets);
-    assert.deepEqual(["Small", "Medium", "Large"].map((Size) => set(all, "Button").variants.find((v) => v.props.Size === Size)!.root.minHeight), [28, 36, 44]);
+    assert.deepEqual(["Small", "Medium", "Large"].map((Size) => set(all, "Button").variants.find((v) => v.props.Size === Size)!.root.minHeight), [28, 40, 56]);
+    // The label of a large button is in the platform's large emphasized style. iOS has no large one.
+    for (const [platform, large] of [["web", "web/body/large-emphasized"], ["android", "android/body/large-emphasized"], ["ios", "ios/body-emphasized"]]) {
+      const root = set(make({ platform }), "Button").variants.find((v) => v.props.Size === "Large")!.root;
+      assert.equal((root.children.find((l) => l.name === "Label") as { style: string }).style, large);
+    }
+    // A select with its label inside: the label moves up only when an option is chosen, and the arrow is always there.
+    for (const v of set(all, "Select").variants.filter((x) => x.props["Label position"] === "Inside")) {
+      const [text, arrow] = box(v).children as unknown as { name: string; children: { name: string; style: string }[] }[];
+      assert.deepEqual([box(v).minHeight, text.children.map((l) => [l.name, l.style]), arrow.name],
+        [56, v.props.Filled === "On" ? [["Label", "web/caption"], ["Value", "web/body/medium"]] : [["Label", "web/body/medium"]], "Arrow"]);
+    }
     for (const v of input.filter((x) => x.props["Label position"] === "Inside")) {
       const focus = v.props.State === "Focus", raised = focus || v.props.Filled === "On";
       // The label shrinks and moves above the value or the cursor; in an empty field at rest it is alone.
@@ -2092,10 +2109,12 @@ assert.ok(checksOf({ numberOfThemes: 1, themes: [{ ...themeA, custom: { action: 
       }
     }
     // A click goes to a variant that exists.
-    const names = new Set(input.map((v) => variantName(v.props)));
-    const clicks = set(all, "Input field").clicks!;
-    assert.equal(clicks.length, 8);
-    for (const k of clicks) assert.ok(names.has(variantName(k.from)) && names.has(variantName(k.to)));
+    for (const name of ["Input field", "Select"]) {
+      const names = new Set(set(all, name).variants.map((v) => variantName(v.props)));
+      const clicks = set(all, name).clicks!;
+      assert.equal(clicks.length, 8);
+      for (const k of clicks) assert.ok(names.has(variantName(k.from)) && names.has(variantName(k.to)));
+    }
     // A property has another name than the texts and switches, because Figma shows them in one list.
     for (const s of all.made.sets) {
       const others = new Set([...Object.keys(s.toggles), ...s.variants.flatMap((v) => allLayers(v.root)).flatMap((l) => (l.kind === "text" && l.prop ? [l.prop] : l.kind === "icon" && l.swap ? [l.swap] : []))]);
@@ -2109,7 +2128,7 @@ assert.ok(checksOf({ numberOfThemes: 1, themes: [{ ...themeA, custom: { action: 
   assert.deepEqual(["Button", "Icon button", "Menu item", "Icon/chevron-down"].map(figmaName), ["Button", "IconButton", "MenuItem", "Icon/ChevronDown"]);
   assert.equal(new Set(all.made.sets.map((s) => figmaName(s.name))).size, all.made.sets.length);
   // Every control that can be focused shows it.
-  for (const name of ["Button", "Icon button", "Input field", "Text area", "Select", "Checkbox", "Radio button", "Switch", "Segment", "Tab", "List item"]) {
+  for (const name of ["Button", "Icon button", "Input field", "Text area", "Select", "Checkbox", "Radio button", "Switch", "Slider", "Chip", "Segment", "Tab", "List item"]) {
     const focus = set(all, name).variants.filter((v) => v.props.State === "Focus" && v.props.Error !== "On");
     assert.ok(focus.length > 0 && focus.every((v) => layerVariables(v.root).includes("color/border/focus")), name);
   }
@@ -2148,14 +2167,40 @@ assert.ok(checksOf({ numberOfThemes: 1, themes: [{ ...themeA, custom: { action: 
     assert.deepEqual([v.root.radius, v.root.pad], ["size/border-radius/5xl", { top: "size/padding/xl", right: "size/padding/xl", bottom: "size/padding/xl", left: "size/padding/2xl" }]);
     assert.ok(layerVariables(v.root).includes("size/padding/xl"));
   }
-  // The card keeps its title and text close together, apart from the button.
-  const cardRoot = set(all, "Card").variants[0].root;
-  assert.deepEqual([cardRoot.gap, cardRoot.children.map((l) => l.name)], ["size/padding/lg", ["Content", "Button"]]);
-  assert.equal((cardRoot.children[0] as { gap?: string }).gap, "size/padding/2xs");
+  // Everything in a card is in one slot, with no properties: Figma allows none there. Its title and text are close together.
+  type Group = Extract<ReturnType<typeof allLayers>[number], { kind: "frame" }>;
+  const [cardSlot, ...besides] = set(all, "Card").variants[0].root.children as Group[];
+  assert.deepEqual([besides.length, cardSlot.slotFor, cardSlot.gap, cardSlot.children.map((l) => l.name)], [0, ANYTHING, "size/padding/lg", ["Content", "Button"]]);
+  assert.equal((cardSlot.children[0] as Group).gap, "size/padding/2xs");
+  for (const s of all.made.sets) for (const l of s.variants.flatMap((v) => allLayers(v.root))) if (l.kind === "frame" && l.slotFor)
+    for (const x of l.children.flatMap(allLayers)) assert.ok(!("prop" in x && x.prop) && !("swap" in x && x.swap) && !("shownBy" in x && x.shownBy), `${s.name}: ${x.name}`);
+  // Every dialog has an empty slot between its text and its buttons, hidden until it is asked for.
+  for (const v of set(all, "Dialog").variants) {
+    const main = v.root.children[0] as Group;
+    assert.deepEqual([v.root.children.map((l) => l.name), main.children.map((l) => l.name), (main.children[1] as Group).children.length], [["Main", "Actions"], ["Content", "Slot"], 0]);
+  }
+  assert.equal(set(all, "Dialog").toggles["Show content"], false);
+  // The slider's knob has as many spaces before it as its value asks for, and four in all.
+  for (const v of set(all, "Slider").variants) {
+    const names = (v.root.children[1] as Group).children.map((l) => l.name);
+    assert.deepEqual([names.length, names.indexOf("Knob") * 25], [5, Number(v.props.Value)]);
+    const number = allLayers(v.root).find((l) => l.name === "Number") as { text: string; prop?: string };
+    assert.deepEqual([number.text, number.prop], [v.props.Value, undefined]); // each variant shows its own number
+  }
+  // A loading button has the spinner instead of its left icon, in the color of the icon. An icon button has only the spinner.
+  for (const [name, layer] of [["Button", "Left icon"], ["Icon button", "Icon"]]) for (const v of set(all, name).variants.filter((x) => x.props.State === "Loading")) {
+    const icon = set(all, name).variants.find((x) => variantName(x.props) === variantName({ ...v.props, State: "Default" }))!.root.children[0] as { name: string; size: number; color: string };
+    const spinner = v.root.children[0] as Group;
+    assert.deepEqual([icon.name, spinner.name, spinner.width], [layer, "Spinner", icon.size]);
+    assert.ok(spinner.children.every((a) => a.kind === "arc" && a.color === icon.color));
+  }
+  assert.deepEqual(["Slider", "Chip", "Badge", "Spinner"].map((n) => set(all, n).variants.length), [20, 8, 6, 3]);
   // Properties follow the layers, and an on/off property is right before what it shows.
   assert.deepEqual(propertyOrder(set(all, "List item")), ["Show icon", "Icon", "Show avatar", "Title", "Show description", "Description"]);
   assert.deepEqual(propertyOrder(set(all, "Button")), ["Show left icon", "Left icon", "Label", "Show right icon", "Right icon"]);
-  assert.deepEqual(propertyOrder(set(all, "Dialog")), ["Title", "Show close", "Show body", "Body", "Show cancel"]);
+  assert.deepEqual(propertyOrder(set(all, "Dialog")), ["Title", "Show close", "Show body", "Body", "Show content", "Content", "Show cancel"]);
+  assert.deepEqual(propertyOrder(set(all, "Slider")), ["Show label", "Label", "Show value"]);
+  assert.deepEqual([propertyOrder(set(all, "Card")), propertyOrder(set(all, "Menu"))], [["Content"], ["Items"]]);
   for (const name of ["Input field", "Text area", "Select"]) assert.deepEqual(propertyOrder(set(all, name)), ["Show label", "Label", "Value", "Show helper", "Helper"], name);
   // The menu's rows are list items in a slot, with a check on the selected one. Without List item there is no menu.
   const slot = (r: ReturnType<typeof make>) => set(r, "Menu").variants[0].root.children[0] as Extract<ReturnType<typeof allLayers>[number], { kind: "frame" }>;
@@ -2178,7 +2223,7 @@ assert.ok(checksOf({ numberOfThemes: 1, themes: [{ ...themeA, custom: { action: 
     const alone = withWhatIsThere(set(all, "List item"), () => false);
     assert.deepEqual([alone.set.variants.length, alone.missing], [18, ["Switch", "Tag"]]);
     const names = (has: boolean) => withWhatIsThere(set(all, "Dialog"), () => has).set.variants[0].root.children.map((l) => l.name);
-    assert.deepEqual([names(false), names(true)], [["Content"], ["Content", "Actions"]]);
+    assert.deepEqual([names(false), names(true)], [["Main"], ["Main", "Actions"]]);
     assert.deepEqual(withWhatIsThere(set(all, "List item"), () => true), { set: set(all, "List item"), missing: [] });
   }
   // Danger turned off: its variants are left out, and the rest is made.
@@ -2187,6 +2232,7 @@ assert.ok(checksOf({ numberOfThemes: 1, themes: [{ ...themeA, custom: { action: 
   assert.ok(set(noDanger, "Button").variants.every((v) => v.props.Style === "Brand"));
   assert.deepEqual(set(noDanger, "Dialog").variants.map((v) => v.props.Type), ["Default"]);
   assert.deepEqual([rows(noDanger), set(noDanger, "List item").variants.length], [["Item 1", "Item 2", "Item 3"], 25]);
+  assert.deepEqual(set(noDanger, "Badge").variants.map((v) => v.props.Style), ["Neutral", "Brand", "Neutral", "Brand"]);
   // Without the chosen platform's text styles nothing is made, and the user is told.
   const noWeb = make({}, undefined, (n) => !n.startsWith("web/"));
   assert.equal(noWeb.made.sets.length, 0);

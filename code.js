@@ -22,7 +22,7 @@
 
   // spec/tokens.json
   var tokens_default = {
-    version: "1.51.0",
+    version: "1.52.0",
     description: "Source of truth for the design foundations specification (foundations-spec.md). Palette HEX values are user inputs and palette names come from primitives.paletteNaming; this file defines the rules, inputs, Theme mappings, alpha tokens, Appearance mappings, and ColorScheme mappings.",
     collections: {
       Primitives: { modes: ["Default"] },
@@ -1406,7 +1406,7 @@
       }
     },
     components: {
-      description: "Figma components made with the tokens (section 6.1.5), each on its own page. The user picks which ones, and three options for their look. Every color, padding, gap, radius, border width and text is bound to a variable or a text style; only the sizes under sizes and layout are plain values, in pixels. One set covers every theme and appearance.",
+      description: "Figma components made with the tokens (components-spec.md), each on its own page. The user picks which ones, and three options for their look. Every color, padding, gap, radius, border width and text is bound to a variable or a text style; only the sizes under sizes and layout are plain values, in pixels. One set covers every theme and appearance.",
       naming: "In Figma a component is named in PascalCase, without spaces: Icon button -> IconButton, chevron-down -> Icon/ChevronDown. Pages keep normal case.",
       pages: [
         { name: "\u2756 Buttons", components: ["Button", "Icon button"] },
@@ -1416,8 +1416,12 @@
         { name: "\u2756 Checkbox", components: ["Checkbox"] },
         { name: "\u2756 Radio", components: ["Radio button"] },
         { name: "\u2756 Switch", components: ["Switch"] },
+        { name: "\u2756 Slider", components: ["Slider"] },
+        { name: "\u2756 Chip", components: ["Chip"] },
         { name: "\u2756 Message", components: ["Message"] },
         { name: "\u2756 Tag", components: ["Tag"] },
+        { name: "\u2756 Badge", components: ["Badge"] },
+        { name: "\u2756 Spinner", components: ["Spinner"] },
         { name: "\u2756 Dialog", components: ["Dialog"] },
         { name: "\u2756 Tooltip", components: ["Tooltip"] },
         { name: "\u2756 Menu", components: ["Menu"] },
@@ -1430,8 +1434,8 @@
       ],
       groups: [
         { name: "Actions", components: ["Button", "Icon button"] },
-        { name: "Forms", components: ["Input field", "Text area", "Select", "Checkbox", "Radio button", "Switch"] },
-        { name: "Feedback", components: ["Message", "Tag", "Dialog", "Tooltip"] },
+        { name: "Forms", components: ["Input field", "Text area", "Select", "Checkbox", "Radio button", "Switch", "Slider", "Chip"] },
+        { name: "Feedback", components: ["Message", "Tag", "Badge", "Spinner", "Dialog", "Tooltip"] },
         { name: "Navigation and layout", components: ["Segmented control", "Tabs", "Card", "Avatar", "List item", "Menu"] }
       ],
       options: {
@@ -1451,13 +1455,13 @@
         description: "The text style each part uses, per platform: {platform}/{name}. The components need all of the chosen platform's styles listed here.",
         android: { buttonSmall: "label/large", button: "label/large", buttonLarge: "body/large-emphasized", label: "label/medium", body: "body/large", helper: "body/small", title: "title/large", tag: "label/small", tab: "label/large" },
         ios: { buttonSmall: "subheadline-emphasized", button: "subheadline-emphasized", buttonLarge: "body-emphasized", label: "subheadline-emphasized", body: "body", helper: "footnote", title: "title3", tag: "caption-emphasized", tab: "subheadline-emphasized" },
-        web: { buttonSmall: "label/medium-emphasized", button: "label/medium-emphasized", buttonLarge: "body/medium-emphasized", label: "label/medium", body: "body/medium", helper: "caption", title: "h5", tag: "label/small", tab: "label/medium-emphasized" }
+        web: { buttonSmall: "label/medium-emphasized", button: "label/medium-emphasized", buttonLarge: "body/large-emphasized", label: "label/medium", body: "body/medium", helper: "caption", title: "h5", tag: "label/small", tab: "label/medium-emphasized" }
       },
       sizes: {
         description: "The heights of buttons and fields, and the size of a checkbox or radio button and of its check. A height is a minimum: a larger text makes the component taller.",
-        button: { Small: 28, Medium: 36, Large: 44 },
-        field: 36,
-        fieldLabelInside: 52,
+        button: { Small: 28, Medium: 40, Large: 56 },
+        field: 40,
+        fieldLabelInside: 56,
         control: 20,
         check: 16
       },
@@ -1482,6 +1486,16 @@
         tooltipArrow: 8,
         listItemWidth: 340,
         listItemHeight: 40,
+        sliderWidth: 240,
+        sliderHeight: 24,
+        sliderKnob: 16,
+        chipHeight: 32,
+        chipIcon: 16,
+        badgeDot: 8,
+        badgeNumber: 16,
+        emptySlotHeight: 52,
+        spinner: { Small: 16, Medium: 24, Large: 40 },
+        spinnerThickness: 2,
         avatar: { Small: 24, Medium: 32, Large: 40 },
         avatarIcon: { Small: 16, Medium: 20, Large: 24 }
       },
@@ -1513,7 +1527,7 @@
         errorHelper: "color/text/danger/default",
         cursor: "color/icon/default",
         labelInside: {
-          description: "Input field with Label position Inside. The label rests in the field in the body style, and moves to the top in the helper style when State is Focus or Filled is On. The helper text starts where the label does. clickSeconds: how long the change to Focus takes in a prototype.",
+          description: "Input field and Select with Label position Inside. The label rests in the field in the body style, and moves to the top in the helper style when Filled is On, and in an Input field also when State is Focus. The helper text starts where the label does. clickSeconds: how long the change to Focus takes in a prototype.",
           color: "color/text/subtle",
           clickSeconds: 0.15
         }
@@ -1527,6 +1541,37 @@
         checkboxRingRadius: "size/border-radius/xs",
         roundRadius: "size/border-radius/full",
         switchPadding: "size/padding/2xs"
+      },
+      slider: {
+        label: "color/text/default",
+        value: "color/text/subtle",
+        gap: "size/padding/xs",
+        track: "color/bg/neutral/soft",
+        radius: "size/border-radius/sm",
+        padding: "size/padding/2xs",
+        knob: { Default: "color/bg/action/brand/default", Hover: "color/bg/action/brand/hover", Focus: "color/bg/action/brand/default" },
+        knobBorder: "color/border/inverse",
+        knobRadius: "size/border-radius/full",
+        values: [0, 25, 50, 75, 100]
+      },
+      chip: {
+        radius: "size/border-radius/full",
+        paddingHorizontal: "size/padding/md",
+        gap: "size/padding/2xs",
+        off: { bg: "color/bg/action/secondary/default", hoverBg: "color/bg/action/secondary/hover", border: "color/border/default", text: "color/text/default", icon: "color/icon/default" },
+        on: { bg: "color/bg/selected/softer", hoverBg: "color/bg/selected/soft", border: "color/border/selected", text: "color/text/selected/strong", icon: "color/icon/brand/strong" }
+      },
+      badge: {
+        radius: "size/border-radius/full",
+        paddingHorizontal: "size/padding/2xs",
+        text: "color/text/inverse",
+        styles: { Neutral: "color/bg/neutral/bolder", Brand: "color/bg/brand/bold", Danger: "color/bg/danger/bold" }
+      },
+      spinner: {
+        description: "A ring with a quarter in a stronger color. In a Loading button both have the color of its icon, and buttonTrackOpacity is the opacity of the ring.",
+        track: "color/bg/neutral/soft",
+        arc: "color/icon/brand/default",
+        buttonTrackOpacity: 0.3
       },
       message: {
         bg: "color/bg/{role}/softer",
@@ -1586,6 +1631,7 @@
         radius: "size/border-radius/5xl",
         padding: { top: "size/padding/xl", right: "size/padding/xl", bottom: "size/padding/xl", left: "size/padding/2xl" },
         gap: "size/padding/2xl",
+        slotGap: "size/padding/lg",
         textGap: "size/padding/none",
         headerGap: "size/padding/md",
         buttonGap: "size/padding/sm",
@@ -5043,6 +5089,7 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
   }
 
   // src/components.ts
+  var ANYTHING = "anything";
   var clipsContent = (f) => {
     var _a;
     return (_a = f.clip) != null ? _a : !!f.border && !!f.effect && !f.children.some((c) => c.kind === "ring");
@@ -5102,13 +5149,25 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
       if (ok.length) plan.sets.push(__spreadProps(__spreadValues({ name, description, toggles }, more), { variants: ok }));
       else plan.problems.push(`${name} was not made: the file does not have the tokens it needs. Update the tokens first.`);
     };
+    const spinner = (size, track, arc, opacity) => ({
+      kind: "frame",
+      name: "Spinner",
+      dir: "HORIZONTAL",
+      width: size,
+      height: size,
+      children: [
+        { kind: "arc", name: "Track", size, thickness: lay.spinnerThickness, quarter: false, color: track, opacity },
+        { kind: "arc", name: "Arc", size, thickness: lay.spinnerThickness, quarter: true, color: arc }
+      ]
+    });
     const buttons = (iconOnly) => {
       var _a, _b;
       const b = c.button;
       const out = [];
       for (const Size of Object.keys(sizes.button)) for (const [Style, role] of Object.entries(b.styles)) {
         if (!variables.has(`color/bg/action/${role}/default`)) continue;
-        for (const [Hierarchy, h] of Object.entries(b.hierarchies)) for (const State of ["Default", "Hover", "Pressed", "Focus", "Disabled"]) {
+        for (const [Hierarchy, h] of Object.entries(b.hierarchies)) for (const State of ["Default", "Hover", "Pressed", "Focus", "Disabled", "Loading"]) {
+          const loading = State === "Loading";
           const disabled = State === "Disabled";
           const active = State === "Hover" || State === "Pressed";
           const values = { role, state: active ? State.toLowerCase() : "default" };
@@ -5129,8 +5188,8 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
             radius: b.radius,
             gap: b.gap,
             effect: disabled ? void 0 : effect(h.effect),
-            children: iconOnly ? [{ kind: "icon", name: "Icon", icon: "add", size: lay.iconButtonIcon[Size], color: iconColor, swap: "Icon" }] : [
-              { kind: "icon", name: "Left icon", icon: "add", size: lay.buttonIcon[Size], color: iconColor, swap: "Left icon", shownBy: "Show left icon" },
+            children: iconOnly ? [loading ? spinner(lay.iconButtonIcon[Size], iconColor, iconColor, c.spinner.buttonTrackOpacity) : { kind: "icon", name: "Icon", icon: "add", size: lay.iconButtonIcon[Size], color: iconColor, swap: "Icon" }] : [
+              loading ? spinner(lay.buttonIcon[Size], iconColor, iconColor, c.spinner.buttonTrackOpacity) : { kind: "icon", name: "Left icon", icon: "add", size: lay.buttonIcon[Size], color: iconColor, swap: "Left icon", shownBy: "Show left icon" },
               words("Label", "Button", text2, styleKey),
               { kind: "icon", name: "Right icon", icon: "chevron-down", size: lay.buttonIcon[Size], color: iconColor, swap: "Right icon", shownBy: "Show right icon" }
             ]
@@ -5165,7 +5224,7 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
         box2.padV = f.textAreaPaddingVertical;
       } else box2.minHeight = sizes.field;
       return {
-        props: __spreadValues(__spreadValues({}, type === "Input field" ? { "Label position": "Outside" } : {}), lookProps(l)),
+        props: __spreadValues(__spreadValues({}, type === "Text area" ? {} : { "Label position": "Outside" }), lookProps(l)),
         root: fieldRoot([
           words("Label", "Label", disabled ? off.text : f.label, "label", { fill: true, shownBy: "Show label" }),
           box2,
@@ -5173,15 +5232,20 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
         ])
       };
     });
-    const insideFields = () => looks.map((l) => {
-      const f = c.field, focus = l.State === "Focus";
-      const value = words("Value", "Placeholder", valueColor(l), "body", { fill: true });
+    const insideFields = (type) => looks.map((l) => {
+      const f = c.field, select = type === "Select", focus = l.State === "Focus" && !select;
+      const value = words("Value", select ? "Choose one" : "Placeholder", valueColor(l), "body", { fill: true });
       const below = focus ? [withCursor(l.filled ? value : void 0, l.filled, false)] : l.filled ? [value] : [];
-      const box2 = fieldBox(l, "sunken", [
+      const texts = [
         words("Label", "Label", l.State === "Disabled" ? off.text : f.labelInside.color, below.length ? "helper" : "body", { fill: true, shownBy: "Show label" }),
         ...below
-      ]);
-      Object.assign(box2, { dir: "VERTICAL", main: "CENTER", cross: "MIN", gap: void 0, minHeight: sizes.fieldLabelInside });
+      ];
+      const box2 = select ? fieldBox(l, "raised", [
+        { kind: "frame", name: "Text", dir: "VERTICAL", cross: "MIN", width: "fill", children: texts },
+        { kind: "icon", name: "Arrow", icon: "chevron-down", size: lay.icon, color: l.State === "Disabled" ? off.icon : f.icon }
+      ]) : fieldBox(l, "sunken", texts);
+      if (!select) Object.assign(box2, { dir: "VERTICAL", main: "CENTER", cross: "MIN", gap: void 0 });
+      box2.minHeight = sizes.fieldLabelInside;
       return {
         props: __spreadValues({ "Label position": "Inside" }, lookProps(l)),
         root: fieldRoot([box2, {
@@ -5205,6 +5269,7 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
       const from = __spreadValues({ "Label position": "Inside" }, lookProps(l));
       return { from, to: __spreadProps(__spreadValues({}, from), { State: "Focus" }), seconds: c.field.labelInside.clickSeconds };
     });
+    const insideHistory = () => __spreadProps(__spreadValues({}, fieldHistory), { added: __spreadValues({ "Label position": "Outside" }, fieldHistory.added), clicks: fieldClicks() });
     const helperColor = (l) => l.State === "Disabled" ? off.text : l.error ? c.field.errorHelper : c.field.helper;
     const withCursor = (value, filled, area) => {
       const line = spec.textStyles.groups[choices.platform].find((s) => `${choices.platform}/${s.name}` === style.body).lineHeight;
@@ -5270,6 +5335,98 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
         root: { kind: "frame", name: "", dir: "HORIZONTAL", gap: k.gap, children: [box2, words("Label", "Label", disabled ? off.text : k.label, "body", { shownBy: "Show label" })] }
       };
     }));
+    const sliders = () => c.slider.values.flatMap((value) => ["Default", "Hover", "Focus", "Disabled"].map((State) => {
+      const s = c.slider, disabled = State === "Disabled", steps = s.values.length - 1;
+      const knob = {
+        kind: "frame",
+        name: "Knob",
+        dir: "HORIZONTAL",
+        width: lay.sliderKnob,
+        height: lay.sliderKnob,
+        radius: s.knobRadius,
+        bg: disabled ? off.icon : s.knob[State],
+        border: disabled ? void 0 : s.knobBorder,
+        borderWidth: disabled ? void 0 : strong,
+        effect: disabled ? void 0 : effect("lifted"),
+        children: State === "Focus" ? [ring(s.knobRadius)] : []
+      };
+      const track = Array.from({ length: steps }, (_, i) => ({ kind: "frame", name: `Space ${i + 1}`, dir: "HORIZONTAL", width: "fill", height: 1, children: [] }));
+      track.splice(s.values.indexOf(value), 0, knob);
+      return {
+        props: { Value: String(value), State },
+        root: {
+          kind: "frame",
+          name: "",
+          dir: "VERTICAL",
+          cross: "MIN",
+          width: lay.sliderWidth,
+          gap: s.gap,
+          children: [
+            // Show label hides the whole row: with only its texts hidden, Figma would keep the row's height.
+            // The number is not a property: a property has one default for every variant, and this one follows Value.
+            { kind: "frame", name: "Header", dir: "HORIZONTAL", width: "fill", gap: c.control.gap, shownBy: "Show label", children: [
+              words("Label", "Label", disabled ? off.text : s.label, "label", { fill: true }),
+              words("Number", String(value), disabled ? off.text : s.value, "label", { prop: void 0, shownBy: "Show value" })
+            ] },
+            {
+              kind: "frame",
+              name: "Track",
+              dir: "HORIZONTAL",
+              width: "fill",
+              height: lay.sliderHeight,
+              bg: disabled ? off.bg : s.track,
+              radius: s.radius,
+              padH: s.padding,
+              effect: disabled ? void 0 : effect("sunken"),
+              children: track
+            }
+          ]
+        }
+      };
+    }));
+    const chips = () => ["Off", "On"].flatMap((Selected) => ["Default", "Hover", "Focus", "Disabled"].map((State) => {
+      const h = c.chip, look = Selected === "On" ? h.on : h.off, disabled = State === "Disabled";
+      const icon = (name, shape, shownBy) => ({ kind: "icon", name, icon: shape, size: lay.chipIcon, color: disabled ? off.icon : look.icon, swap: name, shownBy });
+      return {
+        props: { Selected, State },
+        root: {
+          kind: "frame",
+          name: "",
+          dir: "HORIZONTAL",
+          main: "CENTER",
+          minHeight: lay.chipHeight,
+          padH: h.paddingHorizontal,
+          gap: h.gap,
+          radius: h.radius,
+          bg: disabled ? off.bg : State === "Hover" ? look.hoverBg : look.bg,
+          border: disabled ? off.border : look.border,
+          borderWidth: stroke,
+          effect: disabled ? void 0 : effect("raised"),
+          children: [
+            icon("Left icon", "check", "Show left icon"),
+            words("Label", "Label", disabled ? off.text : look.text, "tab"),
+            icon("Right icon", "close", "Show right icon"),
+            ...State === "Focus" ? [ring(h.radius)] : []
+          ]
+        }
+      };
+    }));
+    const badges = () => ["Dot", "Number"].flatMap((Type) => Object.entries(c.badge.styles).map(([Style, bg]) => ({
+      props: { Type, Style },
+      root: Type === "Dot" ? { kind: "frame", name: "", dir: "HORIZONTAL", width: lay.badgeDot, height: lay.badgeDot, bg, radius: c.badge.radius, children: [] } : {
+        kind: "frame",
+        name: "",
+        dir: "HORIZONTAL",
+        main: "CENTER",
+        minWidth: lay.badgeNumber,
+        minHeight: lay.badgeNumber,
+        bg,
+        radius: c.badge.radius,
+        padH: c.badge.paddingHorizontal,
+        children: [words("Number", "3", c.badge.text, "tag")]
+      }
+    })));
+    const spinners = () => Object.entries(lay.spinner).map(([Size, size]) => ({ props: { Size }, root: __spreadProps(__spreadValues({}, spinner(size, c.spinner.track, c.spinner.arc)), { name: "" }) }));
     const messages = () => ROLES.map((role) => {
       const m = c.message;
       const color = fill(m.text, { role });
@@ -5403,15 +5560,15 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
         radius: c.card.radius,
         padV: c.card.padding,
         padH: c.card.padding,
-        gap: c.card.gap,
         effect: effect("lifted"),
-        children: [
+        // Everything is in one slot. Figma allows no properties on what is inside a slot: the text is edited directly.
+        children: [{ kind: "frame", name: "Slot", slotFor: ANYTHING, slotProp: "Content", dir: "VERTICAL", cross: "MIN", width: "fill", gap: c.card.gap, children: [
           { kind: "frame", name: "Content", dir: "VERTICAL", cross: "MIN", width: "fill", gap: c.card.textGap, children: [
-            words("Title", "Card title", c.card.title, "title", { fill: true }),
-            words("Body", "Cards group related content on a raised surface.", c.card.body, "body", { fill: true })
+            words("Title", "Card title", c.card.title, "title", { fill: true, prop: void 0 }),
+            words("Body", "Cards group related content on a raised surface.", c.card.body, "body", { fill: true, prop: void 0 })
           ] },
           { kind: "use", name: "Button", set: "Button", variant: { Size: "Medium", Style: "Brand", Hierarchy: "Primary", State: "Default" }, texts: { Label: "Continue" }, optional: true }
-        ]
+        ] }]
       }
     }];
     const dialogs = () => {
@@ -5433,12 +5590,15 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
           gap: d.gap,
           effect: effect("menu"),
           children: [
-            { kind: "frame", name: "Content", dir: "VERTICAL", cross: "MIN", width: "fill", gap: d.textGap, children: [
-              { kind: "frame", name: "Header", dir: "HORIZONTAL", width: "fill", gap: d.headerGap, children: [
-                words("Title", "Dialog title", d.title, "title", { fill: true }),
-                { kind: "use", name: "Close", set: "Icon button", variant: { Size: "Medium", Style: "Brand", Hierarchy: "Ghost", State: "Default" }, texts: {}, icon: "close", optional: true, shownBy: "Show close" }
+            { kind: "frame", name: "Main", dir: "VERTICAL", cross: "MIN", width: "fill", gap: d.slotGap, children: [
+              { kind: "frame", name: "Content", dir: "VERTICAL", cross: "MIN", width: "fill", gap: d.textGap, children: [
+                { kind: "frame", name: "Header", dir: "HORIZONTAL", width: "fill", gap: d.headerGap, children: [
+                  words("Title", "Dialog title", d.title, "title", { fill: true }),
+                  { kind: "use", name: "Close", set: "Icon button", variant: { Size: "Medium", Style: "Brand", Hierarchy: "Ghost", State: "Default" }, texts: {}, icon: "close", optional: true, shownBy: "Show close" }
+                ] },
+                words("Body", "Explain what happens next.", d.body, "body", { fill: true, shownBy: "Show body" })
               ] },
-              words("Body", "Explain what happens next.", d.body, "body", { fill: true, shownBy: "Show body" })
+              { kind: "frame", name: "Slot", slotFor: ANYTHING, slotProp: "Content", shownBy: "Show content", emptyHeight: lay.emptySlotHeight, dir: "VERTICAL", cross: "MIN", width: "fill", gap: d.slotGap, children: [] }
             ] },
             { kind: "frame", name: "Actions", dir: "HORIZONTAL", main: "MAX", width: "fill", gap: d.buttonGap, children: [
               button2("Cancel", "Brand", "Secondary", "Cancel", "Show cancel"),
@@ -5523,18 +5683,16 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     const make = {
       Button: () => add("Button", "Starts an action. Use one primary button per view.", buttons(false), { "Show left icon": false, "Show right icon": false }),
       "Icon button": () => add("Icon button", "A button with only an icon. Give it a name for screen readers.", buttons(true)),
-      "Input field": () => add(
-        "Input field",
-        "One line of text.",
-        [...fields("Input field"), ...insideFields()],
-        fieldToggles,
-        __spreadProps(__spreadValues({}, fieldHistory), { added: __spreadValues({ "Label position": "Outside" }, fieldHistory.added), clicks: fieldClicks() })
-      ),
+      "Input field": () => add("Input field", "One line of text.", [...fields("Input field"), ...insideFields("Input field")], fieldToggles, insideHistory()),
       "Text area": () => add("Text area", "Several lines of text.", fields("Text area"), fieldToggles, fieldHistory),
-      Select: () => add("Select", "Opens a list to choose from.", fields("Select"), fieldToggles, fieldHistory),
+      Select: () => add("Select", "Opens a list to choose from.", [...fields("Select"), ...insideFields("Select")], fieldToggles, insideHistory()),
       Checkbox: () => add("Checkbox", "Turns a choice on or off, alone or in a list.", controls("Checkbox"), { "Show label": true }),
       "Radio button": () => add("Radio button", "Picks one choice from a list.", controls("Radio button"), { "Show label": true }),
       Switch: () => add("Switch", "Turns a setting on or off right away.", controls("Switch"), { "Show label": true }),
+      Slider: () => add("Slider", "Picks a value from a range.", sliders(), { "Show label": true, "Show value": true }),
+      Chip: () => add("Chip", "A choice or a filter that can be turned on and off.", chips(), { "Show left icon": false, "Show right icon": false }),
+      Badge: () => add("Badge", "A count or a dot on an icon, an avatar or a tab.", badges()),
+      Spinner: () => add("Spinner", "Shows that something is loading. It turns in the app, not in Figma.", spinners()),
       Message: () => add("Message", "Tells people about a result or a problem.", messages(), { "Show close": true }),
       Tag: () => add("Tag", "A short label for a status or a category.", tags()),
       "Segmented control": () => {
@@ -5545,8 +5703,8 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
         add("Tab", "One tab of a tab bar.", parts("Tab"));
         if (plan.sets.some((s) => s.name === "Tab")) add("Tabs", "Switches between views. Its tabs are in a slot.", bar("Tab"));
       },
-      Card: () => add("Card", "Groups related content on a raised surface.", card()),
-      Dialog: () => add("Dialog", "Asks for a decision before going on. Put color/elevation/surface/scrim behind it.", dialogs(), { "Show close": true, "Show body": true, "Show cancel": true }),
+      Card: () => add("Card", "Groups related content on a raised surface. Its content is in a slot.", card()),
+      Dialog: () => add("Dialog", "Asks for a decision before going on. Put color/elevation/surface/scrim behind it.", dialogs(), { "Show close": true, "Show body": true, "Show content": false, "Show cancel": true }),
       Tooltip: () => add("Tooltip", "Explains a control on hover or focus. Position is where the tooltip is; the arrow points at the control.", tooltips()),
       Avatar: () => add("Avatar", "Stands for a person or a team.", avatars()),
       "List item": () => add("List item", "One row of a list, such as a setting or a person.", listItems(), { "Show icon": true, "Show avatar": false, "Show description": true }),
@@ -5589,10 +5747,13 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     return [...new Set(names.filter((n) => n !== void 0))];
   }
   function propertyOrder(set) {
-    const names = set.variants.flatMap((v) => allLayers(v.root)).flatMap((l) => [
-      "shownBy" in l ? l.shownBy : void 0,
-      l.kind === "text" ? l.prop : l.kind === "icon" ? l.swap : void 0
-    ]);
+    const names = set.variants.flatMap((v) => allLayers(v.root)).flatMap((l) => {
+      var _a;
+      return [
+        "shownBy" in l ? l.shownBy : void 0,
+        l.kind === "text" ? l.prop : l.kind === "icon" ? l.swap : l.kind === "frame" && l.slotFor ? (_a = l.slotProp) != null ? _a : l.name : void 0
+      ];
+    });
     const order = [];
     let last = -1;
     for (const n of names) {
@@ -5723,7 +5884,7 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     }
     for (const [name, id] of Object.entries(ids)) {
       const n = await figma.getNodeByIdAsync(id);
-      if (((n == null ? void 0 : n.type) === "COMPONENT" || (n == null ? void 0 : n.type) === "COMPONENT_SET") && !n.removed && getTag(n, SET_TAG) === name) ctx.made.set(name, n);
+      if (((n == null ? void 0 : n.type) === "COMPONENT" || (n == null ? void 0 : n.type) === "COMPONENT_SET") && !n.removed && pageAround(n) && getTag(n, SET_TAG) === name) ctx.made.set(name, n);
     }
     for (const page of figma.root.children.filter((p) => getTag(p, PAGE_TAG4))) {
       await page.loadAsync();
@@ -5915,7 +6076,7 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
           node = figma.createComponent();
           fresh.push(node);
           node.name = name;
-          page.appendChild(node);
+          ((old == null ? void 0 : old.type) === "COMPONENT_SET" ? old : page).appendChild(node);
         }
         await drawFrame(node, v.root, ctx, links);
         nodes.push(node);
@@ -6044,21 +6205,22 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     for (const slot of def.variants[0].root.children) {
       if (slot.kind !== "frame" || !slot.slotFor) continue;
       if ((old == null ? void 0 : old.type) === "COMPONENT" && old.children.some((n) => isSlot(n) && getTag(n, LAYER_TAG) === slot.name)) continue;
-      if ((old == null ? void 0 : old.type) === "COMPONENT" && (await partsForSlot(old, slot, ctx)).length) continue;
+      if (slot.slotFor !== ANYTHING && (old == null ? void 0 : old.type) === "COMPONENT" && (await partsForSlot(old, slot, ctx)).length) continue;
       for (const l of slot.children) {
         const main = l.kind === "use" ? ctx.made.get(l.set) : void 0;
-        if (l.kind !== "use" || (main == null ? void 0 : main.type) !== "COMPONENT_SET") continue;
+        if (l.kind !== "use" || l.optional || (main == null ? void 0 : main.type) !== "COMPONENT_SET") continue;
         const wanted = __spreadValues(__spreadValues({}, l.variant), extraProps(main, l.variant));
         if (!main.children.some((c) => sameVariant(c.name, wanted))) throw new Error(`the ${l.set} component in this file is from an earlier version. Choose ${l.set} too, then generate again.`);
       }
       if ((old == null ? void 0 : old.type) === "COMPONENT" && (!(await old.getInstancesAsync()).every(inOwnComponent) || await isPublished(old))) {
-        throw new Error("it is used in a design or published, and its new rows would replace the text typed there. It stays as it is. To get the new one, delete those copies and unpublish it, then generate again.");
+        throw new Error("it is used in a design or published, and the text typed there would be lost with the new version. It stays as it is. To get the new one, delete those copies and unpublish it, then generate again.");
       }
     }
   }
   async function partsForSlot(node, slot, ctx) {
     var _a;
     const parts = [];
+    if (slot.slotFor === ANYTHING) return parts;
     for (const n of node.children) {
       if (n.type !== "INSTANCE") continue;
       const main = await n.getMainComponentAsync();
@@ -6066,15 +6228,24 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     }
     return parts;
   }
-  function makeSlot(owner, slot, ctx) {
-    const before = new Set(Object.keys(owner.componentPropertyDefinitions));
+  function makeSlot(parent, slot, links) {
+    var _a;
+    let owner = parent;
+    while (owner.type !== "COMPONENT") owner = owner.parent;
     const node = owner.createSlot();
+    if (parent !== owner) parent.appendChild(node);
     node.name = slot.name;
     setTag(node, LAYER_TAG, slot.name);
-    const key = Object.keys(owner.componentPropertyDefinitions).find((k) => !before.has(k));
-    const main = ctx.made.get(slot.slotFor);
-    owner.editComponentProperty(key, { name: slot.name, preferredValues: [{ type: main.type, key: main.key }], slotSettings: { stretchChildOnInsert: slot.dir === "VERTICAL" } });
+    links.push({ node, field: "slotContentId", prop: (_a = slot.slotProp) != null ? _a : slot.name, slot });
     return node;
+  }
+  function unlink(owner, parts, slot) {
+    var _a;
+    const texts = new Set(allLayers(slot).flatMap((l) => l.kind === "text" ? [l.name] : []));
+    for (const [key, d] of Object.entries(owner.componentPropertyDefinitions)) if (d.type === "TEXT" && texts.has(key.split("#")[0])) owner.deleteComponentProperty(key);
+    for (const n of parts.flatMap((p) => "findAll" in p && p.type !== "INSTANCE" ? [p, ...p.findAll((x) => !x.id.startsWith("I"))] : [p])) {
+      if (Object.keys((_a = n.componentPropertyReferences) != null ? _a : {}).length) n.componentPropertyReferences = {};
+    }
   }
   async function orderProperties(owner, def) {
     var _a;
@@ -6092,7 +6263,7 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     const instances = (await Promise.all(variants.map((v) => v.getInstancesAsync()))).flat();
     if (!instances.every(inOwnComponent) || await isPublished(owner)) return;
     const keysNow = new Set(defs.map(([k]) => k));
-    const typed = instances.map((node) => ({ node, values: Object.entries(node.componentProperties).filter(([k]) => keysNow.has(k)).map(([k, p]) => [k, p.value]) }));
+    const typed = instances.map((node) => ({ node, values: Object.entries(node.componentProperties).filter(([k, p]) => keysNow.has(k) && p.type !== "SLOT").map(([k, p]) => [k, p.value]) }));
     const linked = variants.flatMap((v) => v.findAll((n) => !n.id.startsWith("I"))).map((node) => {
       var _a2;
       return { node, refs: Object.entries((_a2 = node.componentPropertyReferences) != null ? _a2 : {}) };
@@ -6100,7 +6271,7 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     const keys = /* @__PURE__ */ new Map();
     for (const [k] of defs) owner.deleteComponentProperty(k);
     for (const [k, d] of right) {
-      keys.set(k, owner.addComponentProperty(nameOf(k), d.type, d.defaultValue, ((_a = d.preferredValues) == null ? void 0 : _a.length) ? { preferredValues: d.preferredValues } : void 0));
+      keys.set(k, owner.addComponentProperty(nameOf(k), d.type, d.type === "SLOT" ? "" : d.defaultValue, __spreadValues(__spreadValues({}, ((_a = d.preferredValues) == null ? void 0 : _a.length) ? { preferredValues: d.preferredValues } : {}), d.type === "SLOT" && d.slotSettings ? { slotSettings: d.slotSettings } : {})));
     }
     for (const { node, refs } of linked) node.componentPropertyReferences = Object.fromEntries(refs.map(([field, key]) => {
       var _a2;
@@ -6109,21 +6280,28 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     for (const { node, values } of typed) node.setProperties(Object.fromEntries(values.map(([k, value]) => [keys.get(k), value])));
   }
   function linkProperties(owner, def, links, ctx) {
-    var _a;
+    var _a, _b;
     const known = new Map(Object.keys(owner.componentPropertyDefinitions).map((k) => [k.split("#")[0], k]));
     const byNode = /* @__PURE__ */ new Map();
     const order = propertyOrder(def);
-    for (const { node, field, prop } of [...links].sort((a, b) => order.indexOf(a.prop) - order.indexOf(b.prop))) {
+    const unused = /* @__PURE__ */ new Set();
+    for (const { node, field, prop, slot } of [...links].sort((a, b) => order.indexOf(a.prop) - order.indexOf(b.prop))) {
       let key = known.get(prop);
       if (!key) {
         if (field === "characters") key = owner.addComponentProperty(prop, "TEXT", node.characters);
         else if (field === "visible") key = owner.addComponentProperty(prop, "BOOLEAN", (_a = def.toggles[prop]) != null ? _a : true);
-        else key = owner.addComponentProperty(prop, "INSTANCE_SWAP", ctx.icons.get(getTag(node, "icon")).id);
+        else if (field === "slotContentId") {
+          const main = ctx.made.get(slot.slotFor);
+          key = owner.addComponentProperty(prop, "SLOT", "", __spreadProps(__spreadValues({}, main ? { preferredValues: [{ type: main.type, key: main.key }] } : {}), { slotSettings: { stretchChildOnInsert: slot.dir === "VERTICAL" } }));
+        } else key = owner.addComponentProperty(prop, "INSTANCE_SWAP", ctx.icons.get(getTag(node, "icon")).id);
         known.set(prop, key);
       }
-      byNode.set(node, __spreadProps(__spreadValues({}, byNode.get(node)), { [field]: key }));
+      const own = isSlot(node) ? (_b = node.componentPropertyReferences) == null ? void 0 : _b.slotContentId : void 0;
+      if (field === "slotContentId" && own && own !== key) unused.add(own);
+      byNode.set(node, __spreadProps(__spreadValues(__spreadValues({}, own ? { slotContentId: own } : {}), byNode.get(node)), { [field]: key }));
     }
     for (const [node, refs] of byNode) node.componentPropertyReferences = refs;
+    for (const key of unused) if (key in owner.componentPropertyDefinitions) owner.deleteComponentProperty(key);
   }
   function arrange(set, def, nodes) {
     const last = Object.keys(def.variants[0].props).slice(-1)[0];
@@ -6150,7 +6328,7 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     set.resizeWithoutConstraints(right - GAP3 + PAD, bottom - GAP3 + PAD);
   }
   async function drawFrame(node, f, ctx, links, keepContent = false) {
-    var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k;
+    var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l;
     node.layoutMode = f.dir;
     node.clipsContent = clipsContent(f);
     node.primaryAxisAlignItems = (_a = f.main) != null ? _a : "MIN";
@@ -6172,6 +6350,7 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     if (!f.effect) node.effects = [];
     if (!keepContent) await drawContent(node, f, ctx, links);
     node.minHeight = (_k = f.minHeight) != null ? _k : null;
+    node.minWidth = (_l = f.minWidth) != null ? _l : null;
     const fixedW = typeof f.width === "number", fixedH = typeof f.height === "number";
     if (fixedW || fixedH) node.resize(fixedW ? f.width : node.width, fixedH ? f.height : node.height);
     node.layoutSizingHorizontal = fixedW ? "FIXED" : f.width === "fill" ? "FILL" : "HUG";
@@ -6187,10 +6366,16 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
       if (c.kind !== "frame") continue;
       if (!c.slotFor) regroup(node, c, wanted);
       else if (!node.children.some((n) => isSlot(n) && getTag(n, LAYER_TAG) === c.name)) {
-        const parts = await partsForSlot(node, c, ctx);
+        const anything = c.slotFor === ANYTHING;
+        if (anything) {
+          for (const g of c.children) if (g.kind === "frame") regroup(node, g, wanted);
+        }
+        const parts = anything ? node.children.filter((n) => c.children.some((l) => l.name === getTag(n, LAYER_TAG))) : await partsForSlot(node, c, ctx);
         if (!parts.length) continue;
-        const slot = makeSlot(node, c, ctx);
+        if (anything) unlink(node, parts, c);
+        const slot = makeSlot(node, c, links);
         for (const p of parts) slot.appendChild(p);
+        if (anything) await drawFrame(slot, c, ctx, links);
       }
     }
     for (const old of [...node.children]) if (getTag(old, LAYER_TAG) && !wanted.has(getTag(old, LAYER_TAG))) old.remove();
@@ -6227,8 +6412,14 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     };
     if (l.kind === "frame" && l.slotFor) {
       const isNew = !isSlot(old);
-      const node2 = isNew ? makeSlot(parent, l, ctx) : old;
+      const node2 = isNew ? makeSlot(parent, l, links) : old;
       await drawFrame(node2, l, ctx, links, !isNew);
+      if (isNew && l.emptyHeight && !node2.children.length) {
+        node2.resize(node2.width, l.emptyHeight);
+        node2.layoutSizingHorizontal = "FILL";
+        node2.layoutSizingVertical = "HUG";
+      }
+      if (l.shownBy) links.push({ node: node2, field: "visible", prop: l.shownBy });
       return node2;
     }
     if (l.kind === "frame") {
@@ -6253,6 +6444,13 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
       const node2 = (old == null ? void 0 : old.type) === "RECTANGLE" ? old : tag(figma.createRectangle());
       if (node2.parent !== parent) parent.appendChild(node2);
       node2.layoutPositioning = "ABSOLUTE";
+      node2.fills = [paint2(ctx, l.color, node2)];
+      return node2;
+    }
+    if (l.kind === "arc") {
+      const node2 = (old == null ? void 0 : old.type) === "ELLIPSE" ? old : tag(figma.createEllipse());
+      if (node2.parent !== parent) parent.appendChild(node2);
+      drawArc(node2, l);
       node2.fills = [paint2(ctx, l.color, node2)];
       return node2;
     }
@@ -6285,6 +6483,18 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     node.setProperties(values);
     if (l.fill) node.layoutSizingHorizontal = "FILL";
     return shown(node);
+  }
+  function drawArc(node, a) {
+    var _a;
+    node.layoutPositioning = "ABSOLUTE";
+    node.constraints = { horizontal: "MIN", vertical: "MIN" };
+    node.resize(a.size, a.size);
+    node.x = 0;
+    node.y = 0;
+    node.constraints = { horizontal: "SCALE", vertical: "SCALE" };
+    const from = a.quarter ? -Math.PI * 0.75 : 0;
+    node.arcData = { startingAngle: from, endingAngle: from + (a.quarter ? Math.PI / 2 : Math.PI * 2), innerRadius: 1 - a.thickness * 2 / a.size };
+    node.opacity = (_a = a.opacity) != null ? _a : 1;
   }
   function placeRing(ring, parent, gap) {
     const value = gap.resolveForConsumer(parent).value;

@@ -46,6 +46,7 @@ tokenseed/
 ├── ui-assets/           ← icons used in the window, and the fonts embedded in it (fonts/, with their licenses)
 ├── spec/                ← the rules
 │   ├── foundations-spec.md   ← the full written specification
+│   ├── components-spec.md    ← the written specification of the Figma components
 │   ├── tokens.json           ← the same rules in machine-readable form (wins if the two disagree)
 │   └── CONVENTIONS.md        ← writing style for editing the spec
 ├── src/                 ← the program code

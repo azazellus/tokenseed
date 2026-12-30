@@ -1,4 +1,4 @@
-// Describes the Figma components the plugin can make (foundations-spec.md section 6.1.5, tokens.json components):
+// Describes the Figma components the plugin can make (components-spec.md, tokens.json components):
 // each one is a set of variants, and each variant is a small tree of layers. Every color, padding, gap, radius,
 // border width and text in a layer is the name of a variable or a text style.
 // Pure functions, no Figma API: src/components-figma.ts draws what this file describes.
@@ -25,8 +25,10 @@ export type Frame = {
   effect?: string; // the name of an effect style
   clip?: boolean; // what is larger than the frame is cut at its edge
   shownBy?: string; // the on/off property that shows it
-  slotFor?: string; // a slot, named like the frame: its content can be changed in every copy. The component suggested for it
-  width?: Size; height?: Size; minHeight?: number; // default: hug
+  slotFor?: string; // a slot: its content can be changed in every copy. The component suggested for it, or ANYTHING
+  slotProp?: string; // the name of a slot's property, when it is not the name of the frame
+  emptyHeight?: number; // the height of a slot that starts empty
+  width?: Size; height?: Size; minHeight?: number; minWidth?: number; // default: hug
   main?: "MIN" | "CENTER" | "MAX"; cross?: "MIN" | "CENTER" | "MAX"; // default: MIN and CENTER
   children: Layer[];
 };
@@ -44,7 +46,12 @@ export type Use = {
 };
 // The arrow of a tooltip: a square turned by 45 degrees, half outside the middle of one side.
 export type Arrow = { kind: "arrow"; name: string; side: "top" | "bottom" | "left" | "right"; size: number; color: string };
-export type Layer = Frame | Words | Icon | FocusRing | Arrow | Use;
+// A ring, or a quarter of one at the top. It fills its parent. opacity: of the whole layer.
+export type Arc = { kind: "arc"; name: string; size: number; thickness: number; quarter: boolean; color: string; opacity?: number };
+export type Layer = Frame | Words | Icon | FocusRing | Arrow | Arc | Use;
+
+// A slot that no component is suggested for.
+export const ANYTHING = "anything";
 
 export type Variant = { props: Record<string, string>; root: Frame }; // props: { Size: "Small", State: "Hover" }
 export type ComponentSet = {
@@ -138,13 +145,22 @@ export function buildComponents(spec: Spec, choices: ComponentChoices, source: {
     else plan.problems.push(`${name} was not made: the file does not have the tokens it needs. Update the tokens first.`);
   };
 
+  // Figma cannot turn it, so it is drawn still.
+  const spinner = (size: number, track: string, arc: string, opacity?: number): Frame => ({
+    kind: "frame", name: "Spinner", dir: "HORIZONTAL", width: size, height: size, children: [
+      { kind: "arc", name: "Track", size, thickness: lay.spinnerThickness, quarter: false, color: track, opacity },
+      { kind: "arc", name: "Arc", size, thickness: lay.spinnerThickness, quarter: true, color: arc },
+    ],
+  });
+
   // ---------- Button and icon button: size, style, hierarchy and state ----------
   const buttons = (iconOnly: boolean): Variant[] => {
     const b = c.button;
     const out: Variant[] = [];
     for (const Size of Object.keys(sizes.button)) for (const [Style, role] of Object.entries(b.styles as Record<string, string>)) {
       if (!variables.has(`color/bg/action/${role}/default`)) continue; // this role is turned off: no variant of it, disabled ones included
-      for (const [Hierarchy, h] of Object.entries(b.hierarchies as Record<string, any>)) for (const State of ["Default", "Hover", "Pressed", "Focus", "Disabled"]) {
+      for (const [Hierarchy, h] of Object.entries(b.hierarchies as Record<string, any>)) for (const State of ["Default", "Hover", "Pressed", "Focus", "Disabled", "Loading"]) {
+        const loading = State === "Loading";
         const disabled = State === "Disabled";
         const active = State === "Hover" || State === "Pressed";
         const values = { role, state: active ? State.toLowerCase() : "default" };
@@ -160,9 +176,9 @@ export function buildComponents(spec: Spec, choices: ComponentChoices, source: {
           border, borderWidth: border && stroke, radius: b.radius, gap: b.gap,
           effect: disabled ? undefined : effect(h.effect),
           children: iconOnly
-            ? [{ kind: "icon", name: "Icon", icon: "add", size: lay.iconButtonIcon[Size], color: iconColor, swap: "Icon" }]
+            ? [loading ? spinner(lay.iconButtonIcon[Size], iconColor, iconColor, c.spinner.buttonTrackOpacity) : { kind: "icon", name: "Icon", icon: "add", size: lay.iconButtonIcon[Size], color: iconColor, swap: "Icon" }]
             : [
-              { kind: "icon", name: "Left icon", icon: "add", size: lay.buttonIcon[Size], color: iconColor, swap: "Left icon", shownBy: "Show left icon" },
+              loading ? spinner(lay.buttonIcon[Size], iconColor, iconColor, c.spinner.buttonTrackOpacity) : { kind: "icon", name: "Left icon", icon: "add", size: lay.buttonIcon[Size], color: iconColor, swap: "Left icon", shownBy: "Show left icon" },
               words("Label", "Button", text, styleKey),
               { kind: "icon", name: "Right icon", icon: "chevron-down", size: lay.buttonIcon[Size], color: iconColor, swap: "Right icon", shownBy: "Show right icon" },
             ],
@@ -192,7 +208,7 @@ export function buildComponents(spec: Spec, choices: ComponentChoices, source: {
         : [l.State === "Focus" ? withCursor(value, l.filled, area) : value]);
     if (area) { box.height = lay.textAreaHeight; box.cross = "MIN"; box.padV = f.textAreaPaddingVertical; } else box.minHeight = sizes.field;
     return {
-      props: { ...(type === "Input field" ? { "Label position": "Outside" } : {}), ...lookProps(l) } as Record<string, string>,
+      props: { ...(type === "Text area" ? {} : { "Label position": "Outside" }), ...lookProps(l) } as Record<string, string>,
       root: fieldRoot([
         words("Label", "Label", disabled ? off.text : f.label, "label", { fill: true, shownBy: "Show label" }),
         box,
@@ -201,15 +217,21 @@ export function buildComponents(spec: Spec, choices: ComponentChoices, source: {
     };
   });
   // The label inside: it rests in an empty field like a placeholder, and moves to the top, smaller, to make room for the value.
-  const insideFields = (): Variant[] => looks.map((l) => {
-    const f = c.field, focus = l.State === "Focus";
-    const value = words("Value", "Placeholder", valueColor(l), "body", { fill: true });
+  // A select has no cursor to make room for, so its label only moves when an option is chosen.
+  const insideFields = (type: "Input field" | "Select"): Variant[] => looks.map((l) => {
+    const f = c.field, select = type === "Select", focus = l.State === "Focus" && !select;
+    const value = words("Value", select ? "Choose one" : "Placeholder", valueColor(l), "body", { fill: true });
     const below: Layer[] = focus ? [withCursor(l.filled ? value : undefined, l.filled, false)] : l.filled ? [value] : [];
-    const box = fieldBox(l, "sunken", [
+    const texts: Layer[] = [
       words("Label", "Label", l.State === "Disabled" ? off.text : f.labelInside.color, below.length ? "helper" : "body", { fill: true, shownBy: "Show label" }),
       ...below,
-    ]);
-    Object.assign(box, { dir: "VERTICAL", main: "CENTER", cross: "MIN", gap: undefined, minHeight: sizes.fieldLabelInside });
+    ];
+    const box = select ? fieldBox(l, "raised", [
+      { kind: "frame", name: "Text", dir: "VERTICAL", cross: "MIN", width: "fill", children: texts },
+      { kind: "icon", name: "Arrow", icon: "chevron-down", size: lay.icon, color: l.State === "Disabled" ? off.icon : f.icon },
+    ]) : fieldBox(l, "sunken", texts);
+    if (!select) Object.assign(box, { dir: "VERTICAL", main: "CENTER", cross: "MIN", gap: undefined });
+    box.minHeight = sizes.fieldLabelInside;
     return {
       props: { "Label position": "Inside", ...lookProps(l) },
       root: fieldRoot([box, {
@@ -229,6 +251,8 @@ export function buildComponents(spec: Spec, choices: ComponentChoices, source: {
     const from = { "Label position": "Inside", ...lookProps(l) };
     return { from, to: { ...from, State: "Focus" }, seconds: c.field.labelInside.clickSeconds };
   });
+  // Label position came later: the fields made before it have their label outside.
+  const insideHistory = () => ({ ...fieldHistory, added: { "Label position": "Outside", ...fieldHistory.added }, clicks: fieldClicks() });
   const helperColor = (l: Look): string => (l.State === "Disabled" ? off.text : l.error ? c.field.errorHelper : c.field.helper);
   // A line with the text cursor: after a value, or before a placeholder. In a text area it is on the last line of the value.
   // The cursor stands in a box as tall as a line of text, so it is centered on that line.
@@ -278,6 +302,56 @@ export function buildComponents(spec: Spec, choices: ComponentChoices, source: {
       root: { kind: "frame", name: "", dir: "HORIZONTAL", gap: k.gap, children: [box, words("Label", "Label", disabled ? off.text : k.label, "body", { shownBy: "Show label" })] },
     };
   }));
+
+  // ---------- Slider, chip, badge and spinner ----------
+  // The knob has four equal spaces around it, so it is at exactly 0, 25, 50, 75 or 100% at any width.
+  const sliders = (): Variant[] => (c.slider.values as number[]).flatMap((value) => ["Default", "Hover", "Focus", "Disabled"].map((State): Variant => {
+    const s = c.slider, disabled = State === "Disabled", steps = s.values.length - 1;
+    const knob: Frame = {
+      kind: "frame", name: "Knob", dir: "HORIZONTAL", width: lay.sliderKnob, height: lay.sliderKnob, radius: s.knobRadius,
+      bg: disabled ? off.icon : s.knob[State], border: disabled ? undefined : s.knobBorder, borderWidth: disabled ? undefined : strong,
+      effect: disabled ? undefined : effect("lifted"), children: State === "Focus" ? [ring(s.knobRadius)] : [],
+    };
+    const track: Layer[] = Array.from({ length: steps }, (_, i): Frame => ({ kind: "frame", name: `Space ${i + 1}`, dir: "HORIZONTAL", width: "fill", height: 1, children: [] }));
+    track.splice(s.values.indexOf(value), 0, knob);
+    return {
+      props: { Value: String(value), State },
+      root: {
+        kind: "frame", name: "", dir: "VERTICAL", cross: "MIN", width: lay.sliderWidth, gap: s.gap, children: [
+          // Show label hides the whole row: with only its texts hidden, Figma would keep the row's height.
+          // The number is not a property: a property has one default for every variant, and this one follows Value.
+          { kind: "frame", name: "Header", dir: "HORIZONTAL", width: "fill", gap: c.control.gap, shownBy: "Show label", children: [
+            words("Label", "Label", disabled ? off.text : s.label, "label", { fill: true }),
+            words("Number", String(value), disabled ? off.text : s.value, "label", { prop: undefined, shownBy: "Show value" }),
+          ] },
+          { kind: "frame", name: "Track", dir: "HORIZONTAL", width: "fill", height: lay.sliderHeight, bg: disabled ? off.bg : s.track, radius: s.radius, padH: s.padding,
+            effect: disabled ? undefined : effect("sunken"), children: track },
+        ],
+      },
+    };
+  }));
+  const chips = (): Variant[] => ["Off", "On"].flatMap((Selected) => ["Default", "Hover", "Focus", "Disabled"].map((State): Variant => {
+    const h = c.chip, look = Selected === "On" ? h.on : h.off, disabled = State === "Disabled";
+    const icon = (name: string, shape: string, shownBy: string): Icon => ({ kind: "icon", name, icon: shape, size: lay.chipIcon, color: disabled ? off.icon : look.icon, swap: name, shownBy });
+    return {
+      props: { Selected, State },
+      root: {
+        kind: "frame", name: "", dir: "HORIZONTAL", main: "CENTER", minHeight: lay.chipHeight, padH: h.paddingHorizontal, gap: h.gap, radius: h.radius,
+        bg: disabled ? off.bg : State === "Hover" ? look.hoverBg : look.bg, border: disabled ? off.border : look.border, borderWidth: stroke,
+        effect: disabled ? undefined : effect("raised"),
+        children: [icon("Left icon", "check", "Show left icon"), words("Label", "Label", disabled ? off.text : look.text, "tab"), icon("Right icon", "close", "Show right icon"),
+          ...(State === "Focus" ? [ring(h.radius)] : [])],
+      },
+    };
+  }));
+  const badges = (): Variant[] => ["Dot", "Number"].flatMap((Type) => Object.entries(c.badge.styles as Record<string, string>).map(([Style, bg]): Variant => ({
+    props: { Type, Style },
+    root: Type === "Dot"
+      ? { kind: "frame", name: "", dir: "HORIZONTAL", width: lay.badgeDot, height: lay.badgeDot, bg, radius: c.badge.radius, children: [] }
+      : { kind: "frame", name: "", dir: "HORIZONTAL", main: "CENTER", minWidth: lay.badgeNumber, minHeight: lay.badgeNumber, bg, radius: c.badge.radius, padH: c.badge.paddingHorizontal,
+        children: [words("Number", "3", c.badge.text, "tag")] },
+  })));
+  const spinners = (): Variant[] => Object.entries(lay.spinner as Record<string, number>).map(([Size, size]) => ({ props: { Size }, root: { ...spinner(size, c.spinner.track, c.spinner.arc), name: "" } }));
 
   // ---------- Messages and tags ----------
   const messages = (): Variant[] => ROLES.map((role) => {
@@ -354,14 +428,15 @@ export function buildComponents(spec: Spec, choices: ComponentChoices, source: {
     props: {},
     root: {
       kind: "frame", name: "", dir: "VERTICAL", cross: "MIN", width: lay.cardWidth, bg: c.card.bg, border: c.card.border, borderWidth: stroke,
-      radius: c.card.radius, padV: c.card.padding, padH: c.card.padding, gap: c.card.gap, effect: effect("lifted"),
-      children: [
+      radius: c.card.radius, padV: c.card.padding, padH: c.card.padding, effect: effect("lifted"),
+      // Everything is in one slot. Figma allows no properties on what is inside a slot: the text is edited directly.
+      children: [{ kind: "frame", name: "Slot", slotFor: ANYTHING, slotProp: "Content", dir: "VERTICAL", cross: "MIN", width: "fill", gap: c.card.gap, children: [
         { kind: "frame", name: "Content", dir: "VERTICAL", cross: "MIN", width: "fill", gap: c.card.textGap, children: [
-          words("Title", "Card title", c.card.title, "title", { fill: true }),
-          words("Body", "Cards group related content on a raised surface.", c.card.body, "body", { fill: true }),
+          words("Title", "Card title", c.card.title, "title", { fill: true, prop: undefined }),
+          words("Body", "Cards group related content on a raised surface.", c.card.body, "body", { fill: true, prop: undefined }),
         ] },
         { kind: "use", name: "Button", set: "Button", variant: { Size: "Medium", Style: "Brand", Hierarchy: "Primary", State: "Default" }, texts: { Label: "Continue" }, optional: true },
-      ],
+      ] }],
     },
   }];
 
@@ -376,12 +451,14 @@ export function buildComponents(spec: Spec, choices: ComponentChoices, source: {
         kind: "frame", name: "", dir: "VERTICAL", cross: "MIN", width: lay.dialogWidth, bg: d.bg, border: d.border, borderWidth: stroke,
         radius: d.radius, pad: d.padding, gap: d.gap, effect: effect("menu"),
         children: [
-          { kind: "frame", name: "Content", dir: "VERTICAL", cross: "MIN", width: "fill", gap: d.textGap, children: [
+          { kind: "frame", name: "Main", dir: "VERTICAL", cross: "MIN", width: "fill", gap: d.slotGap, children: [{ kind: "frame", name: "Content", dir: "VERTICAL", cross: "MIN", width: "fill", gap: d.textGap, children: [
             { kind: "frame", name: "Header", dir: "HORIZONTAL", width: "fill", gap: d.headerGap, children: [
               words("Title", "Dialog title", d.title, "title", { fill: true }),
               { kind: "use", name: "Close", set: "Icon button", variant: { Size: "Medium", Style: "Brand", Hierarchy: "Ghost", State: "Default" }, texts: {}, icon: "close", optional: true, shownBy: "Show close" },
             ] },
             words("Body", "Explain what happens next.", d.body, "body", { fill: true, shownBy: "Show body" }),
+          ] },
+          { kind: "frame", name: "Slot", slotFor: ANYTHING, slotProp: "Content", shownBy: "Show content", emptyHeight: lay.emptySlotHeight, dir: "VERTICAL", cross: "MIN", width: "fill", gap: d.slotGap, children: [] },
           ] },
           { kind: "frame", name: "Actions", dir: "HORIZONTAL", main: "MAX", width: "fill", gap: d.buttonGap, children: [
             button("Cancel", "Brand", "Secondary", "Cancel", "Show cancel"),
@@ -444,13 +521,16 @@ export function buildComponents(spec: Spec, choices: ComponentChoices, source: {
   const make: Record<string, () => void> = {
     Button: () => add("Button", "Starts an action. Use one primary button per view.", buttons(false), { "Show left icon": false, "Show right icon": false }),
     "Icon button": () => add("Icon button", "A button with only an icon. Give it a name for screen readers.", buttons(true)),
-    "Input field": () => add("Input field", "One line of text.", [...fields("Input field"), ...insideFields()], fieldToggles,
-      { ...fieldHistory, added: { "Label position": "Outside", ...fieldHistory.added }, clicks: fieldClicks() }),
+    "Input field": () => add("Input field", "One line of text.", [...fields("Input field"), ...insideFields("Input field")], fieldToggles, insideHistory()),
     "Text area": () => add("Text area", "Several lines of text.", fields("Text area"), fieldToggles, fieldHistory),
-    Select: () => add("Select", "Opens a list to choose from.", fields("Select"), fieldToggles, fieldHistory),
+    Select: () => add("Select", "Opens a list to choose from.", [...fields("Select"), ...insideFields("Select")], fieldToggles, insideHistory()),
     Checkbox: () => add("Checkbox", "Turns a choice on or off, alone or in a list.", controls("Checkbox"), { "Show label": true }),
     "Radio button": () => add("Radio button", "Picks one choice from a list.", controls("Radio button"), { "Show label": true }),
     Switch: () => add("Switch", "Turns a setting on or off right away.", controls("Switch"), { "Show label": true }),
+    Slider: () => add("Slider", "Picks a value from a range.", sliders(), { "Show label": true, "Show value": true }),
+    Chip: () => add("Chip", "A choice or a filter that can be turned on and off.", chips(), { "Show left icon": false, "Show right icon": false }),
+    Badge: () => add("Badge", "A count or a dot on an icon, an avatar or a tab.", badges()),
+    Spinner: () => add("Spinner", "Shows that something is loading. It turns in the app, not in Figma.", spinners()),
     Message: () => add("Message", "Tells people about a result or a problem.", messages(), { "Show close": true }),
     Tag: () => add("Tag", "A short label for a status or a category.", tags()),
     "Segmented control": () => {
@@ -461,8 +541,8 @@ export function buildComponents(spec: Spec, choices: ComponentChoices, source: {
       add("Tab", "One tab of a tab bar.", parts("Tab"));
       if (plan.sets.some((s) => s.name === "Tab")) add("Tabs", "Switches between views. Its tabs are in a slot.", bar("Tab"));
     },
-    Card: () => add("Card", "Groups related content on a raised surface.", card()),
-    Dialog: () => add("Dialog", "Asks for a decision before going on. Put color/elevation/surface/scrim behind it.", dialogs(), { "Show close": true, "Show body": true, "Show cancel": true }),
+    Card: () => add("Card", "Groups related content on a raised surface. Its content is in a slot.", card()),
+    Dialog: () => add("Dialog", "Asks for a decision before going on. Put color/elevation/surface/scrim behind it.", dialogs(), { "Show close": true, "Show body": true, "Show content": false, "Show cancel": true }),
     Tooltip: () => add("Tooltip", "Explains a control on hover or focus. Position is where the tooltip is; the arrow points at the control.", tooltips()),
     Avatar: () => add("Avatar", "Stands for a person or a team.", avatars()),
     "List item": () => add("List item", "One row of a list, such as a setting or a person.", listItems(), { "Show icon": true, "Show avatar": false, "Show description": true }),
@@ -517,11 +597,11 @@ export function layerVariables(root: Layer): string[] {
 }
 
 // The order of a component's properties, variants aside: from its first layer to its last, and each on/off property
-// right before the text or icon it shows.
+// right before the text, icon or slot it shows.
 export function propertyOrder(set: ComponentSet): string[] {
   const names = set.variants.flatMap((v) => allLayers(v.root)).flatMap((l) => [
     "shownBy" in l ? l.shownBy : undefined,
-    l.kind === "text" ? l.prop : l.kind === "icon" ? l.swap : undefined,
+    l.kind === "text" ? l.prop : l.kind === "icon" ? l.swap : l.kind === "frame" && l.slotFor ? l.slotProp ?? l.name : undefined,
   ]);
   // Every variant lists its own layers, so a name found in a later variant only goes after the ones before it.
   const order: string[] = [];
@@ -538,7 +618,7 @@ export function propertyOrder(set: ComponentSet): string[] {
 // The name Figma shows for a variant: "Size=Small, State=Hover".
 export const variantName = (props: Record<string, string>): string => Object.entries(props).map(([k, v]) => `${k}=${v}`).join(", ");
 
-// The components the user made themselves already, so the plugin makes no second one (section 6.1.5).
+// The components the user made themselves already, so the plugin makes no second one (components-spec.md).
 // Spaces, dashes and capitals do not count: "InputField" is Input field. A component alone on its page also goes by the
 // page's name: "Radio" is Radio button. A component and the parts made for it (Tabs and Tab) are skipped together.
 // Gives each component to skip, with the name of the user's own one.

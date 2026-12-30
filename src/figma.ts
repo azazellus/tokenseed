@@ -38,7 +38,7 @@ const FILE_INPUTS = "form-inputs";
 // Earlier versions kept one copy per user, in every file. It is only read now, for files they generated.
 const OLDER_STORAGE_KEY = "last-inputs";
 
-// What was last chosen on the Components page, saved in the file too (section 6.1.5).
+// What was last chosen on the Components page, saved in the file too (components-spec.md).
 const FILE_COMPONENTS = "component-choices";
 
 // Light or dark window: this person's choice, in every file.
@@ -332,7 +332,7 @@ function savedComponentChoices(): ComponentChoices {
   }
 }
 
-// "Generate components": makes or updates the chosen Figma components (section 6.1.5) from the variables and
+// "Generate components": makes or updates the chosen Figma components (components-spec.md) from the variables and
 // text styles in the file. It changes neither of them.
 async function makeComponents(raw: ComponentChoices): Promise<void> {
   try {
