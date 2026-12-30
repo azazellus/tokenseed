@@ -21,9 +21,11 @@ You pick a few colors and fonts. The plugin builds full color palettes, checks t
 
 **Text style tables**, one each for Android, iOS, and web, drawn on a page called "Text styles". Each row shows a real sample for every theme, with its size, line height, letter spacing, and weight.
 
+**A components showcase**, drawn on a page called "Components showcase": example buttons, a card, form fields, alerts, and tags in every theme and color mode, so you can see your tokens in use.
+
 **Components**, if you want them: buttons, form fields, sliders, chips, messages, badges, spinners, dialogs, tooltips, menus, segmented controls, tabs, cards, avatars, and list items, built with your tokens. Each kind has its own page, such as "❖ Buttons". They follow every theme and color mode.
 
-**Exports for developers:** Appearance or ColorScheme tokens as JSON, or ColorScheme tokens as Kotlin.
+**Exports for developers:** Appearance or ColorScheme tokens, as JSON or Kotlin.
 
 ## Install the plugin
 
@@ -38,7 +40,7 @@ You only import the plugin once. After that, run it from the same menu.
 
 ## Use the plugin
 
-In a file with no tokens, the plugin opens on a welcome page. Press **Let's start!** to continue. To see that page again in any file, press the Tokenseed name at the top left. The window has four tabs in the side bar: **Edit**, **Generate**, **Components**, and **Export**.
+In a file with no tokens, the plugin opens on a welcome page. Press **Let's start!** to continue. To see that page again in any file, press the Tokenseed logo at the top of the side bar. The window has four tabs in the side bar: **Edit**, **Generate**, **Components**, and **Export**.
 
 ### 1. Set up your themes
 
@@ -52,7 +54,7 @@ A theme is one look for your product, with its own colors and fonts. Each theme 
 - any other colors you want to add
 - a font family, and a different one for titles if you like. You choose the weight of the titles; the plugin picks the others from the font
 
-The Saturation slider makes the status colors and any added colors softer or stronger, from level 1 to 10. It does not change the brand or neutral colors.
+The Saturation slider makes the palettes of the brand color, the status colors, and any added colors softer or stronger, from level 1 to 10. The brand color itself never changes, and neither do the neutral colors.
 
 The round button at the end of a palette turns on its hue shift, for every color except the neutral. A curve with three knobs opens under the palette. Drag a knob left or right to choose its step, and up or down to shift the hue there, by up to 60° each way. The steps in between blend from one knob to the next. The brand color itself never changes, so its knob is locked. Contrast is still checked after the shift.
 
@@ -74,11 +76,11 @@ Open the Generate tab. It runs every check straight away and writes nothing to y
 
 | Button | What it does |
 |---|---|
-| Generate tokens | Runs every check. If there is no error, it creates the variables and text styles, and draws the color tables, color maps, and text style tables. |
-| Update tokens | The same button, in a file that already has tokens. It updates the variables and text styles, and redraws the color tables, color maps, and text style tables. |
-| Update tables | Redraws the color tables, color maps, and text style tables from what is in the file, including changes made by hand. It appears when the file has tokens. |
+| Generate tokens | Runs every check. If there is no error, it creates the variables and text styles, and draws the color tables, color maps, text style tables, and components showcase. |
+| Update tokens | The same button, in a file that already has tokens. It updates the variables and text styles, and redraws the color tables, color maps, text style tables, and components showcase. |
+| Update tables | Redraws the color tables, color maps, text style tables, and components showcase from what is in the file, including changes made by hand. It appears when the file has tokens. |
 
-The Report card lists every error and warning. Press it to open or close it. If there is an error, the report opens and Generate tokens or Update tokens is hidden until you fix it in the Edit tab. Nothing is written. Update tables stays available, because it reads the file and not the form.
+The Report card lists every error and warning. Press it to open or close it. A warning does not stop you: for example, one tells you when the brand color is a plain gray, black, or white, as it is before you choose one. If there is an error, the report opens and Generate tokens or Update tokens is hidden until you fix it in the Edit tab. Nothing is written. Update tables stays available, because it reads the file and not the form.
 
 ### 4. Generate components
 
@@ -97,7 +99,7 @@ The Export tab exports tokens for developers. It changes nothing in your file.
 ## Good to know
 
 - **Resize the window.** Drag the handle in the bottom right corner. The width goes from 680 to 1280 pixels, and the plugin remembers your size.
-- **Light or dark window.** The switch in the top bar changes the plugin's window. The plugin remembers your choice, and it does not change your tokens.
+- **Light or dark window.** The switch at the bottom of the side bar changes the plugin's window. The plugin remembers your choice, and it does not change your tokens.
 - **Esc leaves a field.** What you typed still counts, as when you click away.
 - **Try it in a test file first.** Check the result before you run the plugin in a real design file.
 - **Your settings stay with the file.** They are saved when you press Generate tokens, so each file keeps its own. Changes you did not generate are lost when you close the plugin.

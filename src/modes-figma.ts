@@ -42,17 +42,22 @@ function storedKeys(col: VariableCollection | undefined): Record<string, string>
 }
 
 // Finds the existing mode of each planned mode: first the mode stored for its key (it may have been
-// renamed since), then a mode with its name. Reads only; nothing is renamed or added here.
+// renamed since), then a mode with its name. Every key is looked up before any name, so a theme never takes
+// by name a mode that belongs to another theme. Reads only; nothing is renamed or added here.
 export function matchModes(plan: Plan, inputs: Inputs, collections: VariableCollection[]): ModeMatch[] {
   const used = new Set<string>();
-  return plannedModes(plan, inputs).map((m) => {
-    const col = collections.find((c) => c.name === m.collection);
-    const byKey = col?.modes.find((x) => x.modeId === storedKeys(col)[m.key] && !used.has(x.modeId));
-    const byName = col?.modes.find((x) => x.name === m.name && !used.has(x.modeId));
-    const mode = byKey ?? byName;
-    if (mode) used.add(mode.modeId);
-    return { ...m, modeId: mode?.modeId };
-  });
+  const found: ModeMatch[] = plannedModes(plan, inputs);
+  const look = (isIt: (mode: { modeId: string; name: string }, m: ModeMatch, col: VariableCollection) => boolean): void => {
+    for (const m of found) {
+      const col = collections.find((c) => c.name === m.collection);
+      if (!col || m.modeId) continue;
+      m.modeId = col.modes.find((x) => !used.has(x.modeId) && isIt(x, m, col))?.modeId;
+      if (m.modeId) used.add(m.modeId);
+    }
+  };
+  look((mode, m, col) => mode.modeId === storedKeys(col)[m.key]);
+  look((mode, m) => mode.name === m.name);
+  return found;
 }
 
 // Every existing mode of the four collections that no planned mode maps to. Left alone.
@@ -80,12 +85,14 @@ export function findOrphanModes(modes: ModeMatch[], collections: VariableCollect
   return out;
 }
 
-// A renamed mode cannot take a name that another mode of the collection still has.
+// A renamed mode cannot take a name that another mode of the collection keeps. A mode of this plan does not
+// keep it: planned names are all different, so it gets another name in the same run (two themes can swap names).
 // Checked before anything is written, so nothing changes when it fails.
 export function checkRenames(modes: ModeMatch[], collections: VariableCollection[]): void {
+  const planned = new Set(modes.map((m) => m.modeId));
   for (const m of modes) {
     const col = collections.find((x) => x.name === m.collection);
-    const clash = col?.modes.find((x) => x.name === m.name && x.modeId !== m.modeId);
+    const clash = col?.modes.find((x) => x.name === m.name && x.modeId !== m.modeId && !planned.has(x.modeId));
     if (m.modeId && clash) {
       throw new Error(`Cannot rename a mode to "${m.name}" in ${m.collection}: another mode already has that name. Rename or delete it in Figma first. Nothing was changed.`);
     }
@@ -123,7 +130,7 @@ export function addMissingModes(
       // Another mode may still have this name until it is renamed, so the new one gets its final name later.
       const taken = col.modes.some((x) => x.name === m.name);
       const owner = col;
-      const modeId = owner.addMode(taken ? `${m.name} (new)` : m.name);
+      const modeId = owner.addMode(taken ? temporaryName(owner, m.name) : m.name);
       undo.push(() => owner.removeMode(modeId));
       out.push({ ...m, modeId, added: true });
     }
@@ -137,13 +144,28 @@ export function addMissingModes(
   return { modes: out, collections: all };
 }
 
-// Gives every mode of a collection its planned name (section 5.8): modes whose theme or appearance was renamed
-// first, then the ones just added. Returns mode name -> mode id, and stores each key's mode id.
+// A name no mode of the collection has, for a mode that waits for its planned name: "Dark theme (new)".
+function temporaryName(col: VariableCollection, name: string): string {
+  let free = `${name} (new)`;
+  for (let n = 2; col.modes.some((x) => x.name === free); n++) free = `${name} (new ${n})`;
+  return free;
+}
+
+// Gives every mode of a collection its planned name (section 5.8). Returns mode name -> mode id, and stores
+// each key's mode id.
 export function nameModes(col: VariableCollection, wanted: ModeMatch[]): Record<string, string> {
   const ids: Record<string, string> = {};
   const keys = storedKeys(col);
-  for (const { name, key, modeId } of [...wanted.filter((m) => !m.added), ...wanted.filter((m) => m.added)]) {
-    const mode = col.modes.find((m) => m.modeId === modeId)!;
+  const modeOf = (m: ModeMatch) => col.modes.find((x) => x.modeId === m.modeId)!;
+  // Two modes never share a name on the way. A mode that gives its name to another one first gets a
+  // temporary name, and then every planned name is free, also when two themes swap names.
+  for (const m of wanted) {
+    const old = modeOf(m).name;
+    if (old !== m.name && wanted.some((x) => x.name === old)) col.renameMode(modeOf(m).modeId, temporaryName(col, m.name));
+  }
+  for (const m of wanted) {
+    const { name, key } = m;
+    const mode = modeOf(m);
     if (mode.name !== name) col.renameMode(mode.modeId, name);
     ids[name] = mode.modeId;
     keys[key] = mode.modeId;

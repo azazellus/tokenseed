@@ -27,4 +27,5 @@ Tokenseed's goal is to provide a solid and well-tested token structure that work
 - WCAG contrast checks on text, icon and background colors.
 - Text styles for Android, iOS and web.
 - Color and text style tables that document every token.
+- Ready-made Figma components built with the tokens, such as buttons, form fields, menus and dialogs.
 - Token export to JSON and Kotlin.

@@ -9,13 +9,14 @@ import { assignPaletteNames, hslHue, hueDistance, paletteRenames } from "../src/
 import { readFileSync } from "node:fs";
 import { fontPreviewLines } from "../src/font-preview.ts";
 import { appearanceRenames, themeRenames, buildPlan, namePalettes, themeModeNames, weightSlotOf } from "../src/foundations.ts";
-import type { Inputs, Plan, ThemeInput } from "../src/foundations.ts";
+import type { Inputs, Plan, ThemeInput, Value } from "../src/foundations.ts";
 import { buildTables } from "../src/tables.ts";
+import type { TableSource } from "../src/tables.ts";
 import { buildShowcase, showcaseVariables } from "../src/showcase.ts";
 import { ANYTHING, allLayers, alreadyThere, buildComponents, clipsContent, componentNames, figmaName, ICONS, layerVariables, readChoices, propertyOrder, variantName, withWhatIsThere } from "../src/components.ts";
 import { buildTextStyles, buildTextStyleTables, findOrphanTextStyles, shortNumber, spacingUnit } from "../src/text-styles.ts";
 import { appearancePreviews, brandStar } from "../src/previews.ts";
-import { addMissingModes, nameModes } from "../src/modes-figma.ts";
+import { addMissingModes, checkRenames, matchModes, nameModes } from "../src/modes-figma.ts";
 import { fileHasTokens, inputsToShow, readSavedInputs } from "../src/saved-inputs.ts";
 import { clampWindowSize, WINDOW_SIZE } from "../src/window-size.ts";
 import { buildColorMaps, MAP_BLOCKS, MAP_HEIGHT, MAP_WIDTH } from "../src/color-maps.ts";
@@ -656,6 +657,29 @@ const disabledTheme = plan2.variables.find((v) => v.collection === "Theme" && v.
 const opacity = plan2.variables.find((v) => v.name === disabledTheme.opacityAlias)!.values.Default as number;
 const sourceHex = plan2.variables.find((v) => v.name === disabledTheme.alias)!.values.Default as string;
 assert.equal(exLight["bg.disabled"], sourceHex + Math.round(opacity / 100 * 255).toString(16).padStart(2, "0").toUpperCase());
+// An opacity changed by hand in Figma is exported too, on the Theme token or on the Appearance token itself.
+{
+  const change = (collection: string, name: string, mode: string, value: Value) => ({ ...plan2, variables: plan2.variables.map((v) =>
+    (v.collection === collection && v.name === name ? { ...v, values: { ...v.values, [mode]: value } } : v)) });
+  const exportOf = (source: TableSource, token: string) => {
+    const e = buildAppearanceExport(source, opts(false, "dot"));
+    return { hex: e.data.themes["Main theme"].appearances.Light[token], problems: e.problems };
+  };
+  const typed = (o: object) => exportOf(change("Theme", disabledTarget, "Main theme", { alias: disabledTheme.alias, ...o }), "bg.disabled");
+  assert.deepEqual(typed({ opacity: 50 }), { hex: sourceHex + "80", problems: [] });
+  assert.equal(typed({ opacity: 100 }).hex, sourceHex);
+  assert.equal(typed({ opacity: 0 }).hex, sourceHex + "00");
+  // An opacity from a library cannot be read: the token is reported, never exported as a full color.
+  const library = typed({ opacityAlias: "(library variable)" });
+  assert.equal(library.hex, undefined);
+  assert.ok(library.problems.some((p) => p.includes("color/bg/disabled (Main theme, Light)")));
+  const boldTarget = (plan2.variables.find((v) => v.name === "color/bg/brand/bold")!.values.Light as { alias: string }).alias;
+  assert.equal(exportOf(change("Appearance", "color/bg/brand/bold", "Light", { alias: boldTarget, opacity: 50 }), "bg.brand.bold").hex, exLight["bg.brand.bold"] + "80");
+  // Half of a color that is already at 50%: the two opacities are combined.
+  const half = change("Theme", disabledTarget, "Main theme", { alias: disabledTheme.alias, opacity: 50 });
+  half.variables = half.variables.map((v) => (v.name === "color/bg/disabled" ? { ...v, values: { ...v.values, Light: { alias: disabledTarget, opacity: 50 } } } : v));
+  assert.equal(exportOf(half, "bg.disabled").hex, sourceHex + "40");
+}
 // A missing Primitive is reported, and the token is left out.
 const broken = { collections: plan2.collections, variables: plan2.variables.filter((v) => v.name !== "Color/Purple/500") };
 const exBroken = buildAppearanceExport(broken, opts(true, "kebab"));
@@ -1429,6 +1453,17 @@ for (const [brand, danger] of [["#886666", "#D62828"], ["#CC3333", "#D62828"], [
 // 28. Close to the brand (section 1.1.8 rule 6): the notice is under the other color, never the brand.
 assert.equal(spec.primitives.paletteNaming.closeToBrandDegrees, 13);
 assert.ok(spec.validation.checks.warning.includes("close_to_brand"));
+// A brand with no hue (rule 1), such as the white the form starts with, is a warning that does not stop generation.
+{
+  const noHue = (...brands: string[]) => {
+    const plan = buildPlan(spec, { numberOfThemes: brands.length, themes: brands.map((hex) => ({ ...themeA, brand: { hex } })) });
+    assert.ok(plan.ok);
+    return plan.report.filter((r) => r.check === "brand_without_hue");
+  };
+  assert.deepEqual(noHue("#FFFFFF").map((r) => [r.severity, r.mode, r.actual]), [["warning", "Main theme", "#FFFFFF"]]);
+  assert.deepEqual(noHue("#1D4ED8", "#000000").map((r) => r.mode), ["Custom theme"]); // only the theme it is about
+  assert.equal(noHue("#1D4ED8").length, 0);
+}
 {
   const status = { success: { hex: "#48A13F" }, danger: { hex: "#E74B3C" }, warning: { hex: "#CE6924" }, info: { hex: "#4785E6" } };
   const close = (brand: string, extra = {}) => namePalettes(spec, { numberOfThemes: 1, themes: [{ ...themeA, ...status, brand: { hex: brand }, ...extra }] }).closeToBrand.map((c) => c.role);
@@ -1963,7 +1998,10 @@ assert.ok(checksOf({ numberOfThemes: 1, themes: [{ ...themeA, custom: { action: 
         return m.modeId;
       },
       removeMode(id: string) { col.modes = col.modes.filter((m: any) => m.modeId !== id); },
-      renameMode(id: string, n: string) { col.modes = col.modes.map((m: any) => (m.modeId === id ? { ...m, name: n } : m)); },
+      renameMode(id: string, n: string) {
+        if (col.modes.some((m: any) => m.name === n && m.modeId !== id)) throw new Error("duplicate name");
+        col.modes = col.modes.map((m: any) => (m.modeId === id ? { ...m, name: n } : m));
+      },
       getPluginData: () => col.data, setPluginData: (_k: string, v: string) => { col.data = v; },
       remove() { removed.push(name); },
     };
@@ -1987,6 +2025,32 @@ assert.ok(checksOf({ numberOfThemes: 1, themes: [{ ...themeA, custom: { action: 
   nameModes(old, swap.modes);
   assert.deepEqual(old.modes.map((m: any) => m.name), ["Z", "A"]);
   assert.equal(JSON.parse(old.data).k1, oldId);
+
+  // Two or more themes that exchange names in one run: every mode keeps its id and its key, and gets its new name.
+  const rename = (from: string[], to: string[], extraMode?: string) => {
+    const col = fake("Theme", [...from, ...(extraMode ? [extraMode] : [])], 9);
+    const idsBefore = col.modes.map((m: any) => m.modeId);
+    col.data = JSON.stringify(Object.fromEntries(from.map((_n, i) => [`k${i}`, idsBefore[i]])));
+    const inputs: Inputs = { numberOfThemes: to.length, themes: to.map(() => themeA), themeNames: to, themeKeys: to.map((_n, i) => `k${i}`) };
+    const modes = matchModes(buildPlan(spec, inputs), inputs, [col]).filter((m) => m.collection === "Theme");
+    checkRenames(modes, [col]);
+    nameModes(col, addMissingModes(modes, [col], () => assert.fail()).modes);
+    assert.deepEqual(col.modes.slice(0, from.length).map((m: any) => m.modeId), idsBefore.slice(0, from.length));
+    return col.modes.map((m: any) => m.name);
+  };
+  assert.deepEqual(rename(["A", "B"], ["B", "A"]), ["B", "A"]); // a swap
+  assert.deepEqual(rename(["A", "B"], ["C", "A"]), ["C", "A"]); // a chain, in both orders
+  assert.deepEqual(rename(["A", "B"], ["B", "C"]), ["B", "C"]);
+  assert.deepEqual(rename(["A", "B", "C"], ["B", "C", "A"]), ["B", "C", "A"]); // a circle of three
+  assert.deepEqual(rename(["A", "B"], ["B", "C", "A"]), ["B", "C", "A"]); // a new theme takes a name that is given up
+  assert.deepEqual(rename(["A", "B"], ["B", "A"], "A (new)"), ["B", "A", "A (new)"]); // the temporary name is taken too
+  // A mode that is not in the plan keeps its name, so nobody else can have it.
+  assert.throws(() => rename(["A", "B"], ["A", "X"], "X"), /Cannot rename a mode to "X" in Theme.*Nothing was changed/);
+  // A new theme with a renamed theme's old name gets a mode of its own, also when it comes first.
+  const reused = fake("Theme", ["A"], 9);
+  reused.data = JSON.stringify({ k1: reused.modes[0].modeId });
+  const newFirst: Inputs = { numberOfThemes: 2, themes: [themeA, themeA], themeNames: ["A", "Z"], themeKeys: ["k2", "k1"] };
+  assert.deepEqual(matchModes(buildPlan(spec, newFirst), newFirst, [reused]).filter((m) => m.collection === "Theme").map((m) => m.modeId), [undefined, reused.modes[0].modeId]);
 }
 
 // Components (components-spec.md): made only from the variables and text styles the plugin makes.

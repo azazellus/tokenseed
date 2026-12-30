@@ -1689,24 +1689,39 @@
   let namesTimer = null;
   function askNames() {
     clearTimeout(namesTimer);
-    namesTimer = setTimeout(() => parent.postMessage({ pluginMessage: { type: "names", inputs: readInputs() } }, "*"), 150);
+    namesTimer = setTimeout(sendNames, 150);
+  }
+  // The added color each role name of the last question stands for.
+  let askedRoles = new Map();
+  // An added color whose name cannot be used yet (it is empty, used twice, or the name of a built-in color) is asked
+  // about as "2nd added", so every color keeps a palette of its own while it is being named. Generate still
+  // sends the names as typed, and reports what is wrong with them.
+  function sendNames() {
+    askedRoles = new Map();
+    const builtIn = ["neutral", "brand", ...STATUS];
+    customIds.forEach((id, i) => {
+      const name = roleOf(id);
+      const free = name && !builtIn.includes(name) && !askedRoles.has(name);
+      askedRoles.set(free ? name : `${["1st", "2nd", "3rd"][i] ?? `${i + 1}th`} added`, id);
+    });
+    parent.postMessage({ pluginMessage: { type: "names", inputs: readInputs([...askedRoles.keys()]) } }, "*");
   }
   // While a hue knob is dragged, the palette follows it: asks at most ten times a second, without waiting for a pause.
   let soonTimer = null;
   function askNamesSoon() {
     soonTimer ??= setTimeout(() => {
       soonTimer = null;
-      parent.postMessage({ pluginMessage: { type: "names", inputs: readInputs() } }, "*");
+      sendNames();
     }, 100);
   }
   themesBox.addEventListener("input", askNames);
   themesBox.addEventListener("change", askNames);
   new MutationObserver(askNames).observe(themesBox, { childList: true }); // a theme added or removed
-  // The row of one color: a built-in role by name, a custom role by the name typed in the first theme.
+  // The row of one color: a built-in role by name, an added color by the name it was asked about with.
   function colorRow(themeIndex, role) {
     const panel = themePanels()[themeIndex];
     if (!panel) return null;
-    const id = customIds.find((x) => roleOf(x) === role);
+    const id = askedRoles.get(role);
     return id ? panel.querySelector(`[data-custom="${id}"]`) : panel.querySelector(`.color-row[data-role="${role}"]`);
   }
   // ---------- Palette strips ----------
@@ -2036,10 +2051,10 @@
   // ---------- Reading and restoring the form ----------
 
   // The form as the Inputs shape of src/foundations.ts (plus keys, which the Figma layer uses for renames).
-  function readInputs() {
+  // customRoles are the names of the added colors, as typed unless others are given.
+  function readInputs(customRoles = customIds.map(roleOf)) {
     const panels = themePanels();
     const roles = statusRoles();
-    const customRoles = customIds.map(roleOf);
     const themes = panels.map((p) => {
       const t = { brand: p.colors.brand.get(), neutral: p.colors.neutral.get(), saturation: p.saturation(), fontFamily: p.fontFamily() };
       if (p.titleFontFamily()) t.titleFontFamily = p.titleFontFamily();

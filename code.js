@@ -22,7 +22,7 @@
 
   // spec/tokens.json
   var tokens_default = {
-    version: "1.52.0",
+    version: "1.53.0",
     description: "Source of truth for the design foundations specification (foundations-spec.md). Palette HEX values are user inputs and palette names come from primitives.paletteNaming; this file defines the rules, inputs, Theme mappings, alpha tokens, Appearance mappings, and ColorScheme mappings.",
     collections: {
       Primitives: { modes: ["Default"] },
@@ -292,7 +292,7 @@
           "Carmine"
         ],
         nameRule: "names[i] is centered on hue i \xD7 rangeWidth and covers from 3\xB0 below its center up to, but not including, 3\xB0 above it. Example: Red covers 357\xB0 to 3\xB0, Scarlet 3\xB0 to 9\xB0.",
-        achromatic: { rule: "A HEX whose R, G and B are equal (white, black, pure grays) has no hue.", palette: "Gray", result: "The role uses the fixed neutral palette (neutralPalette). No palette is generated for it." },
+        achromatic: { rule: "A HEX whose R, G and B are equal (white, black, pure grays) has no hue.", palette: "Gray", result: "The role uses the fixed neutral palette (neutralPalette). No palette is generated for it.", brandRule: "A brand color with no hue is reported as brand_without_hue (warning), because every brand token of its theme is then gray. The plugin form starts with a white brand color, so the notice also tells the user that no brand color was chosen yet." },
         order: "Colors are named theme by theme, in theme order. Within a theme: brand, then success, danger, warning, info (the status roles in use), then the custom roles in their order.",
         shareWithinDegrees: 1,
         shareRule: "A status or custom color whose hue is within shareWithinDegrees of a palette already named (on the hue circle) uses that palette, in any theme. The palette is generated from the first color that made it. Colors share only at the same saturation level, palettes made by a brand color included. They also share only when their hue curves (primitives.hueShift) give the same shift at every step, and a brand palette with a hue shift is shared only by a brand color with the same HEX and the same light and dark points. A brand color keeps its exact HEX (section 5.2), so it only shares a palette made by a brand color with the same HEX; otherwise it makes its own palette.",
@@ -1118,7 +1118,7 @@
         "{tertiary}": 1
       },
       sameAsRule: "A token with sameAs takes, in every mode, the Theme token that this Appearance token has in that mode, after the canvas and text fill rules (appearance.lightCanvas, appearance.darkCanvas, appearance.textFill). So it always matches the Appearance token. When the Appearance token is not generated (a status role turned off), the ColorScheme token is not generated either.",
-      ownRule: "A token with Light and Dark lists its own Theme tokens. Every mode uses the value of its base (Light or Dark). With followsDarkCanvas, the Dark value moves lighter by as many steps as the dark canvas step is from appearance.darkCanvas.referenceStep, like appearance.darkCanvas.followingTokens, but never lighter than followsDarkCanvasLimit. With the step black they keep the values they have at the default.",
+      ownRule: "A token with Light and Dark lists its own Theme tokens. Every mode uses the value of its base (Light or Dark). With followsDarkCanvas, the Dark value moves lighter by as many steps as the dark canvas step is from appearance.darkCanvas.referenceStep, like appearance.darkCanvas.followingTokens, but never lighter than followsDarkCanvasLimit. With the step black they keep the values they have at 950.",
       followsDarkCanvasLimit: 600,
       roleRule: "role names the input role a token belongs to. The token is generated only when that role exists: brand always, danger when it is a status role in use, {secondary} and {tertiary} when that custom role exists. A token without role is always generated.",
       descriptionRule: "Each token's description says what the role is for, in this project's words, based on the Compose ColorScheme documentation. The plugin writes it as the Figma variable's description.",
@@ -1690,7 +1690,7 @@
           "contrast_minimum",
           "status_pairing"
         ],
-        warning: ["contrast_target", "gamut_clamp", "orphan_variable", "orphan_mode", "similar_palette", "close_to_brand", "hue_only_shift", "orphan_text_style", "text_style_emphasis", "text_style_weight"]
+        warning: ["contrast_target", "gamut_clamp", "orphan_variable", "orphan_mode", "similar_palette", "close_to_brand", "hue_only_shift", "brand_without_hue", "orphan_text_style", "text_style_emphasis", "text_style_weight"]
       },
       maxAdjustmentsPerPalette: 50
     }
@@ -2799,6 +2799,17 @@
     for (const p of [...naming.problems, ...naming.neutralNaming.problems]) {
       add("missing_input", "Primitives", "palette names", "Default", "a free palette name", "none left", p);
     }
+    for (const c of naming.colors.filter((x) => x.role === "brand" && hslHue(x.hex) === null)) {
+      add(
+        "brand_without_hue",
+        "Primitives",
+        `Color/${naming.paletteOf(c.theme, c.role)}`,
+        themeModes[c.theme],
+        "a brand color with a hue",
+        c.hex,
+        `${c.label.charAt(0).toUpperCase()}${c.label.slice(1)} (${c.hex}) has no hue, so its palette is plain gray. If you have not chosen a brand color yet, choose one.`
+      );
+    }
     for (const s of naming.similar) {
       add(
         "similar_palette",
@@ -3644,33 +3655,33 @@
         return "--" + words.join("-");
     }
   }
-  function themeResolver(source) {
+  function tokenResolver(source) {
     const byName = (c) => new Map(source.variables.filter((v) => v.collection === c).map((v) => [v.name, v]));
     const prim = byName("Primitives");
     const theme = byName("Theme");
+    const primValue = (name) => {
+      var _a, _b;
+      return Object.values((_b = (_a = prim.get(name)) == null ? void 0 : _a.values) != null ? _b : {})[0];
+    };
     const primHex = (name) => {
-      const v = prim.get(name);
-      const value = v ? Object.values(v.values)[0] : void 0;
+      const value = primValue(name);
       return typeof value === "string" && /^#[0-9A-F]{6}([0-9A-F]{2})?$/i.test(value) ? value.toUpperCase() : null;
     };
-    const alphaHex2 = (name) => {
-      const v = prim.get(name);
-      const value = v ? Object.values(v.values)[0] : void 0;
-      if (typeof value !== "number") return null;
-      return Math.round(Math.min(100, Math.max(0, value)) / 100 * 255).toString(16).padStart(2, "0").toUpperCase();
-    };
-    const themeHex = (name, themeMode) => {
-      var _a;
-      const value = (_a = theme.get(name)) == null ? void 0 : _a.values[themeMode];
+    const valueHex = (value, linked) => {
       if (typeof value === "string") return value.toUpperCase();
       if (!value || typeof value !== "object") return null;
-      const base = value.alias.startsWith("#") ? value.alias.toUpperCase() : primHex(value.alias);
-      if (!base) return null;
-      if (value.opacityAlias === void 0) return base;
-      const a = alphaHex2(value.opacityAlias);
-      return a === null ? null : base.slice(0, 7) + (a === "FF" ? "" : a);
+      const base = value.alias.startsWith("#") ? value.alias.toUpperCase() : linked(value.alias);
+      if (!base || value.opacityAlias === void 0 && value.opacity === void 0) return base;
+      const opacity = value.opacityAlias === void 0 ? value.opacity : primValue(value.opacityAlias);
+      if (typeof opacity !== "number") return null;
+      const own = base.length === 9 ? parseInt(base.slice(7), 16) / 255 : 1;
+      const digits = Math.round(Math.min(100, Math.max(0, opacity)) / 100 * own * 255).toString(16).padStart(2, "0").toUpperCase();
+      return base.slice(0, 7) + (digits === "FF" ? "" : digits);
     };
-    return themeHex;
+    return (value, themeMode) => valueHex(value, (name) => {
+      var _a;
+      return valueHex((_a = theme.get(name)) == null ? void 0 : _a.values[themeMode], primHex);
+    });
   }
   function buildAppearanceExport(source, options) {
     const problems = [];
@@ -3683,7 +3694,7 @@
     const appModes = modesOf("Appearance");
     if (appModes.length === 0) return { data, problems: ["There is no Appearance collection in this file. Generate tokens first."] };
     if (themeModes.length === 0) return { data, problems: ["There is no Theme collection in this file. Generate tokens first."] };
-    const themeHex = themeResolver(source);
+    const tokenHex = tokenResolver(source);
     const appearance = source.variables.filter((v) => v.collection === "Appearance" && v.type === "COLOR").sort((a, b) => exportName(a.name, options).localeCompare(exportName(b.name, options), "en"));
     const seen = /* @__PURE__ */ new Map();
     const exported = appearance.filter((v) => {
@@ -3701,8 +3712,7 @@
       for (const m of appModes) {
         const tokens = {};
         for (const v of exported) {
-          const value = v.values[m];
-          const hex = typeof value === "string" ? value.toUpperCase() : value && typeof value === "object" ? themeHex(value.alias, t) : null;
+          const hex = tokenHex(v.values[m], t);
           if (hex) tokens[exportName(v.name, options)] = hex;
           else problems.push(`${v.name} (${t}, ${m}) could not be resolved to a color and was left out.`);
         }
@@ -3736,7 +3746,7 @@
     const modes = modesOf("ColorScheme");
     if (modes.length === 0) return { data, dark, problems: ["There is no ColorScheme collection in this file. Generate tokens first."] };
     if (themeModes.length === 0) return { data, dark, problems: ["There is no Theme collection in this file. Generate tokens first."] };
-    const themeHex = themeResolver(source);
+    const tokenHex = tokenResolver(source);
     const roles = source.variables.filter((v) => v.collection === "ColorScheme" && v.type === "COLOR");
     for (const t of themeModes) {
       const appearances = {};
@@ -3744,8 +3754,7 @@
       for (const m of modes) {
         const tokens = {};
         for (const v of roles) {
-          const value = v.values[m];
-          const hex = typeof value === "string" ? value.toUpperCase() : value && typeof value === "object" ? themeHex(value.alias, t) : null;
+          const hex = tokenHex(v.values[m], t);
           if (hex) tokens[v.name] = hex;
           else problems.push(`${v.name} (${t}, ${m}) could not be resolved to a color and was left out.`);
         }
@@ -6588,14 +6597,19 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
   }
   function matchModes(plan, inputs, collections) {
     const used = /* @__PURE__ */ new Set();
-    return plannedModes(plan, inputs).map((m) => {
-      const col = collections.find((c) => c.name === m.collection);
-      const byKey = col == null ? void 0 : col.modes.find((x) => x.modeId === storedKeys(col)[m.key] && !used.has(x.modeId));
-      const byName = col == null ? void 0 : col.modes.find((x) => x.name === m.name && !used.has(x.modeId));
-      const mode = byKey != null ? byKey : byName;
-      if (mode) used.add(mode.modeId);
-      return __spreadProps(__spreadValues({}, m), { modeId: mode == null ? void 0 : mode.modeId });
-    });
+    const found = plannedModes(plan, inputs);
+    const look = (isIt) => {
+      var _a;
+      for (const m of found) {
+        const col = collections.find((c) => c.name === m.collection);
+        if (!col || m.modeId) continue;
+        m.modeId = (_a = col.modes.find((x) => !used.has(x.modeId) && isIt(x, m, col))) == null ? void 0 : _a.modeId;
+        if (m.modeId) used.add(m.modeId);
+      }
+    };
+    look((mode, m, col) => mode.modeId === storedKeys(col)[m.key]);
+    look((mode, m) => mode.name === m.name);
+    return found;
   }
   function findOrphanModes(modes, collections) {
     const matched = new Set(modes.map((m) => m.modeId));
@@ -6620,9 +6634,10 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     return out;
   }
   function checkRenames(modes, collections) {
+    const planned = new Set(modes.map((m) => m.modeId));
     for (const m of modes) {
       const col = collections.find((x) => x.name === m.collection);
-      const clash = col == null ? void 0 : col.modes.find((x) => x.name === m.name && x.modeId !== m.modeId);
+      const clash = col == null ? void 0 : col.modes.find((x) => x.name === m.name && x.modeId !== m.modeId && !planned.has(x.modeId));
       if (m.modeId && clash) {
         throw new Error(`Cannot rename a mode to "${m.name}" in ${m.collection}: another mode already has that name. Rename or delete it in Figma first. Nothing was changed.`);
       }
@@ -6654,7 +6669,7 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
         }
         const taken = col.modes.some((x) => x.name === m.name);
         const owner = col;
-        const modeId = owner.addMode(taken ? `${m.name} (new)` : m.name);
+        const modeId = owner.addMode(taken ? temporaryName(owner, m.name) : m.name);
         undo.push(() => owner.removeMode(modeId));
         out.push(__spreadProps(__spreadValues({}, m), { modeId, added: true }));
       }
@@ -6666,11 +6681,22 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     }
     return { modes: out, collections: all };
   }
+  function temporaryName(col, name) {
+    let free = `${name} (new)`;
+    for (let n = 2; col.modes.some((x) => x.name === free); n++) free = `${name} (new ${n})`;
+    return free;
+  }
   function nameModes(col, wanted) {
     const ids = {};
     const keys = storedKeys(col);
-    for (const { name, key, modeId } of [...wanted.filter((m) => !m.added), ...wanted.filter((m) => m.added)]) {
-      const mode = col.modes.find((m) => m.modeId === modeId);
+    const modeOf = (m) => col.modes.find((x) => x.modeId === m.modeId);
+    for (const m of wanted) {
+      const old = modeOf(m).name;
+      if (old !== m.name && wanted.some((x) => x.name === old)) col.renameMode(modeOf(m).modeId, temporaryName(col, m.name));
+    }
+    for (const m of wanted) {
+      const { name, key } = m;
+      const mode = modeOf(m);
       if (mode.name !== name) col.renameMode(mode.modeId, name);
       ids[name] = mode.modeId;
       keys[key] = mode.modeId;
@@ -7018,7 +7044,7 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     }
   }
   async function readLiveVariables(keepAlpha = false) {
-    var _a, _b;
+    var _a, _b, _c;
     const wanted = ["Primitives", "Theme", "Appearance", "ColorScheme"];
     const cols = (await figma.variables.getLocalVariableCollectionsAsync()).filter((c) => wanted.includes(c.name));
     const all = await figma.variables.getLocalVariablesAsync();
@@ -7035,8 +7061,7 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
           } else if (val && typeof val === "object" && "color" in val && "opacity" in val) {
             const c = val.color, o = val.opacity;
             const colorName = typeof c === "object" && "type" in c ? (_b = nameById.get(c.id)) != null ? _b : "(library variable)" : rgbaToHex(c, keepAlpha);
-            const opacityName = typeof o === "object" ? nameById.get(o.id) : void 0;
-            values[m.name] = __spreadValues({ alias: colorName }, opacityName ? { opacityAlias: opacityName } : {});
+            values[m.name] = __spreadValues({ alias: colorName }, typeof o === "number" ? { opacity: o } : { opacityAlias: (_c = nameById.get(o.id)) != null ? _c : "(library variable)" });
           } else if (val && typeof val === "object" && "r" in val) {
             values[m.name] = rgbaToHex(val, keepAlpha);
           } else if (typeof val === "number" || typeof val === "string") {

@@ -349,7 +349,7 @@ async function makeComponents(raw: ComponentChoices): Promise<void> {
 }
 
 // What the form's Export panel asks for. collection: Appearance tokens, or ColorScheme tokens for Android.
-// format applies to ColorScheme only: JSON, or Kotlin for Jetpack Compose (in kotlinPackage).
+// format: JSON, or Kotlin for Jetpack Compose (in kotlinPackage).
 // split: "all" for one file with every theme, "perTheme" for one file per theme.
 type ExportChoice = ExportOptions & {
   split?: "all" | "perTheme"; collection?: "appearance" | "colorScheme"; format?: "json" | "kotlin"; kotlinPackage?: string;
@@ -409,11 +409,10 @@ async function readLiveVariables(keepAlpha = false): Promise<TableSource> {
         if (val && typeof val === "object" && "type" in val && val.type === "VARIABLE_ALIAS") {
           values[m.name] = { alias: nameById.get(val.id) ?? "(library variable)" };
         } else if (val && typeof val === "object" && "color" in val && "opacity" in val) {
-          // Composed color (alpha tokens): keep both links, by name.
+          // Composed color (alpha tokens): keep both links, by name. An opacity typed in by hand stays a number.
           const c = val.color, o = val.opacity;
           const colorName = typeof c === "object" && "type" in c ? nameById.get(c.id) ?? "(library variable)" : rgbaToHex(c as RGBA, keepAlpha);
-          const opacityName = typeof o === "object" ? nameById.get(o.id) : undefined;
-          values[m.name] = { alias: colorName, ...(opacityName ? { opacityAlias: opacityName } : {}) };
+          values[m.name] = { alias: colorName, ...(typeof o === "number" ? { opacity: o } : { opacityAlias: nameById.get(o.id) ?? "(library variable)" }) };
         } else if (val && typeof val === "object" && "r" in val) {
           values[m.name] = rgbaToHex(val as RGBA, keepAlpha);
         } else if (typeof val === "number" || typeof val === "string") {

@@ -39,11 +39,13 @@ After a rebuild, close and run the plugin again to load the new `code.js`.
 tokenseed/
 ├── README.md            ← the guide for people who use the plugin
 ├── DEVELOPMENT.md       ← this guide
+├── ABOUT.md             ← what Tokenseed is, and why it exists
 ├── LICENSE              ← the MIT License
 ├── manifest.json        ← tells Figma the plugin's name and files
 ├── ui.html              ← the plugin window (the form and the report)
 ├── code.js              ← the built plugin that Figma runs (made by "npm run build")
 ├── ui-assets/           ← icons used in the window, and the fonts embedded in it (fonts/, with their licenses)
+├── publish/             ← the plugin's icon, in two sizes
 ├── spec/                ← the rules
 │   ├── foundations-spec.md   ← the full written specification
 │   ├── components-spec.md    ← the written specification of the Figma components
@@ -58,19 +60,23 @@ tokenseed/
 │   ├── tables.ts        ← describes the color tables
 │   ├── color-maps.ts    ← describes the ColorScheme color maps
 │   ├── text-styles.ts   ← describes the Android, iOS, and web text styles
-│   ├── showcase.ts      ← describes the components showcase (showcase-figma.ts draws it)
-│   ├── components.ts    ← describes the Figma components and their variants (components-figma.ts makes them)
+│   ├── showcase.ts      ← describes the components showcase
+│   ├── components.ts    ← describes the Figma components and their variants
+│   ├── selection.ts     ← what Generate tokens writes: the chosen collections and text styles
 │   ├── saved-inputs.ts  ← decides which settings the form opens with
 │   ├── window-size.ts   ← the limits of the plugin window's size
 │   ├── previews.ts      ← works out the real colors of each appearance card in the window
-│   ├── font-preview.ts  ← describes the font preview in the window (font-preview-figma.ts draws it)
+│   ├── font-preview.ts  ← describes the font preview in the window
 │   ├── export.ts        ← builds the developer exports (JSON and Kotlin)
 │   ├── figma.ts         ← the Figma side: talks to the window and writes the variables
 │   ├── modes-figma.ts   ← finds, renames, and adds modes in the file
 │   ├── palettes-figma.ts← renames palettes whose name changed
 │   ├── tables-figma.ts  ← draws the color tables in Figma
 │   ├── text-styles-figma.ts ← writes the text styles in Figma
-│   └── text-style-tables-figma.ts ← draws the text style tables in Figma
+│   ├── text-style-tables-figma.ts ← draws the text style tables in Figma
+│   ├── showcase-figma.ts ← draws the components showcase in Figma
+│   ├── components-figma.ts ← makes and updates the components in Figma
+│   └── font-preview-figma.ts ← draws the font preview
 └── test/
     └── logic.test.ts    ← automatic checks of all the logic
 ```
@@ -86,7 +92,7 @@ Files ending in `-figma.ts`, and `figma.ts` itself, are the only ones that touch
 | Appearance | What designs use, such as `color/bg/brand/bold`, linked to Theme tokens | Light, Dark, and any extra appearances |
 | ColorScheme | The same colors with Android (Jetpack Compose) names, such as `primary` | Same as Appearance |
 
-It also makes text styles for Android, iOS, and web, linked to the Theme typography tokens, and draws tables of the colors and text styles. From the Components tab, it makes Figma components with those tokens.
+It also makes text styles for Android, iOS, and web, linked to the Theme typography tokens, and draws tables of the colors and text styles, and a components showcase. From the Components tab, it makes Figma components with those tokens.
 
 All the rules live in `spec/`. The plugin follows them exactly.
 

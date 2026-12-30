@@ -72,7 +72,8 @@ export type VarType = "COLOR" | "FLOAT" | "STRING";
 
 // A raw value (HEX string for colors, number, or string) or an alias to another variable by name.
 // opacityAlias is used only by alpha tokens: a second link, to an Opacity Primitive (section 2.1).
-export type Value = { alias: string; opacityAlias?: string } | string | number;
+// opacity (0 to 100) is never planned: it is an alpha token's opacity typed in by hand in Figma, read for the export.
+export type Value = { alias: string; opacityAlias?: string; opacity?: number } | string | number;
 
 export type VariableDef = {
   collection: CollectionName;
@@ -616,6 +617,12 @@ export function buildPlan(spec: Spec, inputs: Inputs): Plan {
   const naming = namePalettes(spec, inputs);
   for (const p of [...naming.problems, ...naming.neutralNaming.problems]) {
     add("missing_input", "Primitives", "palette names", "Default", "a free palette name", "none left", p);
+  }
+  // A brand with no hue (section 1.1.8 rule 1). The form starts with a white brand, so this also tells the user
+  // who has not chosen one yet.
+  for (const c of naming.colors.filter((x) => x.role === "brand" && hslHue(x.hex) === null)) {
+    add("brand_without_hue", "Primitives", `Color/${naming.paletteOf(c.theme, c.role)}`, themeModes[c.theme], "a brand color with a hue", c.hex,
+      `${c.label.charAt(0).toUpperCase()}${c.label.slice(1)} (${c.hex}) has no hue, so its palette is plain gray. If you have not chosen a brand color yet, choose one.`);
   }
   for (const s of naming.similar) {
     add("similar_palette", "Primitives", `Color/${s.palette}`, themeModes[s.theme],

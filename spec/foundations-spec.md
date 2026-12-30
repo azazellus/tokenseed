@@ -190,7 +190,7 @@ There are 60 names, one every 6°. Each name covers its center ±3°: from 3° b
 
 Rules, applied to the colors one at a time in a fixed order: theme by theme, and within a theme brand, then the status roles in use (success, danger, warning, info), then the custom roles.
 
-1. **No hue.** A HEX whose R, G, and B are equal (white, black, pure grays) uses the fixed Color/Gray palette. No palette is generated for it.
+1. **No hue.** A HEX whose R, G, and B are equal (white, black, pure grays) uses the fixed Color/Gray palette. No palette is generated for it. A brand color with no hue is reported as `brand_without_hue` (warning), because every brand token of its theme is then gray. The plugin form starts with a white brand color, so the notice also tells the user that no brand color was chosen yet.
 2. **Same hue.** A status or custom color whose hue is within 1° of a palette already named uses that palette, in any theme. For example, two shades of the same green share one palette. Colors share only at the same saturation level (section 5.1), brand colors included, and only when their hue curves (section 5.5) give the same shift at every step. A brand palette with a hue shift is shared only by a brand color with the same HEX and the same light and dark points. The palette is generated from the first color that made it. A brand color keeps its exact HEX (section 5.2), so it only shares a palette made by a brand color with the same HEX; otherwise it makes its own palette (rules 3 and 4).
 3. **New palette.** Otherwise the color makes a new palette, named after its hue's range. If that name is already taken, it takes the nearest free name in the list. If the two nearest free names are equally far, the one closer to 240° (the colder side) wins. If all 60 names are taken, generation stops as `missing_input`.
 4. **Similar palettes.** After the palettes are generated, each one is compared with the palettes made before it. When no step differs from the same step of an earlier palette by more than 0.03 (OKLab distance, as in section 5.3 step 5), it is reported as `similar_palette` (warning), because the two palettes look almost the same. The finished palettes are compared, not the hues: HSL hues are uneven around the circle, so two colors far apart in HSL can still make almost the same palette (for example `#FF0026` and `#BD4242` as status or custom colors, 8.9° apart). The plugin form shows the same notice next to the color before anything is generated. A brand color has priority over the other colors, so a palette made by a brand color is never reported.
@@ -1069,7 +1069,7 @@ Rules for inputs:
 - Extra appearances are named by the user. One the user does not name is named Custom appearance, then Custom appearance 2, Custom appearance 3, and so on, with the lowest number that is free. A name uses letters, numbers, and single spaces, is unique, and is not Light or Dark. An invalid or duplicated name stops generation as `missing_input`.
 - An extra appearance copies the value of every Appearance token from its base. It also has its own canvas step: white or 50 for a Light base (default white), and 950, 900, 850, or black for a Dark base (default 900). The light or dark canvas rule below applies to it with that step. The light and dark canvas step inputs apply to Light and Dark themselves. It has its own text fill step too (default 900 for a Light base and white for a Dark base), and the text fill rules below apply to it with that step.
 - The dark canvas step changes `color/bg/base` (Dark) and `color/elevation/surface/canvas/default` (Dark). Both use the chosen step. With black, both use `color/neutral/black`.
-- The Dark backgrounds and surfaces above the canvas follow it, so they always stay lighter than the canvas. The Dark values in section 3.3 are for step 950. With another step, each following token moves its Dark step lighter by the same number of steps along the shade scale (section 1.1.3) as the canvas moved from 950. With black, which is not on the shade scale, they keep the values they have at 950. The following tokens are `color/bg/{role}/softest`, `color/bg/{role}/softer`, and `color/bg/{role}/soft` for brand, danger, info, neutral, selected, success, warning, and every custom role, plus `color/elevation/surface/overlay/default`, `color/elevation/surface/menu`, `color/elevation/surface/raised`, and the three `color/bg/action/secondary` states. The brand and danger action states do not follow it. The full list is in `tokens.json`, under `appearance.darkCanvas`.
+- The Dark backgrounds and surfaces above the canvas follow it, so they always stay lighter than the canvas. The Dark values in section 3.3 are for step 950. With another step, each following token moves its Dark step lighter by the same number of steps along the shade scale (section 1.1.3) as the canvas moved from 950. With black, which is not on the shade scale, they keep the values they have at 950. The following tokens are `color/bg/{role}/softest`, `color/bg/{role}/softer`, and `color/bg/{role}/soft` for brand, danger, info, neutral, selected, success, warning, and every custom role, plus `color/elevation/surface/overlay/default`, `color/elevation/surface/menu`, `color/elevation/surface/raised`, `color/bg/container`, `color/bg/input`, and the three `color/bg/action/secondary` states. The brand and danger action states do not follow it. The full list is in `tokens.json`, under `appearance.darkCanvas`.
 
 Dark values of the following tokens for each dark canvas step:
 
@@ -1323,7 +1323,7 @@ Contrast is WCAG 2.x contrast on sRGB. Compute it from the rounded HEX values th
 
 ### 6.1 Outputs
 
-The plugin produces seven outputs. The first three come from the check that runs when the Generate tab opens and from Generate tokens, and are shown in the plugin's report; when generation stops, only the validation report is produced (section 6.2). The text styles and the color tables are made after the variables are written. The developer exports are made on request.
+The plugin produces eight outputs. The first three come from the check that runs when the Generate tab opens and from Generate tokens, and are shown in the plugin's report; when generation stops, only the validation report is produced (section 6.2). The text styles and the color tables are made after the variables are written. The developer exports and the components are made on request.
 
 1. **Token manifest (JSON).** One entry per token:
    - `collection` (Primitives, Theme, Appearance, or ColorScheme)
@@ -1368,13 +1368,14 @@ The plugin produces seven outputs. The first three come from the check that runs
    | `similar_palette` | warning |
    | `close_to_brand` | warning |
    | `hue_only_shift` | warning |
+   | `brand_without_hue` | warning |
    | `orphan_text_style` | warning |
    | `text_style_emphasis` | warning |
    | `text_style_weight` | warning |
 
 3. **Figma-ready variable definitions**, grouped by collection and mode.
 4. **Color tables and ColorScheme color maps** (section 6.1.1), drawn in the Figma file.
-5. **Developer exports** (section 6.1.2): Appearance tokens as JSON, and ColorScheme tokens as JSON or Kotlin.
+5. **Developer exports** (section 6.1.2): Appearance or ColorScheme tokens, as JSON or Kotlin.
 6. **Text styles and their tables** (section 6.1.3), written in the Figma file.
 7. **Components showcase** (section 6.1.4), drawn in the Figma file.
 8. **Components** (`components-spec.md`), made in the Figma file when the user asks for them.

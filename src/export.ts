@@ -3,6 +3,7 @@
 // Pure functions, no Figma API, so they can be tested with test/logic.test.ts.
 // The input has the same shape as the color tables use: a plan, or the variables read from the file.
 
+import type { Value } from "./foundations.ts";
 import type { TableSource } from "./tables.ts";
 import { isValidHex, relativeLuminance } from "./color.ts";
 
@@ -33,39 +34,35 @@ export function exportName(name: string, options: ExportOptions): string {
   }
 }
 
-// Resolves a Theme token in one theme to HEX, following its link to a Primitive. An alpha token adds its
-// opacity as two more digits. Returns null when the token cannot be resolved to a color.
-function themeResolver(source: TableSource): (name: string, themeMode: string) => string | null {
+// Resolves the value of an Appearance or ColorScheme token to HEX in one theme, following its link to a Theme token
+// and that token's link to a Primitive. An opacity on the way adds two more digits. Returns null when the value
+// cannot be resolved to a color.
+function tokenResolver(source: TableSource): (value: Value | undefined, themeMode: string) => string | null {
   const byName = (c: string) => new Map(source.variables.filter((v) => v.collection === c).map((v) => [v.name, v]));
   const prim = byName("Primitives");
   const theme = byName("Theme");
 
-  // A Primitive's HEX value (its only mode), or null when it is not a color.
+  // What a Primitive holds (its only mode).
+  const primValue = (name: string): Value | undefined => Object.values(prim.get(name)?.values ?? {})[0];
+  // A Primitive's HEX value, or null when it is not a color.
   const primHex = (name: string): string | null => {
-    const v = prim.get(name);
-    const value = v ? Object.values(v.values)[0] : undefined;
+    const value = primValue(name);
     return typeof value === "string" && /^#[0-9A-F]{6}([0-9A-F]{2})?$/i.test(value) ? value.toUpperCase() : null;
   };
-  // The opacity of an Opacity Primitive (0 to 100) as two HEX digits, e.g. 12 -> "1F".
-  const alphaHex = (name: string): string | null => {
-    const v = prim.get(name);
-    const value = v ? Object.values(v.values)[0] : undefined;
-    if (typeof value !== "number") return null;
-    return Math.round((Math.min(100, Math.max(0, value)) / 100) * 255).toString(16).padStart(2, "0").toUpperCase();
-  };
-  // A Theme token in one theme, resolved to HEX. An alpha token adds its opacity as two more digits.
-  const themeHex = (name: string, themeMode: string): string | null => {
-    const value = theme.get(name)?.values[themeMode];
-    if (typeof value === "string") return value.toUpperCase(); // a color typed in by hand
+  // A value as HEX: a color typed in by hand, or a link, which linked() resolves. The opacity (0 to 100) of an
+  // alpha token links to an Opacity Primitive, or was typed in by hand. It becomes two HEX digits, e.g. 12 -> "1F".
+  const valueHex = (value: Value | undefined, linked: (name: string) => string | null): string | null => {
+    if (typeof value === "string") return value.toUpperCase();
     if (!value || typeof value !== "object") return null;
-    // The color link names a Primitive; a color typed in by hand arrives as HEX instead.
-    const base = value.alias.startsWith("#") ? value.alias.toUpperCase() : primHex(value.alias);
-    if (!base) return null;
-    if (value.opacityAlias === undefined) return base;
-    const a = alphaHex(value.opacityAlias);
-    return a === null ? null : base.slice(0, 7) + (a === "FF" ? "" : a);
+    const base = value.alias.startsWith("#") ? value.alias.toUpperCase() : linked(value.alias);
+    if (!base || (value.opacityAlias === undefined && value.opacity === undefined)) return base;
+    const opacity = value.opacityAlias === undefined ? value.opacity : primValue(value.opacityAlias);
+    if (typeof opacity !== "number") return null;
+    const own = base.length === 9 ? parseInt(base.slice(7), 16) / 255 : 1; // a color that already lets some through
+    const digits = Math.round((Math.min(100, Math.max(0, opacity)) / 100) * own * 255).toString(16).padStart(2, "0").toUpperCase();
+    return base.slice(0, 7) + (digits === "FF" ? "" : digits);
   };
-  return themeHex;
+  return (value, themeMode) => valueHex(value, (name) => valueHex(theme.get(name)?.values[themeMode], primHex));
 }
 
 // Builds the export. problems lists every token that could not be resolved to a color, and every
@@ -79,7 +76,7 @@ export function buildAppearanceExport(source: TableSource, options: ExportOption
   if (appModes.length === 0) return { data, problems: ["There is no Appearance collection in this file. Generate tokens first."] };
   if (themeModes.length === 0) return { data, problems: ["There is no Theme collection in this file. Generate tokens first."] };
 
-  const themeHex = themeResolver(source);
+  const tokenHex = tokenResolver(source);
   const appearance = source.variables
     .filter((v) => v.collection === "Appearance" && v.type === "COLOR")
     .sort((a, b) => exportName(a.name, options).localeCompare(exportName(b.name, options), "en")); // the same order on every computer
@@ -102,9 +99,7 @@ export function buildAppearanceExport(source: TableSource, options: ExportOption
     for (const m of appModes) {
       const tokens: Record<string, string> = {};
       for (const v of exported) {
-        const value = v.values[m];
-        const hex = typeof value === "string" ? value.toUpperCase()
-          : value && typeof value === "object" ? themeHex(value.alias, t) : null;
+        const hex = tokenHex(v.values[m], t);
         if (hex) tokens[exportName(v.name, options)] = hex;
         else problems.push(`${v.name} (${t}, ${m}) could not be resolved to a color and was left out.`);
       }
@@ -151,7 +146,7 @@ export function buildColorSchemeExport(source: TableSource): {
   if (modes.length === 0) return { data, dark, problems: ["There is no ColorScheme collection in this file. Generate tokens first."] };
   if (themeModes.length === 0) return { data, dark, problems: ["There is no Theme collection in this file. Generate tokens first."] };
 
-  const themeHex = themeResolver(source);
+  const tokenHex = tokenResolver(source);
   // In the file's order, which is the Compose order for the tokens this plugin created.
   const roles = source.variables.filter((v) => v.collection === "ColorScheme" && v.type === "COLOR");
   for (const t of themeModes) {
@@ -160,9 +155,7 @@ export function buildColorSchemeExport(source: TableSource): {
     for (const m of modes) {
       const tokens: Record<string, string> = {};
       for (const v of roles) {
-        const value = v.values[m];
-        const hex = typeof value === "string" ? value.toUpperCase()
-          : value && typeof value === "object" ? themeHex(value.alias, t) : null;
+        const hex = tokenHex(v.values[m], t);
         if (hex) tokens[v.name] = hex;
         else problems.push(`${v.name} (${t}, ${m}) could not be resolved to a color and was left out.`);
       }
