@@ -22,7 +22,7 @@
 
   // spec/tokens.json
   var tokens_default = {
-    version: "1.49.0",
+    version: "1.50.0",
     description: "Source of truth for the design foundations specification (foundations-spec.md). Palette HEX values are user inputs and palette names come from primitives.paletteNaming; this file defines the rules, inputs, Theme mappings, alpha tokens, Appearance mappings, and ColorScheme mappings.",
     collections: {
       Primitives: { modes: ["Default"] },
@@ -1420,7 +1420,8 @@
         { name: "\u2756 Tag", components: ["Tag"] },
         { name: "\u2756 Dialog", components: ["Dialog"] },
         { name: "\u2756 Tooltip", components: ["Tooltip"] },
-        { name: "\u2756 Menu", components: ["Menu item", "Menu"] },
+        { name: "\u2756 Menu", components: ["Menu"] },
+        { name: "\u2756 Segmented control", components: ["Segment", "Segmented control"] },
         { name: "\u2756 Tabs", components: ["Tab", "Tabs"] },
         { name: "\u2756 Card", components: ["Card"] },
         { name: "\u2756 Avatar", components: ["Avatar"] },
@@ -1431,13 +1432,12 @@
         { name: "Actions", components: ["Button", "Icon button"] },
         { name: "Forms", components: ["Input field", "Text area", "Select", "Checkbox", "Radio button", "Switch"] },
         { name: "Feedback", components: ["Message", "Tag", "Dialog", "Tooltip"] },
-        { name: "Navigation and layout", components: ["Menu", "Tabs", "Card", "Avatar", "List item"] }
+        { name: "Navigation and layout", components: ["Segmented control", "Tabs", "Card", "Avatar", "List item", "Menu"] }
       ],
       options: {
         effects: { label: "Shadows and effects", values: { on: "On", off: "Off" }, default: "on" },
         strokes: { label: "Strokes", values: { thin: "Thin", regular: "Regular" }, default: "thin" },
         size: { label: "Size", values: { compact: "Compact", comfortable: "Comfortable" }, default: "compact" },
-        tabs: { label: "Tabs", values: { segmented: "Segmented", underline: "Underline" }, default: "segmented" },
         platform: { label: "Text styles", values: { android: "Android", ios: "iOS", web: "Web" }, default: "web" }
       },
       effectStyles: {
@@ -1474,13 +1474,12 @@
         radioDot: 8,
         messageWidth: 400,
         menuWidth: 240,
-        menuItemHeight: 40,
         tabHeight: 32,
         cardWidth: 340,
         dialogWidth: 400,
         tooltipArrow: 8,
         listItemWidth: 340,
-        listItemHeight: 56,
+        listItemHeight: 40,
         avatar: { Small: 24, Medium: 32, Large: 40 },
         avatarIcon: { Small: 16, Medium: 20, Large: 24 }
       },
@@ -1547,26 +1546,27 @@
       menu: {
         bg: "color/elevation/surface/menu",
         border: "color/border/default",
-        radius: "size/border-radius/md",
+        radius: "size/border-radius/lg",
+        padding: "size/padding/2xs"
+      },
+      segmentedControl: {
+        text: { Default: "color/text/subtle", Hover: "color/text/default", Focus: "color/text/subtle", Selected: "color/text/selected/default" },
+        focusBorder: "color/border/focus",
+        border: "color/border/default",
+        bg: "color/elevation/surface/overlay/deep",
+        radius: "size/border-radius/full",
         padding: "size/padding/2xs",
-        itemRadius: "size/border-radius/sm",
-        itemPadding: "size/padding/md",
-        itemGap: "size/padding/sm",
-        states: {
-          Default: { text: "color/text/default" },
-          Hover: { text: "color/text/default", bg: "color/bg/action/ghost/hover" },
-          Selected: { text: "color/text/selected/strong", bg: "color/bg/selected/softer", icon: "color/icon/brand/strong" },
-          Focus: { text: "color/text/default", border: "color/border/focus" },
-          Disabled: { text: "color/text/disabled" },
-          Danger: { text: "color/text/danger/default" }
-        }
+        gap: "size/padding/2xs",
+        partPadding: "size/padding/lg",
+        selectedBg: "color/bg/action/secondary/default"
       },
       tabs: {
         text: { Default: "color/text/subtle", Hover: "color/text/default", Focus: "color/text/subtle", Selected: "color/text/selected/default" },
         focusBorder: "color/border/focus",
         border: "color/border/default",
-        segmented: { bg: "color/elevation/surface/overlay/deep", radius: "size/border-radius/full", padding: "size/padding/2xs", gap: "size/padding/2xs", tabPadding: "size/padding/lg", selectedBg: "color/bg/action/secondary/default" },
-        underline: { radius: "size/border-radius/sm", tabPadding: "size/padding/md", selectedBorder: "color/border/selected" }
+        radius: "size/border-radius/sm",
+        partPadding: "size/padding/md",
+        selectedBorder: "color/border/selected"
       },
       card: {
         bg: "color/bg/container",
@@ -1615,7 +1615,8 @@
           Hover: { bg: "color/bg/action/ghost/hover", text: "color/text/default", description: "color/text/subtle", icon: "color/icon/default", chevron: "color/icon/subtle" },
           Selected: { bg: "color/bg/selected/softer", avatar: "color/bg/selected/soft", text: "color/text/selected/strong", description: "color/text/selected/strong", icon: "color/icon/brand/strong", chevron: "color/icon/brand/strong" },
           Focus: { border: "color/border/focus", text: "color/text/default", description: "color/text/subtle", icon: "color/icon/default", chevron: "color/icon/subtle" },
-          Disabled: { text: "color/text/disabled", description: "color/text/disabled", icon: "color/icon/disabled", chevron: "color/icon/disabled" }
+          Disabled: { text: "color/text/disabled", description: "color/text/disabled", icon: "color/icon/disabled", chevron: "color/icon/disabled" },
+          Danger: { text: "color/text/danger/default", description: "color/text/subtle", icon: "color/icon/danger", chevron: "color/icon/danger" }
         }
       }
     },
@@ -5067,8 +5068,10 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
       return typeof value === "string" && Object.keys(options[key].values).includes(value) ? value : options[key].default;
     };
     const all = componentNames(spec);
-    const components = Array.isArray(raw == null ? void 0 : raw.components) ? all.filter((n) => raw.components.includes(n)) : all;
-    return { components, effects: pick("effects"), strokes: pick("strokes"), size: pick("size"), tabs: pick("tabs"), platform: pick("platform") };
+    const older = raw == null ? void 0 : raw.tabs;
+    const saved = Array.isArray(raw == null ? void 0 : raw.components) && older !== void 0 && older !== "underline" ? raw.components.map((n) => n === "Tabs" ? "Segmented control" : n) : raw == null ? void 0 : raw.components;
+    const components = Array.isArray(saved) ? all.filter((n) => saved.includes(n)) : all;
+    return { components, effects: pick("effects"), strokes: pick("strokes"), size: pick("size"), platform: pick("platform") };
   }
   function buildComponents(spec, choices, source) {
     const c = spec.components;
@@ -5313,25 +5316,8 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
         }
       };
     });
-    const menuItems = () => Object.entries(c.menu.states).map(([State, s]) => ({
-      props: { State },
-      root: {
-        kind: "frame",
-        name: "",
-        dir: "HORIZONTAL",
-        width: lay.menuWidth,
-        minHeight: lay.menuItemHeight,
-        bg: s.bg,
-        border: s.border,
-        borderWidth: s.border && strong,
-        radius: c.menu.itemRadius,
-        padH: c.menu.itemPadding,
-        gap: c.menu.itemGap,
-        children: [words("Label", "Menu item", s.text, "body", { fill: true }), ...s.icon ? [{ kind: "icon", name: "Check", icon: "check", size: lay.icon, color: s.icon }] : []]
-      }
-    }));
-    const item = (n, State, text2) => ({ kind: "use", name: `Item ${n}`, set: "Menu item", variant: { State }, texts: { Label: text2 }, fill: true });
-    const menu = (danger) => [{
+    const row2 = (n, State, Title, Trailing = "None") => ({ kind: "use", name: `Item ${n}`, set: "List item", variant: { State, Trailing }, texts: { Title }, off: ["Show icon", "Show description"], fill: true });
+    const menu = () => [{
       props: {},
       root: {
         kind: "frame",
@@ -5345,21 +5331,19 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
         radius: c.menu.radius,
         padV: c.menu.padding,
         padH: c.menu.padding,
-        gap: c.menu.padding,
         effect: effect("menu"),
-        children: [
-          item(1, "Selected", "Selected"),
-          item(2, "Default", "Menu item"),
-          item(3, "Default", "Menu item"),
-          ...danger ? [{ kind: "frame", name: "Divider", dir: "HORIZONTAL", width: "fill", height: 1, border: c.menu.border, borderWidth: stroke, bottomOnly: true, children: [] }, item(4, "Danger", "Delete")] : []
-        ]
+        children: [{ kind: "frame", name: "Items", slotFor: "List item", dir: "VERTICAL", cross: "MIN", width: "fill", gap: c.menu.padding, children: [
+          row2(1, "Selected", "Selected", "Check"),
+          row2(2, "Default", "Menu item"),
+          row2(3, "Default", "Menu item"),
+          ...variables.has(c.listItem.states.Danger.text) ? [{ kind: "frame", name: "Divider", dir: "HORIZONTAL", width: "fill", height: 1, border: c.menu.border, borderWidth: stroke, bottomOnly: true, children: [] }, row2(4, "Danger", "Delete")] : []
+        ] }]
       }
     }];
-    const segmented = choices.tabs === "segmented";
-    const tab = () => ["Default", "Hover", "Focus", "Selected"].map((State) => {
-      const t = c.tabs, look = segmented ? t.segmented : t.underline;
+    const parts = (name) => ["Default", "Hover", "Focus", "Selected"].map((State) => {
+      const segmented = name === "Segment", look = segmented ? c.segmentedControl : c.tabs;
       const selected = State === "Selected";
-      const border = State === "Focus" ? t.focusBorder : selected ? segmented ? t.border : look.selectedBorder : void 0;
+      const border = State === "Focus" ? look.focusBorder : selected ? segmented ? look.border : look.selectedBorder : void 0;
       return {
         props: { State },
         root: {
@@ -5368,30 +5352,30 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
           dir: "HORIZONTAL",
           main: "CENTER",
           minHeight: lay.tabHeight,
-          padH: look.tabPadding,
+          padH: look.partPadding,
           bg: selected && segmented ? look.selectedBg : void 0,
           border,
           borderWidth: border && (selected && segmented ? stroke : strong),
           bottomOnly: selected && !segmented,
           radius: selected && !segmented ? void 0 : look.radius,
           effect: selected && segmented ? effect("lifted") : void 0,
-          children: [words("Label", "Tab", t.text[State], "tab")]
+          children: [words("Label", name, look.text[State], "tab")]
         }
       };
     });
-    const tabs = () => {
-      const t = c.tabs, s = t.segmented;
+    const bar = (part) => {
+      const segmented = part === "Segment", s = c.segmentedControl;
       return [{
         props: {},
         root: __spreadProps(__spreadValues({
           kind: "frame",
           name: "",
           dir: "HORIZONTAL",
-          border: t.border,
+          border: segmented ? s.border : c.tabs.border,
           borderWidth: stroke,
           bottomOnly: !segmented
         }, segmented ? { bg: s.bg, radius: s.radius, padV: s.padding, padH: s.padding, gap: s.gap, effect: effect("sunken") } : {}), {
-          children: [1, 2, 3].map((n) => ({ kind: "use", name: `Tab ${n}`, set: "Tab", variant: { State: n === 1 ? "Selected" : "Default" }, texts: { Label: `Tab ${n}` } }))
+          children: [1, 2, 3].map((n) => ({ kind: "use", name: `${part} ${n}`, set: part, variant: { State: n === 1 ? "Selected" : "Default" }, texts: { Label: `${part} ${n}` } }))
         })
       }];
     };
@@ -5489,11 +5473,12 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
         }
       };
     }));
-    const listItems = () => Object.entries(c.listItem.states).flatMap(([State, s]) => ["None", "Chevron", "Switch", "Tag"].map((Trailing) => {
+    const listItems = () => Object.entries(c.listItem.states).flatMap(([State, s]) => ["None", "Chevron", "Check", "Switch", "Tag"].map((Trailing) => {
       const i = c.listItem;
       const trailing = {
         None: [],
         Chevron: [{ kind: "icon", name: "Chevron", icon: "chevron-right", size: lay.icon, color: s.chevron }],
+        Check: [{ kind: "icon", name: "Check", icon: "check", size: lay.icon, color: s.icon }],
         Switch: [{ kind: "use", name: "Switch", set: "Switch", variant: { Selected: "On", State: State === "Disabled" ? "Disabled" : "Default" }, texts: {}, off: ["Show label"] }],
         Tag: [{ kind: "use", name: "Tag", set: "Tag", variant: { Type: "Neutral" }, texts: {} }]
       };
@@ -5542,20 +5527,20 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
       Switch: () => add("Switch", "Turns a setting on or off right away.", controls("Switch"), { "Show label": true }),
       Message: () => add("Message", "Tells people about a result or a problem.", messages(), { "Show close": true }),
       Tag: () => add("Tag", "A short label for a status or a category.", tags()),
-      Menu: () => {
-        add("Menu item", "One line of a menu.", menuItems());
-        const made = plan.sets.find((s) => s.name === "Menu item");
-        if (made) add("Menu", "A list of actions or choices.", menu(made.variants.some((v) => v.props.State === "Danger")));
+      "Segmented control": () => {
+        add("Segment", "One option of a segmented control.", parts("Segment"));
+        if (plan.sets.some((s) => s.name === "Segment")) add("Segmented control", "Picks one of a few options, and applies it right away.", bar("Segment"));
       },
       Tabs: () => {
-        add("Tab", "One tab of a tab bar.", tab());
-        if (plan.sets.some((s) => s.name === "Tab")) add("Tabs", "Switches between views.", tabs());
+        add("Tab", "One tab of a tab bar.", parts("Tab"));
+        if (plan.sets.some((s) => s.name === "Tab")) add("Tabs", "Switches between views.", bar("Tab"));
       },
       Card: () => add("Card", "Groups related content on a raised surface.", card()),
       Dialog: () => add("Dialog", "Asks for a decision before going on. Put color/elevation/surface/scrim behind it.", dialogs(), { "Show close": true, "Show body": true, "Show cancel": true }),
       Tooltip: () => add("Tooltip", "Explains a control on hover or focus. Position is where the tooltip is; the arrow points at the control.", tooltips()),
       Avatar: () => add("Avatar", "Stands for a person or a team.", avatars()),
-      "List item": () => add("List item", "One row of a list, such as a setting or a person.", listItems(), { "Show icon": true, "Show avatar": false, "Show description": true })
+      "List item": () => add("List item", "One row of a list, such as a setting or a person.", listItems(), { "Show icon": true, "Show avatar": false, "Show description": true }),
+      Menu: () => add("Menu", "A list of actions or choices. Its rows are list items, in a slot.", menu())
     };
     for (const name of componentNames(spec)) if (choices.components.includes(name)) make[name]();
     const layers = plan.sets.flatMap((s) => s.variants.flatMap((v) => allLayers(v.root)));
@@ -5658,6 +5643,7 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     if (plan.sets.length === 0) return { pages: [], created: 0, updated: 0, skipped: [], problems };
     const ctx = { vars, styles, effects: /* @__PURE__ */ new Map(), icons: /* @__PURE__ */ new Map(), swaps: /* @__PURE__ */ new Map(), made: /* @__PURE__ */ new Map() };
     await findMade(ctx);
+    const renamed = choices.components.some((c) => c === "Segmented control" || c === "Tabs") && renameSegmented(ctx, plan);
     const theirs = await findTheirs();
     const skip = alreadyThere(spec, plan.sets.map((s) => s.name).filter((n) => !ctx.made.has(n)), theirs.keys());
     const skipped = [...skip].filter(([name]) => componentNames(spec).includes(name)).map(([name, own]) => `${name} was skipped: your file already has "${own}" on the page "${theirs.get(own)}".`);
@@ -5666,6 +5652,7 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     const layers = (l) => l.kind === "frame" ? [l, ...l.children.flatMap(layers)] : [l];
     const used = new Set(plan.sets.flatMap((s) => s.variants.flatMap((v) => layers(v.root))).flatMap((l) => l.kind === "text" ? [l.style] : []));
     await loadStyleFonts(used, styles, all, theme, problems);
+    if (renamed) relabelSegments(ctx);
     const needed = /* @__PURE__ */ new Set(), home = /* @__PURE__ */ new Map();
     for (const { name } of plan.sets) {
       const page = pageAround(ctx.made.get(name));
@@ -5733,6 +5720,46 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
       for (const n of page.findAllWithCriteria({ types: ["COMPONENT", "COMPONENT_SET"] })) {
         const tag = getTag(n, SET_TAG);
         if (tag && !ctx.made.has(tag)) ctx.made.set(tag, n);
+      }
+    }
+  }
+  function renameSegmented(ctx, plan) {
+    var _a;
+    const bar = ctx.made.get("Tabs"), part = ctx.made.get("Tab");
+    if (!bar || !Array.isArray(bar.fills) || bar.fills.length === 0 || ctx.made.has("Segmented control")) return false;
+    const pageName = (name) => plan.pages.find((p) => p.components.includes(name)).name;
+    const page = pageAround(bar);
+    for (const [node, before, now] of [[part, "Tab", "Segment"], [bar, "Tabs", "Segmented control"]]) {
+      if (!node) continue;
+      ctx.made.delete(before);
+      ctx.made.set(now, node);
+      setTag(node, SET_TAG, now);
+      if (node.name === before) node.name = figmaName(now);
+      const about = { Segment: "One option of a segmented control.", "Segmented control": "Picks one of a few options, and applies it right away." }[now];
+      if (["One tab of a tab bar.", "Switches between views."].includes(node.description)) node.description = about;
+    }
+    if (bar.type === "COMPONENT") for (const n of bar.children) {
+      const number = (_a = /^Tab (\d+)$/.exec(getTag(n, LAYER_TAG))) == null ? void 0 : _a[1];
+      if (!number) continue;
+      if (n.name === `Tab ${number}`) n.name = `Segment ${number}`;
+      setTag(n, LAYER_TAG, `Segment ${number}`);
+    }
+    if (page && getTag(page, PAGE_TAG4) === pageName("Tabs")) {
+      if (page.name === pageName("Tabs")) page.name = pageName("Segmented control");
+      setTag(page, PAGE_TAG4, pageName("Segmented control"));
+    }
+    return true;
+  }
+  function relabelSegments(ctx) {
+    var _a, _b;
+    const bar = ctx.made.get("Segmented control"), part = ctx.made.get("Segment");
+    for (const [key, d] of Object.entries((_a = part == null ? void 0 : part.componentPropertyDefinitions) != null ? _a : {})) if (d.type === "TEXT" && d.defaultValue === "Tab") part.editComponentProperty(key, { defaultValue: "Segment" });
+    if ((bar == null ? void 0 : bar.type) === "COMPONENT") {
+      for (const n of bar.children) if (n.type === "INSTANCE") {
+        for (const [key, p] of Object.entries(n.componentProperties)) {
+          const number = p.type === "TEXT" ? (_b = /^Tab (\d+)$/.exec(String(p.value))) == null ? void 0 : _b[1] : void 0;
+          if (number) n.setProperties({ [key]: `Segment ${number}` });
+        }
       }
     }
   }
@@ -5851,6 +5878,7 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     const old = ctx.made.get(def.name);
     const fresh = [];
     let y = 0;
+    await checkSlots(old, def, ctx);
     if ((old == null ? void 0 : old.type) === "COMPONENT_SET" && (def.added || def.retired)) await updateVariants(old, def, problems);
     const extra = old ? extraProps(old, def.variants[0].props) : {};
     for (const [k, v] of Object.entries((_a = def.retired) != null ? _a : {})) if (k in extra) extra[k] = v;
@@ -5992,6 +6020,31 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
   function sameVariant(name, props) {
     return name.split(", ").sort().join() === variantName(props).split(", ").sort().join();
   }
+  function inOwnComponent(n) {
+    if (n.id.startsWith("I")) return false;
+    for (let p = n.parent; p; p = p.parent) {
+      if (p.type === "INSTANCE") return false;
+      if (p.type === "PAGE") return false;
+      if (getTag(p, SET_TAG)) return true;
+    }
+    return true;
+  }
+  var isSlot = (n) => (n == null ? void 0 : n.type) === "SLOT";
+  async function checkSlots(old, def, ctx) {
+    for (const slot of def.variants[0].root.children) {
+      if (slot.kind !== "frame" || !slot.slotFor) continue;
+      if ((old == null ? void 0 : old.type) === "COMPONENT" && old.children.some((n) => isSlot(n) && getTag(n, LAYER_TAG) === slot.name)) continue;
+      for (const l of slot.children) {
+        const main = l.kind === "use" ? ctx.made.get(l.set) : void 0;
+        if (l.kind !== "use" || (main == null ? void 0 : main.type) !== "COMPONENT_SET") continue;
+        const wanted = __spreadValues(__spreadValues({}, l.variant), extraProps(main, l.variant));
+        if (!main.children.some((c) => sameVariant(c.name, wanted))) throw new Error(`the ${l.set} component in this file is from an earlier version. Choose ${l.set} too, then generate again.`);
+      }
+      if ((old == null ? void 0 : old.type) === "COMPONENT" && (!(await old.getInstancesAsync()).every(inOwnComponent) || await isPublished(old))) {
+        throw new Error("it is used in a design or published, and its new rows would replace the text typed there. It stays as it is. To get the new one, delete those copies and unpublish it, then generate again.");
+      }
+    }
+  }
   async function orderProperties(owner, def) {
     var _a;
     const nameOf = (key) => key.split("#")[0];
@@ -6006,11 +6059,6 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     })) return;
     const variants = owner.children.filter((c) => c.type === "COMPONENT");
     const instances = (await Promise.all(variants.map((v) => v.getInstancesAsync()))).flat();
-    const inOwnComponent = (n) => {
-      if (n.id.startsWith("I")) return false;
-      for (let p = n.parent; p; p = p.parent) if (getTag(p, SET_TAG)) return true;
-      return false;
-    };
     if (!instances.every(inOwnComponent) || await isPublished(owner)) return;
     const keysNow = new Set(defs.map(([k]) => k));
     const typed = instances.map((node) => ({ node, values: Object.entries(node.componentProperties).filter(([k]) => keysNow.has(k)).map(([k, p]) => [k, p.value]) }));
@@ -6070,7 +6118,7 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     }
     set.resizeWithoutConstraints(right - GAP3 + PAD, bottom - GAP3 + PAD);
   }
-  async function drawFrame(node, f, ctx, links) {
+  async function drawFrame(node, f, ctx, links, keepContent = false) {
     var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k;
     node.layoutMode = f.dir;
     node.clipsContent = clipsContent(f);
@@ -6091,17 +6139,7 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     bind(node, ["itemSpacing"], ctx, f.gap);
     await node.setEffectStyleIdAsync(f.effect ? ctx.effects.get(f.effect).id : "");
     if (!f.effect) node.effects = [];
-    const wanted = new Set(f.children.map((c) => c.name));
-    for (const c of f.children) if (c.kind === "frame") regroup(node, c, wanted);
-    for (const old of [...node.children]) if (getTag(old, LAYER_TAG) && !wanted.has(getTag(old, LAYER_TAG))) old.remove();
-    let index = 0;
-    for (const child of f.children) {
-      const old = node.children.find((n) => getTag(n, LAYER_TAG) === child.name);
-      const made = await drawLayer(node, child, old, ctx, links);
-      if (!made) continue;
-      if (node.children[index] !== made) node.insertChild(Math.min(index, node.children.length - 1), made);
-      index++;
-    }
+    if (!keepContent) await drawContent(node, f, ctx, links);
     node.minHeight = (_k = f.minHeight) != null ? _k : null;
     const fixedW = typeof f.width === "number", fixedH = typeof f.height === "number";
     if (fixedW || fixedH) node.resize(fixedW ? f.width : node.width, fixedH ? f.height : node.height);
@@ -6111,6 +6149,19 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     const arrow = f.children.find((c) => c.kind === "arrow");
     if ((arrow == null ? void 0 : arrow.kind) === "arrow") placeArrow(node.children.find((n) => getTag(n, LAYER_TAG) === arrow.name), node, arrow);
     if ((ring == null ? void 0 : ring.kind) === "ring") placeRing(node.children.find((n) => getTag(n, LAYER_TAG) === ring.name), node, ctx.vars.get(ring.gap));
+  }
+  async function drawContent(node, f, ctx, links) {
+    const wanted = new Set(f.children.map((c) => c.name));
+    for (const c of f.children) if (c.kind === "frame" && !c.slotFor) regroup(node, c, wanted);
+    for (const old of [...node.children]) if (getTag(old, LAYER_TAG) && !wanted.has(getTag(old, LAYER_TAG))) old.remove();
+    let index = 0;
+    for (const child of f.children) {
+      const old = node.children.find((n) => getTag(n, LAYER_TAG) === child.name);
+      const made = await drawLayer(node, child, old, ctx, links);
+      if (!made) continue;
+      if (node.children[index] !== made) node.insertChild(Math.min(index, node.children.length - 1), made);
+      index++;
+    }
   }
   function regroup(node, group, wanted) {
     if (node.children.some((n) => getTag(n, LAYER_TAG) === group.name)) return;
@@ -6134,6 +6185,19 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
       setTag(n, LAYER_TAG, l.name);
       return n;
     };
+    if (l.kind === "frame" && l.slotFor) {
+      const isNew = !isSlot(old);
+      const owner = parent;
+      const before = new Set(Object.keys(owner.componentPropertyDefinitions));
+      const node2 = isNew ? tag(owner.createSlot()) : old;
+      await drawFrame(node2, l, ctx, links, !isNew);
+      if (isNew) {
+        const key = Object.keys(owner.componentPropertyDefinitions).find((k) => !before.has(k));
+        const main2 = ctx.made.get(l.slotFor);
+        owner.editComponentProperty(key, { name: l.name, preferredValues: [{ type: main2.type, key: main2.key }], slotSettings: { stretchChildOnInsert: true } });
+      }
+      return node2;
+    }
     if (l.kind === "frame") {
       const node2 = (old == null ? void 0 : old.type) === "FRAME" ? old : tag(figma.createFrame());
       if (node2.parent !== parent) parent.appendChild(node2);

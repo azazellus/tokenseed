@@ -2013,15 +2013,16 @@ assert.ok(checksOf({ numberOfThemes: 1, themes: [{ ...themeA, custom: { action: 
     assert.deepEqual(skip("Button"), ["Button"]); // and Icon button is still made
     assert.deepEqual(skip("IconButton", "InputField", "radio"), ["Icon button", "Input field", "Radio button"]);
     assert.deepEqual(skip("Tab"), ["Tab", "Tabs"]); // a part and its component go together
+    assert.deepEqual(skip("SegmentedControl"), ["Segment", "Segmented control"]);
     assert.deepEqual(skip("TabFolder", "CheckboxItem", "Card title"), []); // only the whole name counts
   }
   const set = (r: ReturnType<typeof make>, name: string) => r.made.sets.find((s) => s.name === name)!;
   // Every combination of options and platforms makes every component, with nothing missing.
   for (const platform of ["android", "ios", "web"]) for (const effects of ["on", "off"]) for (const strokes of ["thin", "regular"])
-    for (const size of ["compact", "comfortable"]) for (const tabs of ["segmented", "underline"]) {
-      const r = make({ platform, effects, strokes, size, tabs });
+    for (const size of ["compact", "comfortable"]) {
+      const r = make({ platform, effects, strokes, size });
       assert.deepEqual(r.made.problems, []);
-      assert.deepEqual(r.made.sets.map((s) => s.name).filter((n) => !["Menu item", "Tab"].includes(n)), componentNames(spec));
+      assert.deepEqual(r.made.sets.map((s) => s.name).filter((n) => !["Segment", "Tab"].includes(n)), componentNames(spec));
       const effectNames = new Set(r.made.effectStyles.map((e) => e.name));
       assert.equal(effectNames.size, effects === "on" ? 4 : 0);
       for (const s of r.made.sets) {
@@ -2107,7 +2108,7 @@ assert.ok(checksOf({ numberOfThemes: 1, themes: [{ ...themeA, custom: { action: 
   assert.deepEqual(["Button", "Icon button", "Menu item", "Icon/chevron-down"].map(figmaName), ["Button", "IconButton", "MenuItem", "Icon/ChevronDown"]);
   assert.equal(new Set(all.made.sets.map((s) => figmaName(s.name))).size, all.made.sets.length);
   // Every control that can be focused shows it.
-  for (const name of ["Button", "Icon button", "Input field", "Text area", "Select", "Checkbox", "Radio button", "Switch", "Menu item", "Tab", "List item"]) {
+  for (const name of ["Button", "Icon button", "Input field", "Text area", "Select", "Checkbox", "Radio button", "Switch", "Segment", "Tab", "List item"]) {
     const focus = set(all, name).variants.filter((v) => v.props.State === "Focus" && v.props.Error !== "On");
     assert.ok(focus.length > 0 && focus.every((v) => layerVariables(v.root).includes("color/border/focus")), name);
   }
@@ -2127,7 +2128,7 @@ assert.ok(checksOf({ numberOfThemes: 1, themes: [{ ...themeA, custom: { action: 
   // Each message type has its own icon.
   assert.deepEqual(set(all, "Message").variants.map((v) => (v.root.children[0] as { icon: string }).icon), ["success", "warning", "danger", "info"]);
   // Dialog, Tooltip, Avatar and List item.
-  assert.deepEqual(["Dialog", "Tooltip", "Avatar", "List item"].map((n) => set(all, n).variants.length), [2, 5, 6, 20]);
+  assert.deepEqual(["Dialog", "Tooltip", "Avatar", "List item"].map((n) => set(all, n).variants.length), [2, 5, 6, 30]);
   // A component used inside another one is made before it, and has the variant and the properties that are asked for.
   for (const [i, s] of all.made.sets.entries()) for (const l of s.variants.flatMap((v) => allLayers(v.root))) if (l.kind === "use") {
     const at = all.made.sets.findIndex((x) => x.name === l.set), used = all.made.sets[at];
@@ -2155,12 +2156,20 @@ assert.ok(checksOf({ numberOfThemes: 1, themes: [{ ...themeA, custom: { action: 
   assert.deepEqual(propertyOrder(set(all, "Button")), ["Show left icon", "Left icon", "Label", "Show right icon", "Right icon"]);
   assert.deepEqual(propertyOrder(set(all, "Dialog")), ["Title", "Show close", "Show body", "Body", "Show cancel"]);
   for (const name of ["Input field", "Text area", "Select"]) assert.deepEqual(propertyOrder(set(all, name)), ["Show label", "Label", "Value", "Show helper", "Helper"], name);
+  // The menu's rows are list items in a slot, with a check on the selected one. Without List item there is no menu.
+  const slot = (r: ReturnType<typeof make>) => set(r, "Menu").variants[0].root.children[0] as Extract<ReturnType<typeof allLayers>[number], { kind: "frame" }>;
+  const rows = (r: ReturnType<typeof make>) => slot(r).children.map((l) => l.name);
+  assert.deepEqual([slot(all).name, slot(all).slotFor, rows(all)], ["Items", "List item", ["Item 1", "Item 2", "Item 3", "Divider", "Item 4"]]);
+  assert.deepEqual(slot(all).children.flatMap((l) => (l.kind === "use" ? [variantName(l.variant)] : [])),
+    ["State=Selected, Trailing=Check", "State=Default, Trailing=None", "State=Default, Trailing=None", "State=Danger, Trailing=None"]);
+  assert.deepEqual([set(all, "Menu").variants[0].root.radius, set(all, "List item").variants[0].root.radius], ["size/border-radius/lg", "size/border-radius/md"]);
+  assert.deepEqual(withWhatIsThere(set(all, "Menu"), () => false).missing, ["List item"]);
   // The tooltip's arrow is on the side opposite to its position.
   assert.deepEqual(set(all, "Tooltip").variants.map((v) => v.root.children.flatMap((l) => (l.kind === "arrow" ? [l.side] : [])).join()), ["", "bottom", "top", "right", "left"]);
   // With nothing else in the file, a list item has no Switch and no Tag, and a dialog has no row of buttons.
   {
     const alone = withWhatIsThere(set(all, "List item"), () => false);
-    assert.deepEqual([alone.set.variants.length, alone.missing], [10, ["Switch", "Tag"]]);
+    assert.deepEqual([alone.set.variants.length, alone.missing], [18, ["Switch", "Tag"]]);
     const names = (has: boolean) => withWhatIsThere(set(all, "Dialog"), () => has).set.variants[0].root.children.map((l) => l.name);
     assert.deepEqual([names(false), names(true)], [["Content"], ["Content", "Actions"]]);
     assert.deepEqual(withWhatIsThere(set(all, "List item"), () => true), { set: set(all, "List item"), missing: [] });
@@ -2170,15 +2179,22 @@ assert.ok(checksOf({ numberOfThemes: 1, themes: [{ ...themeA, custom: { action: 
   assert.equal(set(noDanger, "Message").variants.length, 3);
   assert.ok(set(noDanger, "Button").variants.every((v) => v.props.Style === "Brand"));
   assert.deepEqual(set(noDanger, "Dialog").variants.map((v) => v.props.Type), ["Default"]);
-  assert.ok(!set(noDanger, "Menu").variants[0].root.children.some((l) => l.name === "Divider"));
+  assert.deepEqual([rows(noDanger), set(noDanger, "List item").variants.length], [["Item 1", "Item 2", "Item 3"], 25]);
   // Without the chosen platform's text styles nothing is made, and the user is told.
   const noWeb = make({}, undefined, (n) => !n.startsWith("web/"));
   assert.equal(noWeb.made.sets.length, 0);
   assert.match(noWeb.made.problems[0], /Web text styles are not all in the file/);
   // Only what was chosen, with the parts it needs. Unknown saved values become the defaults.
-  assert.deepEqual(make({ components: ["Menu", "Nope"] }).made.sets.map((s) => s.name), ["Menu item", "Menu"]);
-  assert.equal(readChoices(spec, { size: "huge", tabs: "toString" }).size, "compact");
-  assert.equal(readChoices(spec, { size: "huge", tabs: "toString" }).tabs, "segmented");
+  assert.deepEqual(make({ components: ["Menu", "Nope"] }).made.sets.map((s) => s.name), ["Menu"]);
+  assert.equal(readChoices(spec, { size: "huge" }).size, "compact");
+  // Choices saved when Tabs had a look: the segmented one is Segmented control now.
+  const olderChoices = (tabs: string) => readChoices(spec, { components: ["Tabs", "Card"], tabs } as object).components;
+  assert.deepEqual([olderChoices("segmented"), olderChoices("underline"), readChoices(spec, { components: ["Tabs"] }).components], [["Segmented control", "Card"], ["Tabs", "Card"], ["Tabs"]]);
+  // The selected segment is a raised pill in a sunken bar. The selected tab is only underlined.
+  const picked = (name: string) => set(all, name).variants.find((v) => v.props.State === "Selected")!.root;
+  assert.deepEqual([picked("Segment").effect, !!picked("Segment").bg, !!picked("Segment").bottomOnly], ["shadow/convex+drop", true, false]);
+  assert.deepEqual([picked("Tab").effect, picked("Tab").bg, picked("Tab").bottomOnly], [undefined, undefined, true]);
+  assert.deepEqual([set(all, "Segmented control").variants[0].root.effect, set(all, "Tabs").variants[0].root.bg], ["shadow/concave", undefined]);
   assert.deepEqual(readChoices(spec, { components: [] }).components, []);
 }
 

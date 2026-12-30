@@ -54,6 +54,7 @@ export async function writeComponents(spec: Spec, choices: ComponentChoices): Pr
 
   const ctx: Ctx = { vars, styles, effects: new Map(), icons: new Map(), swaps: new Map(), made: new Map() };
   await findMade(ctx);
+  const renamed = choices.components.some((c) => c === "Segmented control" || c === "Tabs") && renameSegmented(ctx, plan);
   // No double components: one the user made already is left alone, and the plugin makes none.
   const theirs = await findTheirs();
   const skip = alreadyThere(spec, plan.sets.map((s) => s.name).filter((n) => !ctx.made.has(n)), theirs.keys());
@@ -65,6 +66,8 @@ export async function writeComponents(spec: Spec, choices: ComponentChoices): Pr
   const layers = (l: Layer): Layer[] => (l.kind === "frame" ? [l, ...l.children.flatMap(layers)] : [l]);
   const used = new Set(plan.sets.flatMap((s) => s.variants.flatMap((v) => layers(v.root))).flatMap((l) => (l.kind === "text" ? [l.style] : [])));
   await loadStyleFonts(used, styles, all, theme, problems);
+
+  if (renamed) relabelSegments(ctx);
 
   // Only the pages this run needs, in the order of the spec.
   // A component that is already in the file keeps the page it is on.
@@ -99,7 +102,7 @@ export async function writeComponents(spec: Spec, choices: ComponentChoices): Pr
       for (const name of now.missing) problems.push(`${set.name} has no variants with a ${name}, because the plugin has not made ${name} in this file. Choose both, then generate again.`);
       await writeSet(page, now.set, ctx, problems);
       pages.add(page.name);
-      // A part made for another component, such as Menu item, is not counted: the user did not choose it.
+      // A part made for another component, such as Tab, is not counted: the user did not choose it.
       if (componentNames(spec).includes(set.name)) { if (existing) updated++; else created++; }
     } catch (e) {
       problems.push(`${set.name} was not finished: ${e instanceof Error ? e.message : String(e)}`);
@@ -129,6 +132,47 @@ async function findMade(ctx: Ctx): Promise<void> {
     for (const n of page.findAllWithCriteria({ types: ["COMPONENT", "COMPONENT_SET"] })) {
       const tag = getTag(n, SET_TAG);
       if (tag && !ctx.made.has(tag)) ctx.made.set(tag, n);
+    }
+  }
+}
+
+// Tabs had two looks in an earlier version, and the segmented one is a Segmented control now. It is renamed in place, with
+// its part and its page, so the instances in the file stay linked. The segmented bar has a background; the underlined one has none.
+function renameSegmented(ctx: Ctx, plan: { pages: { name: string; components: string[] }[]; sets: ComponentSet[] }): boolean {
+  const bar = ctx.made.get("Tabs"), part = ctx.made.get("Tab");
+  if (!bar || !Array.isArray(bar.fills) || bar.fills.length === 0 || ctx.made.has("Segmented control")) return false;
+  const pageName = (name: string): string => plan.pages.find((p) => p.components.includes(name))!.name;
+  const page = pageAround(bar);
+  for (const [node, before, now] of [[part, "Tab", "Segment"], [bar, "Tabs", "Segmented control"]] as [Main | undefined, string, string][]) {
+    if (!node) continue;
+    ctx.made.delete(before);
+    ctx.made.set(now, node);
+    setTag(node, SET_TAG, now);
+    if (node.name === before) node.name = figmaName(now); // a name given by the user stays
+    const about = { Segment: "One option of a segmented control.", "Segmented control": "Picks one of a few options, and applies it right away." }[now]!;
+    if (["One tab of a tab bar.", "Switches between views."].includes(node.description)) node.description = about;
+  }
+  if (bar.type === "COMPONENT") for (const n of bar.children) {
+    const number = /^Tab (\d+)$/.exec(getTag(n, LAYER_TAG))?.[1];
+    if (!number) continue;
+    if (n.name === `Tab ${number}`) n.name = `Segment ${number}`;
+    setTag(n, LAYER_TAG, `Segment ${number}`);
+  }
+  if (page && getTag(page, PAGE_TAG) === pageName("Tabs")) {
+    if (page.name === pageName("Tabs")) page.name = pageName("Segmented control");
+    setTag(page, PAGE_TAG, pageName("Segmented control"));
+  }
+  return true;
+}
+
+// The words the plugin wrote in them change too, once the fonts are loaded. Words typed by the user stay.
+function relabelSegments(ctx: Ctx): void {
+  const bar = ctx.made.get("Segmented control"), part = ctx.made.get("Segment");
+  for (const [key, d] of Object.entries(part?.componentPropertyDefinitions ?? {})) if (d.type === "TEXT" && d.defaultValue === "Tab") part!.editComponentProperty(key, { defaultValue: "Segment" });
+  if (bar?.type === "COMPONENT") for (const n of bar.children) if (n.type === "INSTANCE") {
+    for (const [key, p] of Object.entries(n.componentProperties)) {
+      const number = p.type === "TEXT" ? /^Tab (\d+)$/.exec(String(p.value))?.[1] : undefined;
+      if (number) n.setProperties({ [key]: `Segment ${number}` });
     }
   }
 }
@@ -255,6 +299,7 @@ async function writeSet(page: PageNode, def: ComponentSet, ctx: Ctx, problems: s
   const old = ctx.made.get(def.name);
   const fresh: SceneNode[] = []; // what this run added, removed again if it fails
   let y = 0;
+  await checkSlots(old, def, ctx); // before anything changes
   if (old?.type === "COMPONENT_SET" && (def.added || def.retired)) await updateVariants(old, def, problems);
   const extra = old ? extraProps(old, def.variants[0].props) : {};
   for (const [k, v] of Object.entries(def.retired ?? {})) if (k in extra) extra[k] = v; // a size in use kept the property: the plugin's variants are the Medium ones
@@ -371,7 +416,7 @@ async function updateVariants(set: ComponentSetNode, def: ComponentSet, problems
 }
 
 // Whether the component is in a library that other files use. When Figma cannot tell, it counts as published.
-async function isPublished(set: ComponentSetNode): Promise<boolean> {
+async function isPublished(set: Main): Promise<boolean> {
   try { return (await set.getPublishStatusAsync()) !== "UNPUBLISHED"; } catch { return true; }
 }
 
@@ -406,6 +451,39 @@ function sameVariant(name: string, props: Record<string, string>): boolean {
   return name.split(", ").sort().join() === variantName(props).split(", ").sort().join();
 }
 
+// Whether an instance is part of one of the plugin's own components or already deleted, so it is not used in a design.
+function inOwnComponent(n: InstanceNode): boolean {
+  if (n.id.startsWith("I")) return false; // inside another instance
+  for (let p: BaseNode | null = n.parent; p; p = p.parent) {
+    if (p.type === "INSTANCE") return false; // in the slot of a copy: a copy also shows its component's tag
+    if (p.type === "PAGE") return false;
+    if (getTag(p, SET_TAG)) return true;
+  }
+  return true; // on no page: Figma still lists the rows of a deleted copy
+}
+
+const isSlot = (n: SceneNode | undefined): boolean => (n?.type as string | undefined) === "SLOT";
+
+// Before a slot is made and filled. An error here leaves the component as it is.
+// - The components that go in it must be in the file, in the variants it needs.
+// - A component from before it had a slot loses the rows it had. Text typed in a copy of it would be lost with them, so a
+//   component that is used in a design or published is not changed.
+async function checkSlots(old: Main | undefined, def: ComponentSet, ctx: Ctx): Promise<void> {
+  for (const slot of def.variants[0].root.children) {
+    if (slot.kind !== "frame" || !slot.slotFor) continue;
+    if (old?.type === "COMPONENT" && old.children.some((n) => isSlot(n) && getTag(n, LAYER_TAG) === slot.name)) continue;
+    for (const l of slot.children) {
+      const main = l.kind === "use" ? ctx.made.get(l.set) : undefined;
+      if (l.kind !== "use" || main?.type !== "COMPONENT_SET") continue;
+      const wanted = { ...l.variant, ...extraProps(main, l.variant) };
+      if (!main.children.some((c) => sameVariant(c.name, wanted))) throw new Error(`the ${l.set} component in this file is from an earlier version. Choose ${l.set} too, then generate again.`);
+    }
+    if (old?.type === "COMPONENT" && (!(await old.getInstancesAsync()).every(inOwnComponent) || (await isPublished(old)))) {
+      throw new Error("it is used in a design or published, and its new rows would replace the text typed there. It stays as it is. To get the new one, delete those copies and unpublish it, then generate again.");
+    }
+  }
+}
+
 // Puts the properties of a component made earlier in the right order. Figma cannot move a property, so they are removed and
 // made again with the same default values. An instance would lose what was typed in it, so this is done only when the
 // component is not published and is used nowhere but inside the plugin's own components, where the values are put back.
@@ -420,11 +498,6 @@ async function orderProperties(owner: ComponentSetNode, def: ComponentSet): Prom
 
   const variants = owner.children.filter((c): c is ComponentNode => c.type === "COMPONENT");
   const instances = (await Promise.all(variants.map((v) => v.getInstancesAsync()))).flat();
-  const inOwnComponent = (n: InstanceNode): boolean => {
-    if (n.id.startsWith("I")) return false; // inside another instance, so it is used in a design
-    for (let p: BaseNode | null = n.parent; p; p = p.parent) if (getTag(p, SET_TAG)) return true;
-    return false;
-  };
   if (!instances.every(inOwnComponent) || (await isPublished(owner))) return;
 
   // What the instances and the layers have now.
@@ -490,7 +563,8 @@ function arrange(set: ComponentSetNode, def: ComponentSet, nodes: ComponentNode[
 
 // ---------- Layers: a layer that is already there is updated, and only a missing one is made ----------
 
-async function drawFrame(node: FrameNode | ComponentNode, f: Frame, ctx: Ctx, links: Link[]): Promise<void> {
+// keepContent: the layers inside stay as they are.
+async function drawFrame(node: FrameNode | ComponentNode, f: Frame, ctx: Ctx, links: Link[], keepContent = false): Promise<void> {
   node.layoutMode = f.dir;
   node.clipsContent = clipsContent(f);
   node.primaryAxisAlignItems = f.main ?? "MIN";
@@ -511,18 +585,7 @@ async function drawFrame(node: FrameNode | ComponentNode, f: Frame, ctx: Ctx, li
   await node.setEffectStyleIdAsync(f.effect ? ctx.effects.get(f.effect)!.id : "");
   if (!f.effect) node.effects = [];
 
-  const wanted = new Set(f.children.map((c) => c.name));
-  for (const c of f.children) if (c.kind === "frame") regroup(node, c, wanted);
-  // Layers from an earlier run that this version does not have any more go. Layers added by the user stay.
-  for (const old of [...node.children]) if (getTag(old, LAYER_TAG) && !wanted.has(getTag(old, LAYER_TAG))) old.remove();
-  let index = 0;
-  for (const child of f.children) {
-    const old = node.children.find((n) => getTag(n, LAYER_TAG) === child.name);
-    const made = await drawLayer(node, child, old, ctx, links);
-    if (!made) continue;
-    if (node.children[index] !== made) node.insertChild(Math.min(index, node.children.length - 1), made);
-    index++;
-  }
+  if (!keepContent) await drawContent(node, f, ctx, links);
 
   // Sizes come last: they depend on the content. A minimum height keeps the size and still lets large text grow.
   node.minHeight = f.minHeight ?? null;
@@ -535,6 +598,21 @@ async function drawFrame(node: FrameNode | ComponentNode, f: Frame, ctx: Ctx, li
   const arrow = f.children.find((c) => c.kind === "arrow");
   if (arrow?.kind === "arrow") placeArrow(node.children.find((n) => getTag(n, LAYER_TAG) === arrow.name) as RectangleNode, node, arrow);
   if (ring?.kind === "ring") placeRing(node.children.find((n) => getTag(n, LAYER_TAG) === ring.name) as FrameNode, node, ctx.vars.get(ring.gap)!);
+}
+
+async function drawContent(node: FrameNode | ComponentNode, f: Frame, ctx: Ctx, links: Link[]): Promise<void> {
+  const wanted = new Set(f.children.map((c) => c.name));
+  for (const c of f.children) if (c.kind === "frame" && !c.slotFor) regroup(node, c, wanted);
+  // Layers from an earlier run that this version does not have any more go. Layers added by the user stay.
+  for (const old of [...node.children]) if (getTag(old, LAYER_TAG) && !wanted.has(getTag(old, LAYER_TAG))) old.remove();
+  let index = 0;
+  for (const child of f.children) {
+    const old = node.children.find((n) => getTag(n, LAYER_TAG) === child.name);
+    const made = await drawLayer(node, child, old, ctx, links);
+    if (!made) continue;
+    if (node.children[index] !== made) node.insertChild(Math.min(index, node.children.length - 1), made);
+    index++;
+  }
 }
 
 // A group that is new in this version, around layers that are already there. When the user has put the same layers in a
@@ -561,6 +639,21 @@ async function drawLayer(parent: FrameNode | ComponentNode, l: Layer, old: Scene
     setTag(n, LAYER_TAG, l.name);
     return n;
   };
+  if (l.kind === "frame" && l.slotFor) {
+    // A slot is filled once. After that its content belongs to the user, and only the slot itself is updated.
+    // Figma describes a slot as a frame with another type name, so it is drawn like one.
+    const isNew = !isSlot(old);
+    const owner = parent as ComponentNode;
+    const before = new Set(Object.keys(owner.componentPropertyDefinitions));
+    const node = (isNew ? tag(owner.createSlot() as unknown as FrameNode) : old) as FrameNode;
+    await drawFrame(node, l, ctx, links, !isNew);
+    if (isNew) {
+      const key = Object.keys(owner.componentPropertyDefinitions).find((k) => !before.has(k))!;
+      const main = ctx.made.get(l.slotFor)!;
+      owner.editComponentProperty(key, { name: l.name, preferredValues: [{ type: main.type, key: main.key }], slotSettings: { stretchChildOnInsert: true } });
+    }
+    return node;
+  }
   if (l.kind === "frame") {
     const node = old?.type === "FRAME" ? old : tag(figma.createFrame());
     if (node.parent !== parent) parent.appendChild(node);

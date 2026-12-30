@@ -9,7 +9,7 @@ import type { ShadowLayer } from "./showcase.ts";
 // What the user chose on the Components page of the window.
 export type ComponentChoices = {
   components: string[]; // names from tokens.json components.groups
-  effects: string; strokes: string; size: string; tabs: string; platform: string; // values from components.options
+  effects: string; strokes: string; size: string; platform: string; // values from components.options
 };
 
 // The size of a layer along one axis: a number of pixels, its content ("hug") or its parent ("fill").
@@ -25,6 +25,7 @@ export type Frame = {
   effect?: string; // the name of an effect style
   clip?: boolean; // what is larger than the frame is cut at its edge
   shownBy?: string; // the on/off property that shows it
+  slotFor?: string; // a slot, named like the frame: its content can be changed in every copy. The component suggested for it
   width?: Size; height?: Size; minHeight?: number; // default: hug
   main?: "MIN" | "CENTER" | "MAX"; cross?: "MIN" | "CENTER" | "MAX"; // default: MIN and CENTER
   children: Layer[];
@@ -90,13 +91,17 @@ export const figmaName = (name: string): string =>
 // Any saved or sent choices, made safe: unknown values become the defaults. With none, every component is chosen.
 export function readChoices(spec: Spec, raw: Partial<ComponentChoices> | null | undefined): ComponentChoices {
   const options = spec.components.options as Record<string, { values: Record<string, string>; default: string }>;
-  const pick = (key: "effects" | "strokes" | "size" | "tabs" | "platform"): string => {
+  const pick = (key: "effects" | "strokes" | "size" | "platform"): string => {
     const value = raw?.[key];
     return typeof value === "string" && Object.keys(options[key].values).includes(value) ? value : options[key].default;
   };
   const all = componentNames(spec);
-  const components = Array.isArray(raw?.components) ? all.filter((n) => raw.components!.includes(n)) : all;
-  return { components, effects: pick("effects"), strokes: pick("strokes"), size: pick("size"), tabs: pick("tabs"), platform: pick("platform") };
+  // Choices saved before Segmented control was a component of its own: Tabs had a look, and "segmented" was the default one.
+  const older = (raw as { tabs?: unknown } | null | undefined)?.tabs;
+  const saved = Array.isArray(raw?.components) && older !== undefined && older !== "underline"
+    ? raw.components.map((n) => (n === "Tabs" ? "Segmented control" : n)) : raw?.components;
+  const components = Array.isArray(saved) ? all.filter((n) => saved.includes(n)) : all;
+  return { components, effects: pick("effects"), strokes: pick("strokes"), size: pick("size"), platform: pick("platform") };
 }
 
 // source: the names of the file's Theme and Appearance variables, and of its text styles.
@@ -301,51 +306,45 @@ export function buildComponents(spec: Spec, choices: ComponentChoices, source: {
     };
   });
 
-  // ---------- Menu, tabs and card ----------
-  const menuItems = (): Variant[] => Object.entries(c.menu.states as Record<string, any>).map(([State, s]) => ({
-    props: { State },
-    root: {
-      kind: "frame", name: "", dir: "HORIZONTAL", width: lay.menuWidth, minHeight: lay.menuItemHeight, bg: s.bg,
-      border: s.border, borderWidth: s.border && strong, radius: c.menu.itemRadius, padH: c.menu.itemPadding, gap: c.menu.itemGap,
-      children: [words("Label", "Menu item", s.text, "body", { fill: true }), ...(s.icon ? [{ kind: "icon", name: "Check", icon: "check", size: lay.icon, color: s.icon } as Icon] : [])],
-    },
-  }));
-  const item = (n: number, State: string, text: string): Use => ({ kind: "use", name: `Item ${n}`, set: "Menu item", variant: { State }, texts: { Label: text }, fill: true });
-  const menu = (danger: boolean): Variant[] => [{
+  // ---------- Menu, segmented control, tabs and card ----------
+  // The rows are list items in a slot, so rows can be added, removed and moved in every copy of the menu.
+  const row = (n: number, State: string, Title: string, Trailing = "None"): Use =>
+    ({ kind: "use", name: `Item ${n}`, set: "List item", variant: { State, Trailing }, texts: { Title }, off: ["Show icon", "Show description"], fill: true });
+  const menu = (): Variant[] => [{
     props: {},
     root: {
       kind: "frame", name: "", dir: "VERTICAL", cross: "MIN", width: lay.menuWidth, bg: c.menu.bg, border: c.menu.border, borderWidth: stroke,
-      radius: c.menu.radius, padV: c.menu.padding, padH: c.menu.padding, gap: c.menu.padding, effect: effect("menu"),
-      children: [
-        item(1, "Selected", "Selected"), item(2, "Default", "Menu item"), item(3, "Default", "Menu item"),
-        ...(danger ? [{ kind: "frame", name: "Divider", dir: "HORIZONTAL", width: "fill", height: 1, border: c.menu.border, borderWidth: stroke, bottomOnly: true, children: [] } as Frame, item(4, "Danger", "Delete")] : []),
-      ],
+      radius: c.menu.radius, padV: c.menu.padding, padH: c.menu.padding, effect: effect("menu"),
+      children: [{ kind: "frame", name: "Items", slotFor: "List item", dir: "VERTICAL", cross: "MIN", width: "fill", gap: c.menu.padding, children: [
+        row(1, "Selected", "Selected", "Check"), row(2, "Default", "Menu item"), row(3, "Default", "Menu item"),
+        ...(variables.has(c.listItem.states.Danger.text) ? [{ kind: "frame", name: "Divider", dir: "HORIZONTAL", width: "fill", height: 1, border: c.menu.border, borderWidth: stroke, bottomOnly: true, children: [] } as Frame, row(4, "Danger", "Delete")] : []),
+      ] }],
     },
   }];
-  const segmented = choices.tabs === "segmented";
-  const tab = (): Variant[] => ["Default", "Hover", "Focus", "Selected"].map((State) => {
-    const t = c.tabs, look = segmented ? t.segmented : t.underline;
+  // A segmented control has its selected part raised in a sunken bar. Tabs have theirs underlined.
+  const parts = (name: "Segment" | "Tab"): Variant[] => ["Default", "Hover", "Focus", "Selected"].map((State) => {
+    const segmented = name === "Segment", look = segmented ? c.segmentedControl : c.tabs;
     const selected = State === "Selected";
-    const border: string | undefined = State === "Focus" ? t.focusBorder : selected ? (segmented ? t.border : look.selectedBorder) : undefined;
+    const border: string | undefined = State === "Focus" ? look.focusBorder : selected ? (segmented ? look.border : look.selectedBorder) : undefined;
     return {
       props: { State },
       root: {
-        kind: "frame", name: "", dir: "HORIZONTAL", main: "CENTER", minHeight: lay.tabHeight, padH: look.tabPadding,
+        kind: "frame", name: "", dir: "HORIZONTAL", main: "CENTER", minHeight: lay.tabHeight, padH: look.partPadding,
         bg: selected && segmented ? look.selectedBg : undefined,
         border, borderWidth: border && (selected && segmented ? stroke : strong), bottomOnly: selected && !segmented,
         radius: selected && !segmented ? undefined : look.radius, effect: selected && segmented ? effect("lifted") : undefined,
-        children: [words("Label", "Tab", t.text[State], "tab")],
+        children: [words("Label", name, look.text[State], "tab")],
       },
     };
   });
-  const tabs = (): Variant[] => {
-    const t = c.tabs, s = t.segmented;
+  const bar = (part: "Segment" | "Tab"): Variant[] => {
+    const segmented = part === "Segment", s = c.segmentedControl;
     return [{
       props: {},
       root: {
-        kind: "frame", name: "", dir: "HORIZONTAL", border: t.border, borderWidth: stroke, bottomOnly: !segmented,
+        kind: "frame", name: "", dir: "HORIZONTAL", border: segmented ? s.border : c.tabs.border, borderWidth: stroke, bottomOnly: !segmented,
         ...(segmented ? { bg: s.bg, radius: s.radius, padV: s.padding, padH: s.padding, gap: s.gap, effect: effect("sunken") } : {}),
-        children: [1, 2, 3].map((n): Use => ({ kind: "use", name: `Tab ${n}`, set: "Tab", variant: { State: n === 1 ? "Selected" : "Default" }, texts: { Label: `Tab ${n}` } })),
+        children: [1, 2, 3].map((n): Use => ({ kind: "use", name: `${part} ${n}`, set: part, variant: { State: n === 1 ? "Selected" : "Default" }, texts: { Label: `${part} ${n}` } })),
       },
     }];
   };
@@ -413,11 +412,12 @@ export function buildComponents(spec: Spec, choices: ComponentChoices, source: {
       },
     };
   }));
-  const listItems = (): Variant[] => Object.entries(c.listItem.states as Record<string, any>).flatMap(([State, s]) => ["None", "Chevron", "Switch", "Tag"].map((Trailing): Variant => {
+  const listItems = (): Variant[] => Object.entries(c.listItem.states as Record<string, any>).flatMap(([State, s]) => ["None", "Chevron", "Check", "Switch", "Tag"].map((Trailing): Variant => {
     const i = c.listItem;
     const trailing: Record<string, Layer[]> = {
       None: [],
       Chevron: [{ kind: "icon", name: "Chevron", icon: "chevron-right", size: lay.icon, color: s.chevron }],
+      Check: [{ kind: "icon", name: "Check", icon: "check", size: lay.icon, color: s.icon }],
       Switch: [{ kind: "use", name: "Switch", set: "Switch", variant: { Selected: "On", State: State === "Disabled" ? "Disabled" : "Default" }, texts: {}, off: ["Show label"] }],
       Tag: [{ kind: "use", name: "Tag", set: "Tag", variant: { Type: "Neutral" }, texts: {} }],
     };
@@ -451,20 +451,20 @@ export function buildComponents(spec: Spec, choices: ComponentChoices, source: {
     Switch: () => add("Switch", "Turns a setting on or off right away.", controls("Switch"), { "Show label": true }),
     Message: () => add("Message", "Tells people about a result or a problem.", messages(), { "Show close": true }),
     Tag: () => add("Tag", "A short label for a status or a category.", tags()),
-    Menu: () => {
-      add("Menu item", "One line of a menu.", menuItems());
-      const made = plan.sets.find((s) => s.name === "Menu item");
-      if (made) add("Menu", "A list of actions or choices.", menu(made.variants.some((v) => v.props.State === "Danger")));
+    "Segmented control": () => {
+      add("Segment", "One option of a segmented control.", parts("Segment"));
+      if (plan.sets.some((s) => s.name === "Segment")) add("Segmented control", "Picks one of a few options, and applies it right away.", bar("Segment"));
     },
     Tabs: () => {
-      add("Tab", "One tab of a tab bar.", tab());
-      if (plan.sets.some((s) => s.name === "Tab")) add("Tabs", "Switches between views.", tabs());
+      add("Tab", "One tab of a tab bar.", parts("Tab"));
+      if (plan.sets.some((s) => s.name === "Tab")) add("Tabs", "Switches between views.", bar("Tab"));
     },
     Card: () => add("Card", "Groups related content on a raised surface.", card()),
     Dialog: () => add("Dialog", "Asks for a decision before going on. Put color/elevation/surface/scrim behind it.", dialogs(), { "Show close": true, "Show body": true, "Show cancel": true }),
     Tooltip: () => add("Tooltip", "Explains a control on hover or focus. Position is where the tooltip is; the arrow points at the control.", tooltips()),
     Avatar: () => add("Avatar", "Stands for a person or a team.", avatars()),
     "List item": () => add("List item", "One row of a list, such as a setting or a person.", listItems(), { "Show icon": true, "Show avatar": false, "Show description": true }),
+    Menu: () => add("Menu", "A list of actions or choices. Its rows are list items, in a slot.", menu()),
   };
   for (const name of componentNames(spec)) if (choices.components.includes(name)) make[name]();
 
@@ -538,7 +538,7 @@ export const variantName = (props: Record<string, string>): string => Object.ent
 
 // The components the user made themselves already, so the plugin makes no second one (section 6.1.5).
 // Spaces, dashes and capitals do not count: "InputField" is Input field. A component alone on its page also goes by the
-// page's name: "Radio" is Radio button. A component and the parts made for it (Menu and Menu item) are skipped together.
+// page's name: "Radio" is Radio button. A component and the parts made for it (Tabs and Tab) are skipped together.
 // Gives each component to skip, with the name of the user's own one.
 export function alreadyThere(spec: Spec, names: string[], theirs: Iterable<string>): Map<string, string> {
   const plain = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]/g, "");
