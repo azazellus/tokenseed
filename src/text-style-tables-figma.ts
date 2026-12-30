@@ -1,10 +1,9 @@
 // Draws the text style tables described by src/text-styles.ts on a page called "Text styles" (foundations-spec.md section 6.1.3).
 // Figma-specific. It changes no text style and no variable. On this page it removes only the tables it drew itself
-// on an earlier run (they carry a plugin tag). The look follows the color tables in src/tables-figma.ts.
+// on an earlier run (they carry a plugin tag). The look is the one of the color tables (src/shared-figma.ts).
 
-import { C, divider, fixedWidth, loadFonts, solid, stack, text } from "./tables-figma.ts";
-import type { Fonts } from "./tables-figma.ts";
-import { fontLoader } from "./text-styles-figma.ts";
+import { C, divider, fixedWidth, fontLoader, loadFonts, replaceDrawings, solid, stack, text, textIn } from "./shared-figma.ts";
+import type { Fonts } from "./shared-figma.ts";
 import { weightSlotOf } from "./foundations.ts";
 import { buildTextStyleTables, shortNumber } from "./text-styles.ts";
 import type { LiveTextStyle, TextStyleTable } from "./text-styles.ts";
@@ -43,19 +42,10 @@ export async function drawTextStyleTables(spec: Spec): Promise<TextTablesResult>
   const variables = await figma.variables.getLocalVariablesAsync("STRING");
   const byId = new Map(variables.map((v) => [v.id, v]));
 
-  // The text a linked variable has in a theme: Theme tokens link to a Primitive that holds the text.
-  const textIn = (id: string | undefined, modeId: string): string | null => {
-    const variable = id ? byId.get(id) : undefined;
-    if (!variable) return null;
-    const value = variable.valuesByMode[modeId] ?? Object.values(variable.valuesByMode)[0];
-    if (typeof value === "string") return value;
-    return value && typeof value === "object" && "type" in value && value.type === "VARIABLE_ALIAS" ? textIn(value.id, "") : null;
-  };
-
   // The weight chosen for titles: its name, or "per theme" when the themes differ.
   const titleWeight = ts.titleWeightToken.replace("{weight}", "default");
   const chosenWeight = (id: string): string => {
-    const names = new Set(collection.modes.map((m) => weightSlotOf(textIn(id, m.modeId) ?? "")));
+    const names = new Set(collection.modes.map((m) => weightSlotOf(textIn(byId, id, m.modeId) ?? "")));
     return names.size === 1 ? [...names][0] : "per theme";
   };
 
@@ -78,52 +68,28 @@ export async function drawTextStyleTables(spec: Spec): Promise<TextTablesResult>
     if (!inTables.has(s.id)) continue;
     const own = await load(s.fontName);
     for (const { modeId } of collection.modes) {
-      const family = textIn(s.boundVariables?.fontFamily?.id, modeId);
-      const style = textIn(s.boundVariables?.fontStyle?.id, modeId);
+      const family = textIn(byId, s.boundVariables?.fontFamily?.id, modeId);
+      const style = textIn(byId, s.boundVariables?.fontStyle?.id, modeId);
       const inTheme = family && style ? await load({ family, style }) : true;
       ready.set(`${s.id}|${modeId}`, own && inTheme);
     }
   }
 
-  let page = figma.root.children.find((p) => p.getPluginData(PAGE_TAG) === "1") ?? figma.root.children.find((p) => p.name === ts.tables.page);
-  if (!page) {
-    page = figma.createPage();
-    page.name = ts.tables.page;
-  }
-  page.setPluginData(PAGE_TAG, "1");
-  await page.loadAsync();
-
   const ctx: Ctx = {
     fonts: await loadFonts(), collection, sample: ts.tables.sample,
     available: (id, modeId) => ready.get(`${id}|${modeId}`) ?? false,
   };
-  const old = page.children.filter((n) => n.getPluginData(TABLE_TAG) !== "");
-  let x = old.length ? Math.min(...old.map((n) => n.x)) : page.children.length ? Math.max(...page.children.map((n) => n.x + n.width)) + 200 : 0;
-  const y = old.length ? Math.min(...old.map((n) => n.y)) : 0;
-
-  // New tables are finished before old ones go. If drawing fails, the half-built tables are removed and the old ones stay.
-  const drawn: FrameNode[] = [];
-  try {
-    for (const t of tables) {
-      const frame = await drawTable(t, ctx, page, ts.tables.notation, drawn);
-      frame.x = x;
-      frame.y = y;
-      x += frame.width + TABLE_GAP;
-    }
-  } catch (e) {
-    for (const f of drawn) if (!f.removed) f.remove();
-    throw e;
-  }
-  for (const n of old) n.remove();
-  return { page: page.name, tables: tables.length, problems };
+  const page = await replaceDrawings({ page: ts.tables.page, pageTag: PAGE_TAG, drawingTag: TABLE_TAG, gap: TABLE_GAP },
+    tables.map((t) => (on, made) => drawTable(t, ctx, on, ts.tables.notation, made)));
+  return { page, tables: tables.length, problems };
 }
 
-async function drawTable(t: TextStyleTable, ctx: Ctx, page: PageNode, notation: string, drawn: FrameNode[]): Promise<FrameNode> {
+async function drawTable(t: TextStyleTable, ctx: Ctx, page: PageNode, notation: string, made: (f: FrameNode) => void): Promise<FrameNode> {
   const f = ctx.fonts;
   const themes = ctx.collection.modes;
   const contentW = SIDE + NAME_W + themes.length * (GAP + SAMPLE_W) + GAP + SIZE_W + GAP + LINE_W + GAP + SPACING_W + GAP + WEIGHT_W + SIDE;
   const outer = stack(page, "VERTICAL", { name: `${t.group} text styles`, gap: 0, pad: [40, 40, 40, 40] });
-  drawn.push(outer);
+  made(outer);
   outer.fills = [solid(C.white)];
   outer.cornerRadius = 32;
   fixedWidth(outer, contentW + 80);

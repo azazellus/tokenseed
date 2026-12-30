@@ -1,31 +1,14 @@
 // Writes the text styles described by src/text-styles.ts (foundations-spec.md section 6.1.3).
 // Figma-specific. It finds each style by name and updates it, so it never makes duplicates. It never deletes a style.
 
+import { errorText, fontLoader } from "./shared-figma.ts";
 import { spacingUnit } from "./text-styles.ts";
-import type { FontName, TextStyleDef } from "./text-styles.ts";
+import type { TextStyleDef } from "./text-styles.ts";
 
 export type TextStyleSummary = { created: number; updated: number; unchanged: number; problems: string[] };
 
 // Figma stores these values with small rounding differences, so close numbers count as the same.
 const same = (a: number, b: number): boolean => Math.abs(a - b) < 0.001;
-
-// Loads fonts, each one once. One that cannot be loaded (not installed) is added to problems, once.
-// Each font keeps its promise, so two themes asking for the same font at the same moment share one load.
-export function fontLoader(problems: string[]): (font: FontName) => Promise<boolean> {
-  const loads = new Map<string, Promise<boolean>>();
-  return (font) => {
-    const key = `${font.family}|${font.style}`;
-    let load = loads.get(key);
-    if (!load) {
-      load = figma.loadFontAsync(font).then(() => true, () => {
-        problems.push(`Font not available: ${font.family} ${font.style}.`);
-        return false;
-      });
-      loads.set(key, load);
-    }
-    return load;
-  };
-}
 
 // True when a style already has the size, line height and letter spacing asked for.
 function sameNumbers(style: TextStyle, def: TextStyleDef): boolean {
@@ -85,7 +68,7 @@ export async function writeTextStyles(defs: TextStyleDef[]): Promise<TextStyleSu
       if (isNew) summary.created++;
       else summary.updated++;
     } catch (e) {
-      summary.problems.push(`${def.name}: ${e instanceof Error ? e.message : String(e)}`);
+      summary.problems.push(`${def.name}: ${errorText(e)}`);
     }
   }
   if (noFont > 0) summary.problems.push(`${noFont} text style(s) not written, because their font is not available.`);

@@ -23,9 +23,10 @@ Run these from the project folder.
 
 | Command | What it does |
 |---|---|
+| `npm run check` | Runs the three commands below in one go, and stops at the first problem. Run it after every code change. The last line must say `All logic tests passed.` |
 | `npm test` | Runs the automatic checks. The last line must say `All logic tests passed.` |
-| `npm run typecheck` | Checks the code for mistakes in types. No output means no problems. |
-| `npm run build` | Builds `code.js`, the file Figma runs. Run it after every code change. |
+| `npm run typecheck` | Checks the code and the tests for mistakes in types. No output means no problems. |
+| `npm run build` | Builds `code.js`, the file Figma runs. |
 
 A line that says `ExperimentalWarning` is harmless.
 
@@ -69,6 +70,7 @@ tokenseed/
 │   ├── font-preview.ts  ← describes the font preview in the window
 │   ├── export.ts        ← builds the developer exports (JSON and Kotlin)
 │   ├── figma.ts         ← the Figma side: talks to the window and writes the variables
+│   ├── shared-figma.ts  ← what the drawing files share: replacing old drawings, frames, texts, fonts, colors
 │   ├── modes-figma.ts   ← finds, renames, and adds modes in the file
 │   ├── palettes-figma.ts← renames palettes whose name changed
 │   ├── tables-figma.ts  ← draws the color tables in Figma
@@ -78,7 +80,9 @@ tokenseed/
 │   ├── components-figma.ts ← makes and updates the components in Figma
 │   └── font-preview-figma.ts ← draws the font preview
 └── test/
-    └── logic.test.ts    ← automatic checks of all the logic
+    ├── logic.test.ts    ← automatic checks of all the logic
+    ├── node.d.ts        ← tells TypeScript about the parts of Node.js the tests use
+    └── tsconfig.json    ← type settings for the tests
 ```
 
 Files ending in `-figma.ts`, and `figma.ts` itself, are the only ones that touch Figma. Everything else is plain logic, so the tests can check it without Figma.

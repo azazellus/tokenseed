@@ -8,7 +8,8 @@
   "scripts": {
     "build": "esbuild src/figma.ts --bundle --outfile=code.js --target=es2017 --format=iife",
     "test": "node --experimental-strip-types test/logic.test.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p test",
+    "check": "npm run typecheck && npm run build && npm test"
   },
   "devDependencies": {
     "@figma/plugin-typings": "^1.100.0",

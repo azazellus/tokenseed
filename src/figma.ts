@@ -3,7 +3,7 @@
 // Implements foundations-spec.md sections 5.8 and 6.3. It never deletes variables or modes.
 
 import spec from "../spec/tokens.json";
-import { buildPlan, hueOnlyShifts, namePalettes, appearanceRenames, themeRenames } from "./foundations.ts";
+import { buildPlan, COLLECTION_NAMES, hueOnlyShifts, isTokenCollection, namePalettes, appearanceRenames, themeRenames } from "./foundations.ts";
 import type { CollectionName, Inputs, Plan, ReportEntry, Value, VariableDef } from "./foundations.ts";
 import { appearancePreviews, brandStar } from "./previews.ts";
 import { fontPreviewLines } from "./font-preview.ts";
@@ -25,8 +25,9 @@ import type { ComponentChoices } from "./components.ts";
 import { writeComponents } from "./components-figma.ts";
 import type { TextStyleSummary } from "./text-styles-figma.ts";
 import { buildColorMaps } from "./color-maps.ts";
-import { checkRenames, addMissingModes, nameModes, OUR_COLLECTIONS, findOrphanModes, matchModes } from "./modes-figma.ts";
+import { checkRenames, addMissingModes, nameModes, findOrphanModes, matchModes } from "./modes-figma.ts";
 import type { ModeMatch } from "./modes-figma.ts";
+import { colorToHex, errorText, hexToRgb } from "./shared-figma.ts";
 import { plannedPaletteRenames, renamePalettes, storePaletteSources } from "./palettes-figma.ts";
 
 // What happened during a write, shown to the user next to the validation report.
@@ -105,7 +106,7 @@ async function settingsForThisFile(): Promise<{ inputs: Inputs | null; hasTokens
   figma.ui.postMessage({ type: "saved-inputs", inputs: saved ?? null, hasTokens, componentChoices: savedComponentChoices(), fonts: await loadFontStyles(), ui });
 })().catch((e) => {
   // The window stays hidden until these settings arrive, so without them there is nothing to show.
-  figma.closePlugin(`Tokenseed could not read this file: ${e instanceof Error ? e.message : String(e)}`);
+  figma.closePlugin(`Tokenseed could not read this file: ${errorText(e)}`);
 });
 
 figma.ui.onmessage = async (msg: {
@@ -197,7 +198,7 @@ figma.ui.onmessage = async (msg: {
         summary.textStyles = await writeTextStyles(textStyles.styles);
         summary.problems.push(...summary.textStyles.problems);
       } catch (e) {
-        summary.problems.push(`Text styles were not written: ${e instanceof Error ? e.message : String(e)}`);
+        summary.problems.push(`Text styles were not written: ${errorText(e)}`);
       }
       // Redraw the color tables on the "Color tokens" page. A collection that was not chosen is read from the file,
       // so its table shows it as the file holds it. The variables are already written,
@@ -206,7 +207,7 @@ figma.ui.onmessage = async (msg: {
         const source = skipped.length ? tableSourceAfterWrite(plan, await readLiveVariables(), skipped) : plan;
         summary.tablesPage = (await drawColorTables(buildTables(spec, source), buildColorMaps(source))).page;
       } catch (e) {
-        summary.problems.push(`Color tables were not drawn: ${e instanceof Error ? e.message : String(e)}`);
+        summary.problems.push(`Color tables were not drawn: ${errorText(e)}`);
       }
       const textTables = await drawTextTables();
       summary.textTablesPage = textTables.page;
@@ -237,7 +238,7 @@ figma.ui.onmessage = async (msg: {
 
 // Tells the window that an action failed, and which one, so the message appears next to its own buttons.
 function sendFailure(action: "run" | "tables" | "export" | "components", e: unknown): void {
-  figma.ui.postMessage({ type: "failure", action, message: e instanceof Error ? e.message : String(e) });
+  figma.ui.postMessage({ type: "failure", action, message: errorText(e) });
 }
 
 // While the user picks colors, the form asks which ones would make a palette that looks almost the
@@ -286,7 +287,7 @@ async function drawTextTables(): Promise<{ page?: string; problems: string[] }> 
     const drawn = await drawTextStyleTables(spec);
     return { page: drawn?.page, problems: drawn?.problems ?? [] };
   } catch (e) {
-    return { problems: [`Text style tables were not drawn: ${e instanceof Error ? e.message : String(e)}`] };
+    return { problems: [`Text style tables were not drawn: ${errorText(e)}`] };
   }
 }
 
@@ -297,7 +298,7 @@ async function drawShowcaseSafely(): Promise<{ page?: string; problems: string[]
     const drawn = await drawShowcase(spec);
     return { page: drawn?.page || undefined, problems: drawn?.problems ?? [] };
   } catch (e) {
-    return { problems: [`The components showcase was not drawn: ${e instanceof Error ? e.message : String(e)}`] };
+    return { problems: [`The components showcase was not drawn: ${errorText(e)}`] };
   }
 }
 
@@ -307,7 +308,7 @@ async function updateTablesOnly(): Promise<void> {
   try {
     const source = await readLiveVariables();
     const names = source.collections.map((c) => c.name);
-    const missing = ["Primitives", "Theme", "Appearance", "ColorScheme"].filter((n) => !names.includes(n as CollectionName));
+    const missing = COLLECTION_NAMES.filter((n) => !names.includes(n));
     if (names.length === 0) {
       sendFailure("tables", new Error("No Primitives, Theme or Appearance collection in this file. Generate tokens first."));
       return;
@@ -395,8 +396,8 @@ async function exportTokens(options: ExportChoice): Promise<void> {
 // keepAlpha adds two alpha digits to colors typed in by hand that are not fully opaque (for the export;
 // the tables use six-digit HEX).
 async function readLiveVariables(keepAlpha = false): Promise<TableSource> {
-  const wanted: CollectionName[] = ["Primitives", "Theme", "Appearance", "ColorScheme"];
-  const cols = (await figma.variables.getLocalVariableCollectionsAsync()).filter((c) => wanted.includes(c.name as CollectionName));
+  const hexOf = (c: RGBA): string => colorToHex(c, keepAlpha && c.a < 1);
+  const cols = (await figma.variables.getLocalVariableCollectionsAsync()).filter((c) => isTokenCollection(c.name));
   const all = await figma.variables.getLocalVariablesAsync();
   const nameById = new Map(all.map((v) => [v.id, v.name]));
   const variables: VariableDef[] = [];
@@ -411,10 +412,10 @@ async function readLiveVariables(keepAlpha = false): Promise<TableSource> {
         } else if (val && typeof val === "object" && "color" in val && "opacity" in val) {
           // Composed color (alpha tokens): keep both links, by name. An opacity typed in by hand stays a number.
           const c = val.color, o = val.opacity;
-          const colorName = typeof c === "object" && "type" in c ? nameById.get(c.id) ?? "(library variable)" : rgbaToHex(c as RGBA, keepAlpha);
+          const colorName = typeof c === "object" && "type" in c ? nameById.get(c.id) ?? "(library variable)" : hexOf(c as RGBA);
           values[m.name] = { alias: colorName, ...(typeof o === "number" ? { opacity: o } : { opacityAlias: nameById.get(o.id) ?? "(library variable)" }) };
         } else if (val && typeof val === "object" && "r" in val) {
-          values[m.name] = rgbaToHex(val as RGBA, keepAlpha);
+          values[m.name] = hexOf(val as RGBA);
         } else if (typeof val === "number" || typeof val === "string") {
           values[m.name] = val;
         }
@@ -423,16 +424,11 @@ async function readLiveVariables(keepAlpha = false): Promise<TableSource> {
     }
   }
   // Keep the order Primitives, Theme, Appearance, ColorScheme.
-  const collections = wanted.flatMap((name) => {
+  const collections = COLLECTION_NAMES.flatMap((name) => {
     const c = cols.find((x) => x.name === name);
     return c ? [{ name, modes: c.modes.map((m) => m.name) }] : [];
   });
   return { collections, variables };
-}
-
-function rgbaToHex(c: RGBA, keepAlpha = false): string {
-  const channels = keepAlpha && c.a !== undefined && c.a < 1 ? [c.r, c.g, c.b, c.a] : [c.r, c.g, c.b];
-  return "#" + channels.map((v) => Math.round(v * 255).toString(16).padStart(2, "0")).join("").toUpperCase();
 }
 
 // The variables of one collection.
@@ -460,7 +456,7 @@ function findOrphans(plan: Plan, existing: Variable[], collections: VariableColl
   const planned = new Set(plan.variables.map((v) => `${v.collection}|${v.name}`));
   const nameOf = new Map(collections.map((c) => [c.id, c.name]));
   return existing
-    .filter((v) => OUR_COLLECTIONS.includes(nameOf.get(v.variableCollectionId) ?? ""))
+    .filter((v) => isTokenCollection(nameOf.get(v.variableCollectionId)))
     .filter((v) => !planned.has(`${nameOf.get(v.variableCollectionId)}|${v.name}`))
     .map((v) => ({
       check: "orphan_variable",
@@ -585,15 +581,6 @@ function toFigmaValue(def: VariableDef, value: Value, byKey: Map<string, Variabl
     if (!op) return null;
     return { color: figma.variables.createVariableAlias(v), opacity: figma.variables.createVariableAlias(op) };
   }
-  if (def.type === "COLOR") return hexToRgba(value as string);
+  if (def.type === "COLOR") return { ...hexToRgb(value as string), a: 1 };
   return value;
-}
-
-function hexToRgba(hex: string): RGBA {
-  return {
-    r: parseInt(hex.slice(1, 3), 16) / 255,
-    g: parseInt(hex.slice(3, 5), 16) / 255,
-    b: parseInt(hex.slice(5, 7), 16) / 255,
-    a: 1,
-  };
 }

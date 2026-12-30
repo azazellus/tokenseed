@@ -1,13 +1,12 @@
 // Draws the components showcase described by src/showcase.ts on a page called "Components showcase"
 // (foundations-spec.md section 6.1.4). Figma-specific. It changes no variable and no text style. On this page it
 // removes only the showcase it drew itself on an earlier run (it carries a plugin tag). The frame around the
-// panels looks like the color and text style tables (src/tables-figma.ts); the panels themselves are drawn
+// panels looks like the color and text style tables (src/shared-figma.ts); the panels themselves are drawn
 // only with the file's variables and text styles, each panel in one theme and appearance.
 
-import { C, loadFonts, solid, stack, text } from "./tables-figma.ts";
-import { fontLoader } from "./text-styles-figma.ts";
+import { C, loadFonts, loadStyleFonts, replaceDrawings, shadowEffect, solid, stack, text } from "./shared-figma.ts";
 import { buildShowcase, SECTIONS, showcaseVariables } from "./showcase.ts";
-import type { Box, Label, PlatformShowcase, Ring, ShadowLayer, Showcase } from "./showcase.ts";
+import type { Box, Label, PlatformShowcase, Ring, Showcase } from "./showcase.ts";
 import type { Spec } from "./foundations.ts";
 
 const PAGE_TAG = "showcase-page"; // marks the page, so it is found again even if renamed
@@ -45,24 +44,11 @@ export async function drawShowcase(spec: Spec): Promise<ShowcaseResult> {
   await loadStyleFonts(new Set(usedStyles(showcase)), styles, all, theme, problems);
   const fonts = await loadFonts();
 
-  let page = figma.root.children.find((p) => p.getPluginData(PAGE_TAG) === "1") ?? figma.root.children.find((p) => p.name === showcase.page);
-  if (!page) {
-    page = figma.createPage();
-    page.name = showcase.page;
-  }
-  page.setPluginData(PAGE_TAG, "1");
-  await page.loadAsync();
-
-  const old = page.children.filter((n) => n.getPluginData(SHOWCASE_TAG) !== "");
-  const x = old.length ? Math.min(...old.map((n) => n.x)) : page.children.length ? Math.max(...page.children.map((n) => n.x + n.width)) + 200 : 0;
-  const y = old.length ? Math.min(...old.map((n) => n.y)) : 0;
-
-  // The new showcase is finished before the old one goes. If drawing fails, the half-built one is removed and the old one stays.
   const ctx: Ctx = { vars, styles };
-  let outer: FrameNode | null = null;
   let panels = 0;
-  try {
-    outer = stack(page, "VERTICAL", { name: "Components showcase", gap: 64, pad: [56, 56, 56, 56] });
+  const page = await replaceDrawings({ page: showcase.page, pageTag: PAGE_TAG, drawingTag: SHOWCASE_TAG, gap: 0 }, [async (on, made) => {
+    const outer = stack(on, "VERTICAL", { name: "Components showcase", gap: 64, pad: [56, 56, 56, 56] });
+    made(outer);
     outer.fills = [solid(C.white)];
     outer.cornerRadius = 32;
     text(outer, "Components showcase", fonts.bold, 64, null, C.black);
@@ -83,37 +69,9 @@ export async function drawShowcase(spec: Spec): Promise<ShowcaseResult> {
       }
     }
     outer.setPluginData(SHOWCASE_TAG, "1");
-    outer.x = x;
-    outer.y = y;
-  } catch (e) {
-    if (outer && !outer.removed) outer.remove();
-    throw e;
-  }
-  for (const n of old) n.remove();
-  return { page: page.name, panels, problems: [...new Set(problems)] };
-}
-
-// Loads every font that some text styles use: their own font, and the font they show in each theme.
-// src/components-figma.ts uses it too.
-export async function loadStyleFonts(names: Set<string>, styles: Map<string, TextStyle>, all: Variable[], theme: VariableCollection, problems: string[]): Promise<void> {
-  const load = fontLoader(problems);
-  const byId = new Map(all.map((v) => [v.id, v]));
-  const textIn = (id: string | undefined, modeId: string): string | null => {
-    const v = id ? byId.get(id) : undefined;
-    if (!v) return null;
-    const value = v.valuesByMode[modeId] ?? Object.values(v.valuesByMode)[0];
-    if (typeof value === "string") return value;
-    return value && typeof value === "object" && "type" in value && value.type === "VARIABLE_ALIAS" ? textIn(value.id, "") : null;
-  };
-  for (const name of names) {
-    const s = styles.get(name)!;
-    if (!(await load(s.fontName))) throw new Error(`The font of the text style ${name} is not available.`);
-    for (const { modeId } of theme.modes) {
-      const family = textIn(s.boundVariables?.fontFamily?.id, modeId);
-      const style = textIn(s.boundVariables?.fontStyle?.id, modeId);
-      if (family && style) await load({ family, style });
-    }
-  }
+    return outer;
+  }]);
+  return { page, panels, problems: [...new Set(problems)] };
 }
 
 // Every text style name the showcase uses.
@@ -233,18 +191,8 @@ async function drawPanel(parent: FrameNode, s: Showcase, p: PlatformShowcase, ct
 
 // ---------- Building blocks, every value bound to a variable or a text style ----------
 
-// An empty auto-layout frame that fits its content.
-function frame(parent: FrameNode, name: string, dir: "HORIZONTAL" | "VERTICAL"): FrameNode {
-  const f = figma.createFrame();
-  parent.appendChild(f);
-  f.name = name;
-  f.layoutMode = dir;
-  f.primaryAxisSizingMode = "AUTO";
-  f.counterAxisSizingMode = "AUTO";
-  f.fills = [];
-  f.clipsContent = false;
-  return f;
-}
+// An empty auto-layout frame that fits its content. Its gap and padding are bound to variables afterwards.
+const frame = (parent: FrameNode, name: string, dir: "HORIZONTAL" | "VERTICAL"): FrameNode => stack(parent, dir, { name, gap: 0 });
 
 // A frame drawn from a Box: fill, border, radius, padding, gap and shadow, all from variables.
 function box(parent: FrameNode, name: string, dir: "HORIZONTAL" | "VERTICAL", b: Box, ctx: Ctx): FrameNode {
@@ -265,13 +213,6 @@ function box(parent: FrameNode, name: string, dir: "HORIZONTAL" | "VERTICAL", b:
     f.clipsContent = f.strokes.length > 0; // without it, the shadow would also change the border
   }
   return f;
-}
-
-// One shadow layer as a Figma effect, with its color bound to its variable.
-export function shadowEffect(l: ShadowLayer, vars: Map<string, Variable>): Effect {
-  const base = { color: { r: 0, g: 0, b: 0, a: 0.1 }, offset: { x: l.x, y: l.y }, radius: l.blur, spread: l.spread, visible: true, blendMode: "NORMAL" as const };
-  const effect: Effect = l.type === "DROP_SHADOW" ? { ...base, type: "DROP_SHADOW", showShadowBehindNode: false } : { ...base, type: "INNER_SHADOW" };
-  return figma.variables.setBoundVariableForEffect(effect, "color", vars.get(l.color)!);
 }
 
 // The ring around a focused button: a frame with a border outside it, and padding that leaves the gap.

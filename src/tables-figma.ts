@@ -8,23 +8,13 @@
 import type { Cell, Table, TableRow } from "./tables.ts";
 import { MAP_BACKGROUND, MAP_HEIGHT, MAP_WIDTH } from "./color-maps.ts";
 import type { ColorMap } from "./color-maps.ts";
+import { C, colorToHex, divider, fixedWidth, loadFonts, replaceDrawings, solid, stack, text } from "./shared-figma.ts";
+import type { Drawing, Fonts } from "./shared-figma.ts";
 
 const PAGE_NAME = "Color tokens";
 const PAGE_TAG = "color-tokens-page"; // marks the page, so it is found again even if renamed
 const TABLE_TAG = "color-tokens-table"; // marks each table frame this plugin drew
 const TABLE_GAP = 120; // space between the tables on the page
-
-// Design colors (#RRGGBB).
-export const C = {
-  black: "#000000",
-  white: "#FFFFFF",
-  muted: "#6D6D6D", // metadata labels, descriptions, alias lines on Light cells
-  mutedDark: "#757575", // alias lines on Dark cells
-  legendText: "#6A6A6A",
-  legendBg: "#F1F1F1",
-  divider: "#A2A2A2", // used at 24% opacity
-  checker: "#D9D9D9", // grey squares behind transparent swatches
-};
 
 // Column widths and spacing from the design.
 const NAME_W = 320;
@@ -35,8 +25,6 @@ const ROW_H = 64; // Theme and Appearance rows, cells and legends
 const PRIM_ROW_H = 48; // Primitives rows (the swatch fills the full height)
 const TILE = 40; // Theme and Appearance swatch size
 const CHECK = 10; // checkerboard square size behind transparent swatches
-
-export type Fonts = Record<"bold" | "medium" | "regular" | "light" | "body", FontName>;
 
 // What the drawing needs from the file's variables.
 type Ctx = {
@@ -53,48 +41,12 @@ export async function drawColorTables(tables: Table[], maps: ColorMap[] = []): P
   const ctx = await loadContext();
   const mapFont = maps.length > 0 ? await loadMapFont() : null;
 
-  // Find the page (by tag, then by name) or create it.
-  let page = figma.root.children.find((p) => p.getPluginData(PAGE_TAG) === "1")
-    ?? figma.root.children.find((p) => p.name === PAGE_NAME);
-  if (!page) {
-    page = figma.createPage();
-    page.name = PAGE_NAME;
-  }
-  page.setPluginData(PAGE_TAG, "1");
-  await page.loadAsync();
-
-  // Put the new tables where the old ones were, or to the right of anything else on the page.
-  const old = page.children.filter((n) => n.getPluginData(TABLE_TAG) !== "");
-  let x = old.length ? Math.min(...old.map((n) => n.x))
-    : page.children.length ? Math.max(...page.children.map((n) => n.x + n.width)) + 200 : 0;
-  const y = old.length ? Math.min(...old.map((n) => n.y)) : 0;
-
-  // Draw the new tables on this page (never on the page the user is looking at), and remove the old
-  // ones only once all new ones are finished. If drawing fails, the half-built tables are removed
-  // and the old ones stay.
-  const drawn: FrameNode[] = [];
-  try {
-    for (const t of tables) {
-      const frame = drawTable(t, ctx, page);
-      drawn.push(frame);
-      frame.x = x;
-      frame.y = y;
-      x += frame.width + TABLE_GAP;
-    }
+  const page = await replaceDrawings({ page: PAGE_NAME, pageTag: PAGE_TAG, drawingTag: TABLE_TAG, gap: TABLE_GAP }, [
+    ...tables.map((t): Drawing => (on, made) => drawTable(t, ctx, on, made)),
     // The ColorScheme color maps, in a row to the right of the tables.
-    for (const m of maps) {
-      const frame = drawColorMap(m, ctx, page, mapFont!);
-      drawn.push(frame);
-      frame.x = x;
-      frame.y = y;
-      x += MAP_WIDTH + TABLE_GAP;
-    }
-  } catch (e) {
-    for (const f of drawn) if (!f.removed) f.remove();
-    throw e;
-  }
-  for (const n of old) n.remove();
-  return { page: page.name, tables: tables.length };
+    ...maps.map((m): Drawing => (on, made) => drawColorMap(m, ctx, on, mapFont!, made)),
+  ]);
+  return { page, tables: tables.length };
 }
 
 async function loadContext(): Promise<Ctx> {
@@ -107,28 +59,6 @@ async function loadContext(): Promise<Ctx> {
     byId: new Map(vars.map((v) => [v.id, v])),
     collections: new Map(cols.map((c) => [c.name, c])),
     collectionsById,
-  };
-}
-
-// The tables use IBM Plex Sans. Inter is only a last resort, for when Figma cannot get that font (offline),
-// so the tables can still be drawn.
-export async function loadFonts(): Promise<Fonts> {
-  const pick = async (style: string): Promise<FontName> => {
-    try {
-      await figma.loadFontAsync({ family: "IBM Plex Sans", style });
-      return { family: "IBM Plex Sans", style };
-    } catch {
-      await figma.loadFontAsync({ family: "Inter", style });
-      return { family: "Inter", style };
-    }
-  };
-  const regular = await pick("Regular");
-  return {
-    bold: await pick("Bold"),
-    medium: await pick("Medium"),
-    regular,
-    light: await pick("Light"),
-    body: regular, // descriptions and info text
   };
 }
 
@@ -151,8 +81,9 @@ async function loadMapFont(): Promise<FontName> {
 // One map: a frame in an explicit theme and appearance, on the surface color. Every block and every label
 // is bound to its ColorScheme variable, so the map follows any later change to the variables.
 // The tag goes on last, like the tables: a frame that failed halfway is never taken for a finished one.
-function drawColorMap(map: ColorMap, ctx: Ctx, page: PageNode, font: FontName): FrameNode {
+function drawColorMap(map: ColorMap, ctx: Ctx, page: PageNode, font: FontName, made: (f: FrameNode) => void): FrameNode {
   const frame = figma.createFrame();
+  made(frame);
   page.appendChild(frame);
   frame.name = map.name;
   frame.resize(MAP_WIDTH, MAP_HEIGHT);
@@ -196,13 +127,14 @@ function roleFill(role: string, ctx: Ctx): SolidPaint {
 
 // The table frame is placed on the target page first; everything else is built inside it.
 // The plugin tag goes on last, so a frame that failed halfway is never mistaken for a finished table.
-function drawTable(t: Table, ctx: Ctx, page: PageNode): FrameNode {
+function drawTable(t: Table, ctx: Ctx, page: PageNode, made: (f: FrameNode) => void): FrameNode {
   const cellCount = t.collection === "Primitives" ? 0 : t.columns.length;
   const contentW = t.collection === "Primitives"
     ? SIDE + NAME_W + GAP + 120 + GAP + 80 + SIDE
     : SIDE + NAME_W + cellCount * (GAP + CELL_W) + SIDE;
 
   const outer = stack(page, "VERTICAL", { name: `${t.collection} color tokens`, gap: 0, pad: [40, 40, 40, 40] });
+  made(outer);
   outer.fills = [solid(C.white)];
   outer.cornerRadius = 32;
   fixedWidth(outer, contentW + 80);
@@ -299,7 +231,7 @@ function row(parent: FrameNode, r: TableRow, t: Table, ctx: Ctx): void {
     const rgba = variable ? resolve(variable, new Map(), ctx) : null;
     text(line, r.name, f.medium, 16, 20, C.black, NAME_W);
     swatch(line, variable, 120, PRIM_ROW_H, rgba);
-    text(line, rgba ? toHex(rgba, false) : "—", f.regular, 14, 16, C.black, 80);
+    text(line, rgba ? colorToHex(rgba, false) : "—", f.regular, 14, 16, C.black, 80);
     return;
   }
 
@@ -358,7 +290,7 @@ function swatchCell(parent: FrameNode, cell: Cell, variable: Variable | undefine
     lines.push([`→ ${cell.ref ?? "—"}`, f.regular, 14, 16, C.black]);
     if (cell.opacityRef) lines.push([`→ ${cell.opacityRef}`, f.regular, 14, 16, C.black]);
   } else {
-    lines.push([rgba ? toHex(rgba, true) : "—", f.regular, 14, 16, cell.dark ? C.white : C.black]);
+    lines.push([rgba ? colorToHex(rgba, true) : "—", f.regular, 14, 16, cell.dark ? C.white : C.black]);
     lines.push([`→ ${cell.ref ?? "—"}`, f.regular, 12, 14, cell.dark ? C.mutedDark : C.muted]);
   }
   for (const [chars, font, size, lh, color] of lines) {
@@ -484,81 +416,4 @@ function resolveNumber(alias: VariableAlias, modes: Map<string, string>, ctx: Ct
 // True for pure white (#FFFFFF), whatever its opacity. Unknown colors count as not white.
 function isWhite(c: RGBA | null): boolean {
   return c !== null && [c.r, c.g, c.b].every((v) => Math.round(v * 255) === 255);
-}
-
-// "#RRGGBB", or "#RRGGBBAA" when withAlpha is true.
-function toHex(c: RGBA, withAlpha: boolean): string {
-  const ch = [c.r, c.g, c.b, ...(withAlpha ? [c.a] : [])];
-  return "#" + ch.map((v) => Math.round(v * 255).toString(16).padStart(2, "0")).join("").toUpperCase();
-}
-
-// ---------- Small builders ----------
-
-// An auto-layout frame that hugs its content, with no fill, attached to its parent at once.
-export function stack(
-  parent: BaseNode & ChildrenMixin, dir: "HORIZONTAL" | "VERTICAL",
-  o: { name: string; gap: number; pad?: [number, number, number, number] },
-): FrameNode {
-  const fr = figma.createFrame();
-  parent.appendChild(fr);
-  fr.name = o.name;
-  fr.layoutMode = dir;
-  fr.primaryAxisSizingMode = "AUTO";
-  fr.counterAxisSizingMode = "AUTO";
-  if (o.gap) fr.itemSpacing = o.gap;
-  // New frames already have zero padding, so only non-zero sides are set (fewer calls into Figma).
-  const [t, r, b, l] = o.pad ?? [0, 0, 0, 0];
-  if (t) fr.paddingTop = t;
-  if (r) fr.paddingRight = r;
-  if (b) fr.paddingBottom = b;
-  if (l) fr.paddingLeft = l;
-  fr.fills = [];
-  fr.clipsContent = false;
-  return fr;
-}
-
-// Gives an auto-layout frame a fixed width while its height keeps fitting its content.
-// resize() fixes both directions, so the height is switched back to "fit content" afterwards.
-// Sizes are never read while drawing: reading one makes Figma re-measure the whole table so far.
-export function fixedWidth(fr: FrameNode, width: number): void {
-  fr.resize(width, 1);
-  fr.layoutSizingHorizontal = "FIXED";
-  fr.layoutSizingVertical = "HUG";
-}
-
-// A 1px divider line at 24% opacity: top and bottom (metadata line) or bottom only (rows).
-export function divider(fr: FrameNode, topToo: boolean): void {
-  fr.strokes = [solid(C.divider, 0.24)];
-  fr.strokeAlign = "OUTSIDE";
-  fr.strokeTopWeight = topToo ? 1 : 0;
-  fr.strokeBottomWeight = 1;
-  fr.strokeLeftWeight = 0;
-  fr.strokeRightWeight = 0;
-}
-
-// A text layer attached to its parent. With a width it wraps; without, it grows to fit.
-// lineHeight null means auto.
-export function text(
-  parent: FrameNode, chars: string, font: FontName, size: number, lineHeight: number | null, color: string, width?: number,
-): TextNode {
-  const t = figma.createText();
-  parent.appendChild(t);
-  t.fontName = font;
-  t.fontSize = size;
-  t.characters = chars;
-  t.lineHeight = lineHeight === null ? { unit: "AUTO" } : { value: lineHeight, unit: "PIXELS" };
-  t.fills = [solid(color)];
-  if (width !== undefined) {
-    t.resize(width, lineHeight ?? size); // any height: HEIGHT below recomputes it from the text
-    t.textAutoResize = "HEIGHT";
-  }
-  return t;
-}
-
-export function solid(hex: string, opacity?: number): SolidPaint {
-  return {
-    type: "SOLID",
-    color: { r: parseInt(hex.slice(1, 3), 16) / 255, g: parseInt(hex.slice(3, 5), 16) / 255, b: parseInt(hex.slice(5, 7), 16) / 255 },
-    ...(opacity !== undefined ? { opacity } : {}),
-  };
 }

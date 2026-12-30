@@ -67,7 +67,10 @@ export type Inputs = {
 
 // ---------- Output shapes (section 6.1) ----------
 
+// The four variable collections the plugin makes, in their order. Any other collection in the file belongs to the user.
 export type CollectionName = "Primitives" | "Theme" | "Appearance" | "ColorScheme";
+export const COLLECTION_NAMES: CollectionName[] = ["Primitives", "Theme", "Appearance", "ColorScheme"];
+export const isTokenCollection = (name: string | undefined): boolean => (COLLECTION_NAMES as (string | undefined)[]).includes(name);
 export type VarType = "COLOR" | "FLOAT" | "STRING";
 
 // A raw value (HEX string for colors, number, or string) or an alias to another variable by name.

@@ -2318,6 +2318,8 @@
   }
 
   // src/foundations.ts
+  var COLLECTION_NAMES = ["Primitives", "Theme", "Appearance", "ColorScheme"];
+  var isTokenCollection = (name) => COLLECTION_NAMES.includes(name);
   var ROLE_INPUTS = ["brand", "success", "danger", "warning", "info"];
   function canvasStepOf(v) {
     return typeof v === "string" && /^\d+$/.test(v) ? Number(v) : v;
@@ -3443,9 +3445,8 @@
   }
 
   // src/saved-inputs.ts
-  var TOKEN_COLLECTIONS = ["Primitives", "Theme", "Appearance", "ColorScheme"];
   function fileHasTokens(collectionOfEachVariable) {
-    return collectionOfEachVariable.some((name) => TOKEN_COLLECTIONS.includes(name != null ? name : ""));
+    return collectionOfEachVariable.some(isTokenCollection);
   }
   function readSavedInputs(text2) {
     try {
@@ -3990,11 +3991,51 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     })));
   }
 
-  // src/tables-figma.ts
-  var PAGE_NAME = "Color tokens";
-  var PAGE_TAG = "color-tokens-page";
-  var TABLE_TAG = "color-tokens-table";
-  var TABLE_GAP = 120;
+  // src/shared-figma.ts
+  var errorText = (e) => e instanceof Error ? e.message : String(e);
+  async function replaceDrawings(o, drawings) {
+    var _a;
+    let page = (_a = figma.root.children.find((p) => p.getPluginData(o.pageTag) === "1")) != null ? _a : figma.root.children.find((p) => p.name === o.page);
+    if (!page) {
+      page = figma.createPage();
+      page.name = o.page;
+    }
+    page.setPluginData(o.pageTag, "1");
+    await page.loadAsync();
+    const old = page.children.filter((n) => n.getPluginData(o.drawingTag) !== "");
+    let x = old.length ? Math.min(...old.map((n) => n.x)) : page.children.length ? Math.max(...page.children.map((n) => n.x + n.width)) + 200 : 0;
+    const y = old.length ? Math.min(...old.map((n) => n.y)) : 0;
+    const drawn2 = [];
+    try {
+      for (const draw of drawings) {
+        const frame2 = await draw(page, (f) => drawn2.push(f));
+        frame2.x = x;
+        frame2.y = y;
+        x += frame2.width + o.gap;
+      }
+    } catch (e) {
+      for (const f of drawn2) if (!f.removed) f.remove();
+      throw e;
+    }
+    for (const n of old) n.remove();
+    return page.name;
+  }
+  function solid(hex, opacity) {
+    return __spreadValues({ type: "SOLID", color: hexToRgb(hex) }, opacity !== void 0 ? { opacity } : {});
+  }
+  function hexToRgb(hex) {
+    const [r, g, b] = hexToRgb255(hex);
+    return { r: r / 255, g: g / 255, b: b / 255 };
+  }
+  function colorToHex(c, withAlpha) {
+    const channels = [c.r, c.g, c.b, ...withAlpha ? [c.a] : []];
+    return "#" + channels.map((v) => Math.round(v * 255).toString(16).padStart(2, "0")).join("").toUpperCase();
+  }
+  function shadowEffect(l, vars) {
+    const base = { color: { r: 0, g: 0, b: 0, a: 0.1 }, offset: { x: l.x, y: l.y }, radius: l.blur, spread: l.spread, visible: true, blendMode: "NORMAL" };
+    const effect = l.type === "DROP_SHADOW" ? __spreadProps(__spreadValues({}, base), { type: "DROP_SHADOW", showShadowBehindNode: false }) : __spreadProps(__spreadValues({}, base), { type: "INNER_SHADOW" });
+    return figma.variables.setBoundVariableForEffect(effect, "color", vars.get(l.color));
+  }
   var C = {
     black: "#000000",
     white: "#FFFFFF",
@@ -4009,65 +4050,50 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     checker: "#D9D9D9"
     // grey squares behind transparent swatches
   };
-  var NAME_W = 320;
-  var CELL_W = 320;
-  var GAP = 40;
-  var SIDE = 16;
-  var ROW_H = 64;
-  var PRIM_ROW_H = 48;
-  var TILE = 40;
-  var CHECK = 10;
-  async function drawColorTables(tables, maps = []) {
+  function stack(parent, dir, o) {
     var _a;
-    const ctx = await loadContext();
-    const mapFont = maps.length > 0 ? await loadMapFont() : null;
-    let page = (_a = figma.root.children.find((p) => p.getPluginData(PAGE_TAG) === "1")) != null ? _a : figma.root.children.find((p) => p.name === PAGE_NAME);
-    if (!page) {
-      page = figma.createPage();
-      page.name = PAGE_NAME;
-    }
-    page.setPluginData(PAGE_TAG, "1");
-    await page.loadAsync();
-    const old = page.children.filter((n) => n.getPluginData(TABLE_TAG) !== "");
-    let x = old.length ? Math.min(...old.map((n) => n.x)) : page.children.length ? Math.max(...page.children.map((n) => n.x + n.width)) + 200 : 0;
-    const y = old.length ? Math.min(...old.map((n) => n.y)) : 0;
-    const drawn2 = [];
-    try {
-      for (const t of tables) {
-        const frame2 = drawTable(t, ctx, page);
-        drawn2.push(frame2);
-        frame2.x = x;
-        frame2.y = y;
-        x += frame2.width + TABLE_GAP;
-      }
-      for (const m of maps) {
-        const frame2 = drawColorMap(m, ctx, page, mapFont);
-        drawn2.push(frame2);
-        frame2.x = x;
-        frame2.y = y;
-        x += MAP_WIDTH + TABLE_GAP;
-      }
-    } catch (e) {
-      for (const f of drawn2) if (!f.removed) f.remove();
-      throw e;
-    }
-    for (const n of old) n.remove();
-    return { page: page.name, tables: tables.length };
+    const fr = figma.createFrame();
+    parent.appendChild(fr);
+    fr.name = o.name;
+    fr.layoutMode = dir;
+    fr.primaryAxisSizingMode = "AUTO";
+    fr.counterAxisSizingMode = "AUTO";
+    if (o.gap) fr.itemSpacing = o.gap;
+    const [t, r, b, l] = (_a = o.pad) != null ? _a : [0, 0, 0, 0];
+    if (t) fr.paddingTop = t;
+    if (r) fr.paddingRight = r;
+    if (b) fr.paddingBottom = b;
+    if (l) fr.paddingLeft = l;
+    fr.fills = [];
+    fr.clipsContent = false;
+    return fr;
   }
-  async function loadContext() {
-    const vars = await figma.variables.getLocalVariablesAsync();
-    const cols = await figma.variables.getLocalVariableCollectionsAsync();
-    const collectionsById = new Map(cols.map((c) => [c.id, c]));
-    return {
-      fonts: await loadFonts(),
-      byKey: new Map(vars.map((v) => {
-        var _a;
-        return [`${(_a = collectionsById.get(v.variableCollectionId)) == null ? void 0 : _a.name}|${v.name}`, v];
-      })),
-      byId: new Map(vars.map((v) => [v.id, v])),
-      collections: new Map(cols.map((c) => [c.name, c])),
-      collectionsById
-    };
+  function fixedWidth(fr, width) {
+    fr.resize(width, 1);
+    fr.layoutSizingHorizontal = "FIXED";
+    fr.layoutSizingVertical = "HUG";
+  }
+  function divider(fr, topToo) {
+    fr.strokes = [solid(C.divider, 0.24)];
+    fr.strokeAlign = "OUTSIDE";
+    fr.strokeTopWeight = topToo ? 1 : 0;
+    fr.strokeBottomWeight = 1;
+    fr.strokeLeftWeight = 0;
+    fr.strokeRightWeight = 0;
+  }
+  function text(parent, chars, font, size, lineHeight, color, width) {
+    const t = figma.createText();
+    parent.appendChild(t);
+    t.fontName = font;
+    t.fontSize = size;
+    t.characters = chars;
+    t.lineHeight = lineHeight === null ? { unit: "AUTO" } : { value: lineHeight, unit: "PIXELS" };
+    t.fills = [solid(color)];
+    if (width !== void 0) {
+      t.resize(width, lineHeight != null ? lineHeight : size);
+      t.textAutoResize = "HEIGHT";
+    }
+    return t;
   }
   async function loadFonts() {
     const pick = async (style) => {
@@ -4089,6 +4115,82 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
       // descriptions and info text
     };
   }
+  function fontLoader(problems) {
+    const loads = /* @__PURE__ */ new Map();
+    return (font) => {
+      const key = `${font.family}|${font.style}`;
+      let load = loads.get(key);
+      if (!load) {
+        load = figma.loadFontAsync(font).then(() => true, () => {
+          problems.push(`Font not available: ${font.family} ${font.style}.`);
+          return false;
+        });
+        loads.set(key, load);
+      }
+      return load;
+    };
+  }
+  function textIn(byId, id, modeId) {
+    var _a;
+    const variable = id ? byId.get(id) : void 0;
+    if (!variable) return null;
+    const value = (_a = variable.valuesByMode[modeId]) != null ? _a : Object.values(variable.valuesByMode)[0];
+    if (typeof value === "string") return value;
+    return value && typeof value === "object" && "type" in value && value.type === "VARIABLE_ALIAS" ? textIn(byId, value.id, "") : null;
+  }
+  async function loadStyleFonts(names, styles, all, theme, problems) {
+    var _a, _b, _c, _d;
+    const load = fontLoader(problems);
+    const byId = new Map(all.map((v) => [v.id, v]));
+    for (const name of names) {
+      const s = styles.get(name);
+      if (!await load(s.fontName)) throw new Error(`The font of the text style ${name} is not available.`);
+      for (const { modeId } of theme.modes) {
+        const family = textIn(byId, (_b = (_a = s.boundVariables) == null ? void 0 : _a.fontFamily) == null ? void 0 : _b.id, modeId);
+        const style = textIn(byId, (_d = (_c = s.boundVariables) == null ? void 0 : _c.fontStyle) == null ? void 0 : _d.id, modeId);
+        if (family && style) await load({ family, style });
+      }
+    }
+  }
+
+  // src/tables-figma.ts
+  var PAGE_NAME = "Color tokens";
+  var PAGE_TAG = "color-tokens-page";
+  var TABLE_TAG = "color-tokens-table";
+  var TABLE_GAP = 120;
+  var NAME_W = 320;
+  var CELL_W = 320;
+  var GAP = 40;
+  var SIDE = 16;
+  var ROW_H = 64;
+  var PRIM_ROW_H = 48;
+  var TILE = 40;
+  var CHECK = 10;
+  async function drawColorTables(tables, maps = []) {
+    const ctx = await loadContext();
+    const mapFont = maps.length > 0 ? await loadMapFont() : null;
+    const page = await replaceDrawings({ page: PAGE_NAME, pageTag: PAGE_TAG, drawingTag: TABLE_TAG, gap: TABLE_GAP }, [
+      ...tables.map((t) => (on, made) => drawTable(t, ctx, on, made)),
+      // The ColorScheme color maps, in a row to the right of the tables.
+      ...maps.map((m) => (on, made) => drawColorMap(m, ctx, on, mapFont, made))
+    ]);
+    return { page, tables: tables.length };
+  }
+  async function loadContext() {
+    const vars = await figma.variables.getLocalVariablesAsync();
+    const cols = await figma.variables.getLocalVariableCollectionsAsync();
+    const collectionsById = new Map(cols.map((c) => [c.id, c]));
+    return {
+      fonts: await loadFonts(),
+      byKey: new Map(vars.map((v) => {
+        var _a;
+        return [`${(_a = collectionsById.get(v.variableCollectionId)) == null ? void 0 : _a.name}|${v.name}`, v];
+      })),
+      byId: new Map(vars.map((v) => [v.id, v])),
+      collections: new Map(cols.map((c) => [c.name, c])),
+      collectionsById
+    };
+  }
   async function loadMapFont() {
     for (const family of ["Roboto", "IBM Plex Sans"]) {
       try {
@@ -4100,8 +4202,9 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     }
     throw new Error("Neither Roboto nor IBM Plex Sans is available to draw the color maps.");
   }
-  function drawColorMap(map, ctx, page, font) {
+  function drawColorMap(map, ctx, page, font, made) {
     const frame2 = figma.createFrame();
+    made(frame2);
     page.appendChild(frame2);
     frame2.name = map.name;
     frame2.resize(MAP_WIDTH, MAP_HEIGHT);
@@ -4137,10 +4240,11 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     const paint3 = solid(C.white);
     return variable ? figma.variables.setBoundVariableForPaint(paint3, "color", variable) : paint3;
   }
-  function drawTable(t, ctx, page) {
+  function drawTable(t, ctx, page, made) {
     const cellCount = t.collection === "Primitives" ? 0 : t.columns.length;
     const contentW = t.collection === "Primitives" ? SIDE + NAME_W + GAP + 120 + GAP + 80 + SIDE : SIDE + NAME_W + cellCount * (GAP + CELL_W) + SIDE;
     const outer = stack(page, "VERTICAL", { name: `${t.collection} color tokens`, gap: 0, pad: [40, 40, 40, 40] });
+    made(outer);
     outer.fills = [solid(C.white)];
     outer.cornerRadius = 32;
     fixedWidth(outer, contentW + 80);
@@ -4219,7 +4323,7 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
       const rgba = variable ? resolve(variable, /* @__PURE__ */ new Map(), ctx) : null;
       text(line2, r.name, f.medium, 16, 20, C.black, NAME_W);
       swatch(line2, variable, 120, PRIM_ROW_H, rgba);
-      text(line2, rgba ? toHex(rgba, false) : "\u2014", f.regular, 14, 16, C.black, 80);
+      text(line2, rgba ? colorToHex(rgba, false) : "\u2014", f.regular, 14, 16, C.black, 80);
       return;
     }
     const perAppearance = t.collection === "Appearance" || t.collection === "ColorScheme";
@@ -4267,7 +4371,7 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
       lines.push([`\u2192 ${(_a = cell.ref) != null ? _a : "\u2014"}`, f.regular, 14, 16, C.black]);
       if (cell.opacityRef) lines.push([`\u2192 ${cell.opacityRef}`, f.regular, 14, 16, C.black]);
     } else {
-      lines.push([rgba ? toHex(rgba, true) : "\u2014", f.regular, 14, 16, cell.dark ? C.white : C.black]);
+      lines.push([rgba ? colorToHex(rgba, true) : "\u2014", f.regular, 14, 16, cell.dark ? C.white : C.black]);
       lines.push([`\u2192 ${(_b = cell.ref) != null ? _b : "\u2014"}`, f.regular, 12, 14, cell.dark ? C.mutedDark : C.muted]);
     }
     for (const [chars, font, size, lh, color] of lines) {
@@ -4370,79 +4474,9 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
   function isWhite(c) {
     return c !== null && [c.r, c.g, c.b].every((v) => Math.round(v * 255) === 255);
   }
-  function toHex(c, withAlpha) {
-    const ch = [c.r, c.g, c.b, ...withAlpha ? [c.a] : []];
-    return "#" + ch.map((v) => Math.round(v * 255).toString(16).padStart(2, "0")).join("").toUpperCase();
-  }
-  function stack(parent, dir, o) {
-    var _a;
-    const fr = figma.createFrame();
-    parent.appendChild(fr);
-    fr.name = o.name;
-    fr.layoutMode = dir;
-    fr.primaryAxisSizingMode = "AUTO";
-    fr.counterAxisSizingMode = "AUTO";
-    if (o.gap) fr.itemSpacing = o.gap;
-    const [t, r, b, l] = (_a = o.pad) != null ? _a : [0, 0, 0, 0];
-    if (t) fr.paddingTop = t;
-    if (r) fr.paddingRight = r;
-    if (b) fr.paddingBottom = b;
-    if (l) fr.paddingLeft = l;
-    fr.fills = [];
-    fr.clipsContent = false;
-    return fr;
-  }
-  function fixedWidth(fr, width) {
-    fr.resize(width, 1);
-    fr.layoutSizingHorizontal = "FIXED";
-    fr.layoutSizingVertical = "HUG";
-  }
-  function divider(fr, topToo) {
-    fr.strokes = [solid(C.divider, 0.24)];
-    fr.strokeAlign = "OUTSIDE";
-    fr.strokeTopWeight = topToo ? 1 : 0;
-    fr.strokeBottomWeight = 1;
-    fr.strokeLeftWeight = 0;
-    fr.strokeRightWeight = 0;
-  }
-  function text(parent, chars, font, size, lineHeight, color, width) {
-    const t = figma.createText();
-    parent.appendChild(t);
-    t.fontName = font;
-    t.fontSize = size;
-    t.characters = chars;
-    t.lineHeight = lineHeight === null ? { unit: "AUTO" } : { value: lineHeight, unit: "PIXELS" };
-    t.fills = [solid(color)];
-    if (width !== void 0) {
-      t.resize(width, lineHeight != null ? lineHeight : size);
-      t.textAutoResize = "HEIGHT";
-    }
-    return t;
-  }
-  function solid(hex, opacity) {
-    return __spreadValues({
-      type: "SOLID",
-      color: { r: parseInt(hex.slice(1, 3), 16) / 255, g: parseInt(hex.slice(3, 5), 16) / 255, b: parseInt(hex.slice(5, 7), 16) / 255 }
-    }, opacity !== void 0 ? { opacity } : {});
-  }
 
   // src/text-styles-figma.ts
   var same = (a, b) => Math.abs(a - b) < 1e-3;
-  function fontLoader(problems) {
-    const loads = /* @__PURE__ */ new Map();
-    return (font) => {
-      const key = `${font.family}|${font.style}`;
-      let load = loads.get(key);
-      if (!load) {
-        load = figma.loadFontAsync(font).then(() => true, () => {
-          problems.push(`Font not available: ${font.family} ${font.style}.`);
-          return false;
-        });
-        loads.set(key, load);
-      }
-      return load;
-    };
-  }
   function sameNumbers(style, def) {
     const { lineHeight, letterSpacing } = style;
     return same(style.fontSize, def.fontSize) && lineHeight.unit === "PIXELS" && same(lineHeight.value, def.lineHeight) && letterSpacing.unit === spacingUnit(def.letterSpacing).unit && same(letterSpacing.value, spacingUnit(def.letterSpacing).value);
@@ -4493,7 +4527,7 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
         if (isNew) summary.created++;
         else summary.updated++;
       } catch (e) {
-        summary.problems.push(`${def.name}: ${e instanceof Error ? e.message : String(e)}`);
+        summary.problems.push(`${def.name}: ${errorText(e)}`);
       }
     }
     if (noFont > 0) summary.problems.push(`${noFont} text style(s) not written, because their font is not available.`);
@@ -4517,7 +4551,7 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     return v.unit === "PERCENT" ? `${shortNumber(v.value)}%` : shortNumber(v.value);
   };
   async function drawTextStyleTables(spec) {
-    var _a, _b, _c, _d, _e;
+    var _a, _b, _c, _d;
     const ts = spec.textStyles;
     const problems = [];
     const styles = await figma.getLocalTextStylesAsync();
@@ -4526,19 +4560,11 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     if (!collection) return null;
     const variables = await figma.variables.getLocalVariablesAsync("STRING");
     const byId = new Map(variables.map((v) => [v.id, v]));
-    const textIn = (id, modeId) => {
-      var _a2;
-      const variable = id ? byId.get(id) : void 0;
-      if (!variable) return null;
-      const value = (_a2 = variable.valuesByMode[modeId]) != null ? _a2 : Object.values(variable.valuesByMode)[0];
-      if (typeof value === "string") return value;
-      return value && typeof value === "object" && "type" in value && value.type === "VARIABLE_ALIAS" ? textIn(value.id, "") : null;
-    };
     const titleWeight = ts.titleWeightToken.replace("{weight}", "default");
     const chosenWeight = (id) => {
       const names = new Set(collection.modes.map((m) => {
         var _a2;
-        return weightSlotOf((_a2 = textIn(id, m.modeId)) != null ? _a2 : "");
+        return weightSlotOf((_a2 = textIn(byId, id, m.modeId)) != null ? _a2 : "");
       }));
       return names.size === 1 ? [...names][0] : "per theme";
     };
@@ -4558,25 +4584,18 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     const tables = buildTextStyleTables(spec, live);
     if (tables.length === 0) return null;
     const load = fontLoader(problems);
-    const inTables = new Set(tables.flatMap((t) => t.sections.flatMap((x2) => x2.rows.map((r) => r.id))));
+    const inTables = new Set(tables.flatMap((t) => t.sections.flatMap((x) => x.rows.map((r) => r.id))));
     const ready = /* @__PURE__ */ new Map();
     for (const s of styles) {
       if (!inTables.has(s.id)) continue;
       const own = await load(s.fontName);
       for (const { modeId } of collection.modes) {
-        const family = textIn((_b = (_a = s.boundVariables) == null ? void 0 : _a.fontFamily) == null ? void 0 : _b.id, modeId);
-        const style = textIn((_d = (_c = s.boundVariables) == null ? void 0 : _c.fontStyle) == null ? void 0 : _d.id, modeId);
+        const family = textIn(byId, (_b = (_a = s.boundVariables) == null ? void 0 : _a.fontFamily) == null ? void 0 : _b.id, modeId);
+        const style = textIn(byId, (_d = (_c = s.boundVariables) == null ? void 0 : _c.fontStyle) == null ? void 0 : _d.id, modeId);
         const inTheme = family && style ? await load({ family, style }) : true;
         ready.set(`${s.id}|${modeId}`, own && inTheme);
       }
     }
-    let page = (_e = figma.root.children.find((p) => p.getPluginData(PAGE_TAG2) === "1")) != null ? _e : figma.root.children.find((p) => p.name === ts.tables.page);
-    if (!page) {
-      page = figma.createPage();
-      page.name = ts.tables.page;
-    }
-    page.setPluginData(PAGE_TAG2, "1");
-    await page.loadAsync();
     const ctx = {
       fonts: await loadFonts(),
       collection,
@@ -4586,30 +4605,18 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
         return (_a2 = ready.get(`${id}|${modeId}`)) != null ? _a2 : false;
       }
     };
-    const old = page.children.filter((n) => n.getPluginData(TABLE_TAG2) !== "");
-    let x = old.length ? Math.min(...old.map((n) => n.x)) : page.children.length ? Math.max(...page.children.map((n) => n.x + n.width)) + 200 : 0;
-    const y = old.length ? Math.min(...old.map((n) => n.y)) : 0;
-    const drawn2 = [];
-    try {
-      for (const t of tables) {
-        const frame2 = await drawTable2(t, ctx, page, ts.tables.notation, drawn2);
-        frame2.x = x;
-        frame2.y = y;
-        x += frame2.width + TABLE_GAP2;
-      }
-    } catch (e) {
-      for (const f of drawn2) if (!f.removed) f.remove();
-      throw e;
-    }
-    for (const n of old) n.remove();
-    return { page: page.name, tables: tables.length, problems };
+    const page = await replaceDrawings(
+      { page: ts.tables.page, pageTag: PAGE_TAG2, drawingTag: TABLE_TAG2, gap: TABLE_GAP2 },
+      tables.map((t) => (on, made) => drawTable2(t, ctx, on, ts.tables.notation, made))
+    );
+    return { page, tables: tables.length, problems };
   }
-  async function drawTable2(t, ctx, page, notation, drawn2) {
+  async function drawTable2(t, ctx, page, notation, made) {
     const f = ctx.fonts;
     const themes = ctx.collection.modes;
     const contentW = SIDE2 + NAME_W2 + themes.length * (GAP2 + SAMPLE_W) + GAP2 + SIZE_W + GAP2 + LINE_W + GAP2 + SPACING_W + GAP2 + WEIGHT_W + SIDE2;
     const outer = stack(page, "VERTICAL", { name: `${t.group} text styles`, gap: 0, pad: [40, 40, 40, 40] });
-    drawn2.push(outer);
+    made(outer);
     outer.fills = [solid(C.white)];
     outer.cornerRadius = 32;
     fixedWidth(outer, contentW + 80);
@@ -4845,7 +4852,6 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
   var DOT = 16;
   var PLATFORM_NAMES = { android: "Android", ios: "iOS", web: "Web" };
   async function drawShowcase(spec) {
-    var _a, _b, _c;
     const collections = await figma.variables.getLocalVariableCollectionsAsync();
     const theme = collections.find((c) => c.name === "Theme");
     const appearance = collections.find((c) => c.name === "Appearance");
@@ -4861,27 +4867,18 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     for (const name of [...showcaseVariables(showcase), "size/padding/md", "size/padding/2xl"]) if (!vars.has(name)) throw new Error(`Variable not found: ${name}`);
     await loadStyleFonts(new Set(usedStyles(showcase)), styles, all, theme, problems);
     const fonts = await loadFonts();
-    let page = (_a = figma.root.children.find((p) => p.getPluginData(PAGE_TAG3) === "1")) != null ? _a : figma.root.children.find((p) => p.name === showcase.page);
-    if (!page) {
-      page = figma.createPage();
-      page.name = showcase.page;
-    }
-    page.setPluginData(PAGE_TAG3, "1");
-    await page.loadAsync();
-    const old = page.children.filter((n) => n.getPluginData(SHOWCASE_TAG) !== "");
-    const x = old.length ? Math.min(...old.map((n) => n.x)) : page.children.length ? Math.max(...page.children.map((n) => n.x + n.width)) + 200 : 0;
-    const y = old.length ? Math.min(...old.map((n) => n.y)) : 0;
     const ctx = { vars, styles };
-    let outer = null;
     let panels = 0;
-    try {
-      outer = stack(page, "VERTICAL", { name: "Components showcase", gap: 64, pad: [56, 56, 56, 56] });
+    const page = await replaceDrawings({ page: showcase.page, pageTag: PAGE_TAG3, drawingTag: SHOWCASE_TAG, gap: 0 }, [async (on, made) => {
+      var _a, _b;
+      const outer = stack(on, "VERTICAL", { name: "Components showcase", gap: 64, pad: [56, 56, 56, 56] });
+      made(outer);
       outer.fills = [solid(C.white)];
       outer.cornerRadius = 32;
       text(outer, "Components showcase", fonts.bold, 64, null, C.black);
       for (const p of showcase.platforms) {
-        const block = stack(outer, "VERTICAL", { name: (_b = PLATFORM_NAMES[p.platform]) != null ? _b : p.platform, gap: 24 });
-        text(block, (_c = PLATFORM_NAMES[p.platform]) != null ? _c : p.platform, fonts.bold, 32, null, C.black);
+        const block = stack(outer, "VERTICAL", { name: (_a = PLATFORM_NAMES[p.platform]) != null ? _a : p.platform, gap: 24 });
+        text(block, (_b = PLATFORM_NAMES[p.platform]) != null ? _b : p.platform, fonts.bold, 32, null, C.black);
         const row2 = stack(block, "HORIZONTAL", { name: "Panels", gap: PANEL_GAP });
         for (const t of theme.modes) {
           for (const a of appearance.modes) {
@@ -4896,36 +4893,9 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
         }
       }
       outer.setPluginData(SHOWCASE_TAG, "1");
-      outer.x = x;
-      outer.y = y;
-    } catch (e) {
-      if (outer && !outer.removed) outer.remove();
-      throw e;
-    }
-    for (const n of old) n.remove();
-    return { page: page.name, panels, problems: [...new Set(problems)] };
-  }
-  async function loadStyleFonts(names, styles, all, theme, problems) {
-    var _a, _b, _c, _d;
-    const load = fontLoader(problems);
-    const byId = new Map(all.map((v) => [v.id, v]));
-    const textIn = (id, modeId) => {
-      var _a2;
-      const v = id ? byId.get(id) : void 0;
-      if (!v) return null;
-      const value = (_a2 = v.valuesByMode[modeId]) != null ? _a2 : Object.values(v.valuesByMode)[0];
-      if (typeof value === "string") return value;
-      return value && typeof value === "object" && "type" in value && value.type === "VARIABLE_ALIAS" ? textIn(value.id, "") : null;
-    };
-    for (const name of names) {
-      const s = styles.get(name);
-      if (!await load(s.fontName)) throw new Error(`The font of the text style ${name} is not available.`);
-      for (const { modeId } of theme.modes) {
-        const family = textIn((_b = (_a = s.boundVariables) == null ? void 0 : _a.fontFamily) == null ? void 0 : _b.id, modeId);
-        const style = textIn((_d = (_c = s.boundVariables) == null ? void 0 : _c.fontStyle) == null ? void 0 : _d.id, modeId);
-        if (family && style) await load({ family, style });
-      }
-    }
+      return outer;
+    }]);
+    return { page, panels, problems: [...new Set(problems)] };
   }
   function usedStyles(s) {
     const out = [];
@@ -5030,17 +5000,7 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     }
     return panel;
   }
-  function frame(parent, name, dir) {
-    const f = figma.createFrame();
-    parent.appendChild(f);
-    f.name = name;
-    f.layoutMode = dir;
-    f.primaryAxisSizingMode = "AUTO";
-    f.counterAxisSizingMode = "AUTO";
-    f.fills = [];
-    f.clipsContent = false;
-    return f;
-  }
+  var frame = (parent, name, dir) => stack(parent, dir, { name, gap: 0 });
   function box(parent, name, dir, b, ctx) {
     const f = frame(parent, name, dir);
     f.counterAxisAlignItems = "CENTER";
@@ -5059,11 +5019,6 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
       f.clipsContent = f.strokes.length > 0;
     }
     return f;
-  }
-  function shadowEffect(l, vars) {
-    const base = { color: { r: 0, g: 0, b: 0, a: 0.1 }, offset: { x: l.x, y: l.y }, radius: l.blur, spread: l.spread, visible: true, blendMode: "NORMAL" };
-    const effect = l.type === "DROP_SHADOW" ? __spreadProps(__spreadValues({}, base), { type: "DROP_SHADOW", showShadowBehindNode: false }) : __spreadProps(__spreadValues({}, base), { type: "INNER_SHADOW" });
-    return figma.variables.setBoundVariableForEffect(effect, "color", vars.get(l.color));
   }
   function ringFrame(parent, r, radius, ctx) {
     const f = frame(parent, "Focus ring", "HORIZONTAL");
@@ -5874,7 +5829,7 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
           else created++;
         }
       } catch (e) {
-        problems.push(`${set.name} was not finished: ${e instanceof Error ? e.message : String(e)}`);
+        problems.push(`${set.name} was not finished: ${errorText(e)}`);
       }
     }
     setTag(figma.root, FILE_IDS, JSON.stringify(Object.fromEntries([...ctx.made].map(([name, n]) => [name, n.id]))));
@@ -5972,7 +5927,7 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
           if (before) figma.root.insertChild(figma.root.children.indexOf(before) + 1, page);
           else if (after) figma.root.insertChild(figma.root.children.indexOf(after), page);
         } catch (e) {
-          if (!before) throw new Error(`Figma did not allow a new page for the components: ${e instanceof Error ? e.message : String(e)}`);
+          if (!before) throw new Error(`Figma did not allow a new page for the components: ${errorText(e)}`);
           page = before;
           refused = true;
         }
@@ -6573,7 +6528,6 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
 
   // src/modes-figma.ts
   var MODE_KEYS = "mode-keys";
-  var OUR_COLLECTIONS = ["Primitives", "Theme", "Appearance", "ColorScheme"];
   function plannedModes(plan, inputs) {
     const out = [];
     for (const c of plan.collections) {
@@ -6615,7 +6569,7 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     const matched = new Set(modes.map((m) => m.modeId));
     const out = [];
     for (const col of collections) {
-      if (!OUR_COLLECTIONS.includes(col.name)) continue;
+      if (!isTokenCollection(col.name)) continue;
       if (col.modes.length === 1 && col.modes[0].name === "Mode 1") continue;
       for (const m of col.modes) {
         if (matched.has(m.modeId)) continue;
@@ -6676,7 +6630,7 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     } catch (e) {
       for (const step of undo.reverse()) step();
       throw new Error(
-        `Figma did not allow adding the mode "${current.name}" to the ${current.collection} collection. Your Figma plan may limit the number of modes per collection. Use fewer themes or appearances. Nothing was changed. (${e instanceof Error ? e.message : e})`
+        `Figma did not allow adding the mode "${current.name}" to the ${current.collection} collection. Your Figma plan may limit the number of modes per collection. Use fewer themes or appearances. Nothing was changed. (${errorText(e)})`
       );
     }
     return { modes: out, collections: all };
@@ -6810,7 +6764,7 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     };
     figma.ui.postMessage({ type: "saved-inputs", inputs: saved != null ? saved : null, hasTokens, componentChoices: savedComponentChoices(), fonts: await loadFontStyles(), ui });
   })().catch((e) => {
-    figma.closePlugin(`Tokenseed could not read this file: ${e instanceof Error ? e.message : String(e)}`);
+    figma.closePlugin(`Tokenseed could not read this file: ${errorText(e)}`);
   });
   figma.ui.onmessage = async (msg) => {
     var _a, _b;
@@ -6889,13 +6843,13 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
           summary.textStyles = await writeTextStyles(textStyles.styles);
           summary.problems.push(...summary.textStyles.problems);
         } catch (e) {
-          summary.problems.push(`Text styles were not written: ${e instanceof Error ? e.message : String(e)}`);
+          summary.problems.push(`Text styles were not written: ${errorText(e)}`);
         }
         try {
           const source = skipped.length ? tableSourceAfterWrite(plan, await readLiveVariables(), skipped) : plan;
           summary.tablesPage = (await drawColorTables(buildTables(tokens_default, source), buildColorMaps(source))).page;
         } catch (e) {
-          summary.problems.push(`Color tables were not drawn: ${e instanceof Error ? e.message : String(e)}`);
+          summary.problems.push(`Color tables were not drawn: ${errorText(e)}`);
         }
         const textTables = await drawTextTables();
         summary.textTablesPage = textTables.page;
@@ -6922,7 +6876,7 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     }
   };
   function sendFailure(action, e) {
-    figma.ui.postMessage({ type: "failure", action, message: e instanceof Error ? e.message : String(e) });
+    figma.ui.postMessage({ type: "failure", action, message: errorText(e) });
   }
   function previewNames(inputs) {
     var _a;
@@ -6960,7 +6914,7 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
       const drawn2 = await drawTextStyleTables(tokens_default);
       return { page: drawn2 == null ? void 0 : drawn2.page, problems: (_a = drawn2 == null ? void 0 : drawn2.problems) != null ? _a : [] };
     } catch (e) {
-      return { problems: [`Text style tables were not drawn: ${e instanceof Error ? e.message : String(e)}`] };
+      return { problems: [`Text style tables were not drawn: ${errorText(e)}`] };
     }
   }
   async function drawShowcaseSafely() {
@@ -6969,14 +6923,14 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
       const drawn2 = await drawShowcase(tokens_default);
       return { page: (drawn2 == null ? void 0 : drawn2.page) || void 0, problems: (_a = drawn2 == null ? void 0 : drawn2.problems) != null ? _a : [] };
     } catch (e) {
-      return { problems: [`The components showcase was not drawn: ${e instanceof Error ? e.message : String(e)}`] };
+      return { problems: [`The components showcase was not drawn: ${errorText(e)}`] };
     }
   }
   async function updateTablesOnly() {
     try {
       const source = await readLiveVariables();
       const names = source.collections.map((c) => c.name);
-      const missing = ["Primitives", "Theme", "Appearance", "ColorScheme"].filter((n) => !names.includes(n));
+      const missing = COLLECTION_NAMES.filter((n) => !names.includes(n));
       if (names.length === 0) {
         sendFailure("tables", new Error("No Primitives, Theme or Appearance collection in this file. Generate tokens first."));
         return;
@@ -7045,8 +6999,8 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
   }
   async function readLiveVariables(keepAlpha = false) {
     var _a, _b, _c;
-    const wanted = ["Primitives", "Theme", "Appearance", "ColorScheme"];
-    const cols = (await figma.variables.getLocalVariableCollectionsAsync()).filter((c) => wanted.includes(c.name));
+    const hexOf = (c) => colorToHex(c, keepAlpha && c.a < 1);
+    const cols = (await figma.variables.getLocalVariableCollectionsAsync()).filter((c) => isTokenCollection(c.name));
     const all = await figma.variables.getLocalVariablesAsync();
     const nameById = new Map(all.map((v) => [v.id, v.name]));
     const variables = [];
@@ -7060,10 +7014,10 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
             values[m.name] = { alias: (_a = nameById.get(val.id)) != null ? _a : "(library variable)" };
           } else if (val && typeof val === "object" && "color" in val && "opacity" in val) {
             const c = val.color, o = val.opacity;
-            const colorName = typeof c === "object" && "type" in c ? (_b = nameById.get(c.id)) != null ? _b : "(library variable)" : rgbaToHex(c, keepAlpha);
+            const colorName = typeof c === "object" && "type" in c ? (_b = nameById.get(c.id)) != null ? _b : "(library variable)" : hexOf(c);
             values[m.name] = __spreadValues({ alias: colorName }, typeof o === "number" ? { opacity: o } : { opacityAlias: (_c = nameById.get(o.id)) != null ? _c : "(library variable)" });
           } else if (val && typeof val === "object" && "r" in val) {
-            values[m.name] = rgbaToHex(val, keepAlpha);
+            values[m.name] = hexOf(val);
           } else if (typeof val === "number" || typeof val === "string") {
             values[m.name] = val;
           }
@@ -7071,15 +7025,11 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
         variables.push({ collection: col.name, name: v.name, type: v.resolvedType, scopes: [...v.scopes], values });
       }
     }
-    const collections = wanted.flatMap((name) => {
+    const collections = COLLECTION_NAMES.flatMap((name) => {
       const c = cols.find((x) => x.name === name);
       return c ? [{ name, modes: c.modes.map((m) => m.name) }] : [];
     });
     return { collections, variables };
-  }
-  function rgbaToHex(c, keepAlpha = false) {
-    const channels = keepAlpha && c.a !== void 0 && c.a < 1 ? [c.r, c.g, c.b, c.a] : [c.r, c.g, c.b];
-    return "#" + channels.map((v) => Math.round(v * 255).toString(16).padStart(2, "0")).join("").toUpperCase();
   }
   function variablesIn(collection, existing, collections) {
     var _a;
@@ -7099,10 +7049,7 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
   function findOrphans(plan, existing, collections) {
     const planned = new Set(plan.variables.map((v) => `${v.collection}|${v.name}`));
     const nameOf = new Map(collections.map((c) => [c.id, c.name]));
-    return existing.filter((v) => {
-      var _a;
-      return OUR_COLLECTIONS.includes((_a = nameOf.get(v.variableCollectionId)) != null ? _a : "");
-    }).filter((v) => !planned.has(`${nameOf.get(v.variableCollectionId)}|${v.name}`)).map((v) => {
+    return existing.filter((v) => isTokenCollection(nameOf.get(v.variableCollectionId))).filter((v) => !planned.has(`${nameOf.get(v.variableCollectionId)}|${v.name}`)).map((v) => {
       var _a;
       return {
         check: "orphan_variable",
@@ -7204,15 +7151,7 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
       if (!op) return null;
       return { color: figma.variables.createVariableAlias(v), opacity: figma.variables.createVariableAlias(op) };
     }
-    if (def.type === "COLOR") return hexToRgba(value);
+    if (def.type === "COLOR") return __spreadProps(__spreadValues({}, hexToRgb(value)), { a: 1 });
     return value;
-  }
-  function hexToRgba(hex) {
-    return {
-      r: parseInt(hex.slice(1, 3), 16) / 255,
-      g: parseInt(hex.slice(3, 5), 16) / 255,
-      b: parseInt(hex.slice(5, 7), 16) / 255,
-      a: 1
-    };
   }
 })();

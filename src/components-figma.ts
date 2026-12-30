@@ -5,7 +5,7 @@
 
 import { allLayers, alreadyThere, ANYTHING, buildComponents, clipsContent, componentNames, figmaName, ICONS, propertyOrder, variantName, withWhatIsThere } from "./components.ts";
 import type { Arc, Arrow, ComponentChoices, ComponentSet, Frame, Icon, Layer, Words } from "./components.ts";
-import { loadStyleFonts, shadowEffect } from "./showcase-figma.ts";
+import { errorText, loadStyleFonts, shadowEffect } from "./shared-figma.ts";
 import type { Spec } from "./foundations.ts";
 
 const PAGE_TAG = "components-page"; // on a page: its name in the spec, so it is found again even if renamed
@@ -105,7 +105,7 @@ export async function writeComponents(spec: Spec, choices: ComponentChoices): Pr
       // A part made for another component, such as Tab, is not counted: the user did not choose it.
       if (componentNames(spec).includes(set.name)) { if (existing) updated++; else created++; }
     } catch (e) {
-      problems.push(`${set.name} was not finished: ${e instanceof Error ? e.message : String(e)}`);
+      problems.push(`${set.name} was not finished: ${errorText(e)}`);
     }
   }
   setTag(figma.root, FILE_IDS, JSON.stringify(Object.fromEntries([...ctx.made].map(([name, n]) => [name, n.id]))));
@@ -209,7 +209,7 @@ async function preparePages(defs: { name: string; components: string[] }[], need
         else if (after) figma.root.insertChild(figma.root.children.indexOf(after), page);
       } catch (e) {
         // Figma limits the number of pages on some plans: the component goes on the page before it.
-        if (!before) throw new Error(`Figma did not allow a new page for the components: ${e instanceof Error ? e.message : String(e)}`);
+        if (!before) throw new Error(`Figma did not allow a new page for the components: ${errorText(e)}`);
         page = before;
         refused = true;
       }

@@ -17,6 +17,7 @@ import { ANYTHING, allLayers, alreadyThere, buildComponents, clipsContent, compo
 import { buildTextStyles, buildTextStyleTables, findOrphanTextStyles, shortNumber, spacingUnit } from "../src/text-styles.ts";
 import { appearancePreviews, brandStar } from "../src/previews.ts";
 import { addMissingModes, checkRenames, matchModes, nameModes } from "../src/modes-figma.ts";
+import { replaceDrawings } from "../src/shared-figma.ts";
 import { fileHasTokens, inputsToShow, readSavedInputs } from "../src/saved-inputs.ts";
 import { clampWindowSize, WINDOW_SIZE } from "../src/window-size.ts";
 import { buildColorMaps, MAP_BLOCKS, MAP_HEIGHT, MAP_WIDTH } from "../src/color-maps.ts";
@@ -695,9 +696,9 @@ assert.deepEqual(all.map((f) => f.fileName), ["appearance-tokens.json"]);
 assert.deepEqual(all[0].data, ex.data);
 const per = exportFiles(ex.data, "perTheme");
 assert.deepEqual(per.map((f) => f.fileName), ["appearance-tokens-main-theme.json", "appearance-tokens-custom-theme.json"]);
-assert.deepEqual(Object.keys(per[1].data.themes), ["Custom theme"]);
-assert.deepEqual(per[1].data.themes["Custom theme"], ex.data.themes["Custom theme"]);
-assert.equal(per[0].data.version, 1);
+assert.deepEqual(Object.keys(per[1].data!.themes), ["Custom theme"]);
+assert.deepEqual(per[1].data!.themes["Custom theme"], ex.data.themes["Custom theme"]);
+assert.equal(per[0].data!.version, 1);
 // Theme names that make the same file name get a number.
 const twin = { version: 1 as const, themes: { "Night Shop": ex.data.themes["Main theme"], "night-shop": ex.data.themes["Custom theme"] } };
 assert.deepEqual(exportFiles(twin, "perTheme").map((f) => f.fileName), ["appearance-tokens-night-shop.json", "appearance-tokens-night-shop-2.json"]);
@@ -1007,7 +1008,7 @@ assert.deepEqual(csExp.problems, []);
 assert.deepEqual(Object.keys(csExp.data.themes), ["Main theme", "Custom theme", "Custom theme 2"]);
 assert.deepEqual(Object.keys(csExp.data.themes["Main theme"].appearances), ["Light", "Dark", "Dim", "Paper"]);
 assert.equal(csExp.data.themes["Main theme"].appearances.Light.primary,
-  plan3.manifest.find((e) => e.collection === "ColorScheme" && e.name === "primary" && e.mode === "Light")!.resolved_hex!["Main theme"]);
+  (plan3.manifest.find((e) => e.collection === "ColorScheme" && e.name === "primary" && e.mode === "Light")!.resolved_hex as Record<string, string>)["Main theme"]);
 // Dark schemes are found by their surface color, so Dark-based extra appearances count as dark.
 assert.equal(csExp.dark["Main theme"].Light, false);
 assert.equal(csExp.dark["Main theme"].Dark, true);
@@ -2051,6 +2052,32 @@ assert.ok(checksOf({ numberOfThemes: 1, themes: [{ ...themeA, custom: { action: 
   reused.data = JSON.stringify({ k1: reused.modes[0].modeId });
   const newFirst: Inputs = { numberOfThemes: 2, themes: [themeA, themeA], themeNames: ["A", "Z"], themeKeys: ["k2", "k1"] };
   assert.deepEqual(matchModes(buildPlan(spec, newFirst), newFirst, [reused]).filter((m) => m.collection === "Theme").map((m) => m.modeId), [undefined, reused.modes[0].modeId]);
+}
+
+// The plugin's drawings on a page: new ones take the place of the old ones, and a failure leaves the page as it was.
+// A pretend Figma page stands in for the real one.
+{
+  const page: any = { name: "Tables", children: [], getPluginData: (k: string) => (k === "page" ? "1" : ""), setPluginData() {}, async loadAsync() {} };
+  const add = (name: string, x: number, tag = ""): any => {
+    const frame: any = { name, x, y: 10, width: 100, removed: false, getPluginData: () => tag, remove() { frame.removed = true; page.children = page.children.filter((n: any) => n !== frame); } };
+    page.children = [...page.children, frame];
+    return frame;
+  };
+  (globalThis as any).figma = { root: { children: [page] } };
+  add("The user's own", 0);
+  add("Old", 300, "drawing");
+  const draw = (...names: string[]) => replaceDrawings({ page: "Tables", pageTag: "page", drawingTag: "tag", gap: 20 }, names.map((name) => (_page, made) => {
+    const frame = add(name, 0, "drawing");
+    made(frame);
+    if (name === "Broken") throw new Error("failed halfway");
+    return frame;
+  }));
+  const shown = () => page.children.map((n: any) => `${n.name} ${n.x}`);
+  await assert.rejects(() => draw("New", "Broken"), /failed halfway/);
+  assert.deepEqual(shown(), ["The user's own 0", "Old 300"]);
+  assert.equal(await draw("New", "Newer"), "Tables");
+  assert.deepEqual(shown(), ["The user's own 0", "New 300", "Newer 420"]);
+  delete (globalThis as any).figma;
 }
 
 // Components (components-spec.md): made only from the variables and text styles the plugin makes.

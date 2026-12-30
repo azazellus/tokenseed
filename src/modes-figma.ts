@@ -3,14 +3,13 @@
 // place when its theme or appearance was renamed, adds missing modes, and reports modes nobody uses.
 // It never deletes a mode.
 
+import { isTokenCollection } from "./foundations.ts";
 import type { Inputs, Plan, ReportEntry } from "./foundations.ts";
+import { errorText } from "./shared-figma.ts";
 
 // Stored on each collection: which Figma mode belongs to which theme or appearance.
 // A theme or appearance keeps its key when renamed, so its mode is found again and renamed in place.
 const MODE_KEYS = "mode-keys";
-
-// The collections this plugin makes. Everything else in the file belongs to the user.
-export const OUR_COLLECTIONS = ["Primitives", "Theme", "Appearance", "ColorScheme"];
 
 // One planned mode and the existing Figma mode it maps to (none yet when it will be added).
 export type ModeMatch = { collection: string; name: string; key: string; modeId?: string; added?: boolean };
@@ -65,7 +64,7 @@ export function findOrphanModes(modes: ModeMatch[], collections: VariableCollect
   const matched = new Set(modes.map((m) => m.modeId));
   const out: ReportEntry[] = [];
   for (const col of collections) {
-    if (!OUR_COLLECTIONS.includes(col.name)) continue;
+    if (!isTokenCollection(col.name)) continue;
     // A new collection's untouched "Mode 1" is reused, so it is not an orphan.
     if (col.modes.length === 1 && col.modes[0].name === "Mode 1") continue;
     for (const m of col.modes) {
@@ -138,7 +137,7 @@ export function addMissingModes(
     for (const step of undo.reverse()) step();
     throw new Error(
       `Figma did not allow adding the mode "${current.name}" to the ${current.collection} collection. ` +
-      `Your Figma plan may limit the number of modes per collection. Use fewer themes or appearances. Nothing was changed. (${e instanceof Error ? e.message : e})`,
+      `Your Figma plan may limit the number of modes per collection. Use fewer themes or appearances. Nothing was changed. (${errorText(e)})`,
     );
   }
   return { modes: out, collections: all };

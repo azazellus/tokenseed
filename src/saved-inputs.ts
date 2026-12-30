@@ -2,15 +2,13 @@
 // Settings are saved inside each Figma file, so every file keeps its own.
 // Pure functions, no Figma API: src/figma.ts reads the file and saves the settings.
 
+import { isTokenCollection } from "./foundations.ts";
 import type { Inputs } from "./foundations.ts";
-
-// The collections the plugin makes. Variables in other collections are not its tokens.
-const TOKEN_COLLECTIONS = ["Primitives", "Theme", "Appearance", "ColorScheme"];
 
 // True when at least one variable is in a collection the plugin makes.
 // collectionOfEachVariable: the collection name of every variable in the file.
 export function fileHasTokens(collectionOfEachVariable: (string | undefined)[]): boolean {
-  return collectionOfEachVariable.some((name) => TOKEN_COLLECTIONS.includes(name ?? ""));
+  return collectionOfEachVariable.some(isTokenCollection);
 }
 
 // Settings as saved in the file. Nothing saved, or text that cannot be read, gives null.
