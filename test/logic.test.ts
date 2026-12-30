@@ -18,6 +18,7 @@ import { buildTextStyles, buildTextStyleTables, findOrphanTextStyles, shortNumbe
 import { appearancePreviews, brandStar } from "../src/previews.ts";
 import { addMissingModes, checkRenames, matchModes, nameModes } from "../src/modes-figma.ts";
 import { replaceDrawings } from "../src/shared-figma.ts";
+import { findMistakes, fontMistake } from "../src/mistakes.ts";
 import { fileHasTokens, inputsToShow, readSavedInputs } from "../src/saved-inputs.ts";
 import { clampWindowSize, WINDOW_SIZE } from "../src/window-size.ts";
 import { buildColorMaps, MAP_BLOCKS, MAP_HEIGHT, MAP_WIDTH } from "../src/color-maps.ts";
@@ -2052,6 +2053,56 @@ assert.ok(checksOf({ numberOfThemes: 1, themes: [{ ...themeA, custom: { action: 
   reused.data = JSON.stringify({ k1: reused.modes[0].modeId });
   const newFirst: Inputs = { numberOfThemes: 2, themes: [themeA, themeA], themeNames: ["A", "Z"], themeKeys: ["k2", "k1"] };
   assert.deepEqual(matchModes(buildPlan(spec, newFirst), newFirst, [reused]).filter((m) => m.collection === "Theme").map((m) => m.modeId), [undefined, reused.modes[0].modeId]);
+}
+
+// The mistakes the Edit tab shows next to each field (src/mistakes.ts): the same ones that stop Generate tokens.
+{
+  const fonts = { Inter: ["Regular", "Bold"], Poster: ["Black"] };
+  const color = (hex: string) => ({ hex });
+  const theme = { brand: color("#553ADF"), success: color("#48A13F"), danger: color("#E74B3C"), warning: color("#CE6924"), info: color("#4785E6"), fontFamily: "Inter" };
+  const base: Inputs = { numberOfThemes: 1, themes: [theme] };
+  const two: Inputs = { numberOfThemes: 2, themes: [theme, theme] };
+  const added = (...names: string[]): Inputs => ({ ...base, customRoles: names, themes: [{ ...theme, custom: Object.fromEntries(names.map((n) => [n, color("#0E7C86")])) }] });
+  const modes = (...names: string[]) => names.map((name) => ({ name, base: "Dark" }));
+  const where = (inputs: Inputs) => findMistakes(spec, inputs, fonts).map((m) => [m.field, m.theme ?? m.mode, m.role].filter((x) => x !== undefined && x !== "").join(" "));
+  // Each case: the form, and the fields that must have a message.
+  const cases: [Inputs, string[]][] = [
+    [base, []],
+    [{ ...base, themes: [{ ...theme, titleFontFamily: "Poster" }] }, []],
+    [{ ...base, themes: [{ ...theme, neutral: color("") }] }, []], // the neutral is optional
+    [{ ...base, themes: [{ ...theme, neutral: color("#80") }] }, ["color 0 neutral"]],
+    [{ ...base, themes: [{ ...theme, brand: color("") }] }, ["color 0 brand"]],
+    [{ ...two, themes: [theme, { ...theme, success: color("#48A1") }] }, ["color 1 success"]],
+    [{ ...base, themes: [{ ...theme, fontFamily: "Nowhere" }] }, ["font 0"]], // titles use the same font: one message
+    [{ ...base, themes: [{ ...theme, titleFontFamily: "Nowhere" }] }, ["title font 0"]],
+    [added("accent", "accent-two"), []],
+    [added(""), ["color name"]],
+    [added("My color"), ["color name My color"]],
+    [added("brand"), ["color name brand"]],
+    [added("link"), ["color name link"]],
+    [{ ...two, themeNames: ["Shop", "Night shop"] }, []],
+    [{ ...two, themeNames: ["", ""] }, []], // empty names get default ones
+    [{ ...two, themeNames: ["Shop", "Shop"] }, ["theme name 1"]],
+    [{ ...two, themeNames: ["Shop/day", "Night"] }, ["theme name 0"]],
+    [{ ...base, extraAppearances: modes("Dim", "Night") }, []],
+    [{ ...base, extraAppearances: modes("Dim", "Dim") }, ["color mode name 1"]],
+    [{ ...base, extraAppearances: modes("Dark") }, ["color mode name 0"]],
+    [{ ...base, includeDark: false, extraAppearances: modes("Dark") }, ["color mode name 0"]],
+    [{ ...base, extraAppearances: modes("Dim!") }, ["color mode name 0"]],
+  ];
+  for (const [inputs, fields] of cases) {
+    const label = JSON.stringify(inputs);
+    assert.deepEqual(where(inputs), fields, label);
+    // The report agrees: it stops for exactly the forms that have a message.
+    const withStyles = { ...inputs, themes: inputs.themes.map((t) => ({ ...t, availableWeights: (fonts as any)[t.fontFamily], availableTitleWeights: (fonts as any)[t.titleFontFamily ?? ""] })) };
+    const stops = buildPlan(spec, withStyles).report.filter((r) => ["missing_input", "invalid_hex"].includes(r.check));
+    assert.equal(stops.length, fields.length, label);
+  }
+  // The window sends stand-in names for the palettes, and the names as typed next to them.
+  const typed = findMistakes(spec, added("accent", "2nd added"), fonts, ["accent", " accent "]);
+  assert.deepEqual(typed, [{ field: "color name", role: "2nd added", text: "“accent” is already the name of another color. Choose a different one." }]);
+  assert.equal(fontMistake(spec, "Poster", fonts), null, "a font with one heavy style can be used");
+  assert.match(fontMistake(spec, "Nowhere", fonts)!, /^Nowhere is not installed/);
 }
 
 // The plugin's drawings on a page: new ones take the place of the old ones, and a failure leaves the page as it was.

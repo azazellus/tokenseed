@@ -57,7 +57,8 @@ tokenseed/
 │   ├── palette.ts       ← builds a 13-step palette and fixes low contrast
 │   ├── naming.ts        ← chooses each palette's name from its hue
 │   ├── foundations.ts   ← turns the form's inputs into the full plan of variables and checks
-│   ├── validate.ts      ← checks HEX values
+│   ├── validate.ts      ← checks HEX values and names
+│   ├── mistakes.ts      ← what is wrong in the form, field by field, for the messages in the Edit tab
 │   ├── tables.ts        ← describes the color tables
 │   ├── color-maps.ts    ← describes the ColorScheme color maps
 │   ├── text-styles.ts   ← describes the Android, iOS, and web text styles

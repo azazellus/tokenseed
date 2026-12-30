@@ -2185,6 +2185,14 @@
   function validateHex(hex) {
     return isValidHex(hex) ? [] : [{ check: "invalid_hex", message: `"${hex}" is not a #RRGGBB value.` }];
   }
+  function nameProblem(names, i, rule) {
+    var _a;
+    const name = names[i];
+    if (!name) return "empty";
+    if (!new RegExp(rule.namePattern).test(name)) return "characters";
+    if ((_a = rule.reservedNames) == null ? void 0 : _a.includes(name)) return "reserved";
+    return names.indexOf(name) === i ? null : "used";
+  }
 
   // src/naming.ts
   function hslHue(hex) {
@@ -2562,9 +2570,9 @@
       return stop();
     }
     const themeModes = themeModeNames(spec, n, inputs.themeNames);
-    const namePattern = new RegExp(spec.inputs.themeNames.namePattern);
     themeModes.forEach((name, i) => {
-      if (!namePattern.test(name)) {
+      const problem = nameProblem(themeModes, i, spec.inputs.themeNames);
+      if (problem === "characters") {
         add(
           "missing_input",
           "Theme",
@@ -2574,7 +2582,7 @@
           name,
           `"${name}" is not a valid theme name.`
         );
-      } else if (themeModes.indexOf(name) !== i) {
+      } else if (problem) {
         add("missing_input", "Theme", `theme ${i + 1} name`, "Global", "unique theme name", name, `"${name}" is used by more than one theme.`);
       }
     });
@@ -2615,7 +2623,8 @@
     const customRoles = ((_c = inputs.customRoles) != null ? _c : []).map((r) => String(r != null ? r : "").trim());
     customRoles.forEach((r, i) => {
       const label2 = `custom color ${i + 1}`;
-      if (!new RegExp(cr.namePattern).test(r)) {
+      const problem = nameProblem(customRoles, i, cr);
+      if (problem === "empty" || problem === "characters") {
         add(
           "missing_input",
           "Theme",
@@ -2625,9 +2634,9 @@
           r,
           r ? `"${r}" is not a valid color role name. Use lowercase letters and numbers, with single hyphens between them.` : `The ${label2} needs a role name.`
         );
-      } else if (cr.reservedNames.includes(r)) {
+      } else if (problem === "reserved") {
         add("missing_input", "Theme", label2, "Global", `not ${cr.reservedNames.join(", ")}`, r, `"${r}" is already used by the spec.`);
-      } else if (customRoles.indexOf(r) !== i) {
+      } else if (problem === "used") {
         add("missing_input", "Theme", label2, "Global", "unique role name", r, `"${r}" is used by more than one custom color.`);
       }
     });
@@ -2737,13 +2746,13 @@
     }
     const xa = spec.inputs.extraAppearances;
     const extraNames = [];
-    const seenModes = new Set(xa.reservedNames);
     const filledNames = extraAppearanceNames(spec, (_h = inputs.extraAppearances) != null ? _h : []);
     ((_i = inputs.extraAppearances) != null ? _i : []).forEach((a, i) => {
       var _a2, _b2;
       const label2 = `extra appearance ${i + 1}`;
       const name = filledNames[i];
-      if (!new RegExp(xa.namePattern).test(name)) {
+      const problem = nameProblem(filledNames, i, xa);
+      if (problem === "characters") {
         add(
           "missing_input",
           "Appearance",
@@ -2753,10 +2762,9 @@
           name,
           `"${name}" is not a valid appearance name.`
         );
-      } else if (seenModes.has(name)) {
+      } else if (problem) {
         add("missing_input", "Appearance", label2, "Global", "unique, not Light or Dark", name, `"${name}" is already an appearance.`);
       }
-      seenModes.add(name);
       const rule = xa.canvasStep[a == null ? void 0 : a.base];
       if (!rule) {
         add("missing_input", "Appearance", label2, "Global", xa.bases.join(" or "), String(a == null ? void 0 : a.base), `The base of "${name}" must be Light or Dark.`);
@@ -3284,6 +3292,52 @@
   function brandStar(anchor, hexes) {
     if (!(anchor in hexes)) return null;
     return anchor <= STAR_LIGHT_UP_TO ? { step: anchor, color: hexes[String(STAR_DARK_STEP)] } : { step: anchor };
+  }
+
+  // src/mistakes.ts
+  function fontMistake(spec, family, fontStyles2) {
+    if (!family) return "Choose a font.";
+    if (standardWeights(spec, fontStyles2[family]).length > 0) return null;
+    return `${family} is not installed on this computer. Install it, or choose another font.`;
+  }
+  function findMistakes(spec, inputs, fontStyles2, colorNames = ((_a) => (_a = inputs.customRoles) != null ? _a : [])()) {
+    var _a2, _b, _c;
+    const found = [];
+    const rules = spec.inputs;
+    const statusRoles = (_a2 = inputs.statusRoles) != null ? _a2 : rules.statusRoles.default;
+    const customRoles = (_b = inputs.customRoles) != null ? _b : [];
+    inputs.themes.forEach((t, theme) => {
+      var _a3, _b2, _c2, _d, _e, _f;
+      for (const role of ["brand", "neutral", ...statusRoles, ...customRoles]) {
+        const color = customRoles.includes(role) ? (_a3 = t.custom) == null ? void 0 : _a3[role] : t[role];
+        const hex = (_c2 = (_b2 = color == null ? void 0 : color.hex) == null ? void 0 : _b2.trim().toUpperCase()) != null ? _c2 : "";
+        if (!hex && role === "neutral") continue;
+        if (!hex) found.push({ field: "color", theme, role, text: "This color is empty. Type a HEX value, such as #48A13F." });
+        else if (validateHex(hex).length > 0) found.push({ field: "color", theme, role, text: "This is not a color. Type a HEX value, such as #48A13F." });
+      }
+      const font = fontMistake(spec, (_e = (_d = t.fontFamily) == null ? void 0 : _d.trim()) != null ? _e : "", fontStyles2);
+      if (font) found.push({ field: "font", theme, text: font });
+      const title = ((_f = t.titleFontFamily) == null ? void 0 : _f.trim()) ? fontMistake(spec, t.titleFontFamily.trim(), fontStyles2) : null;
+      if (title) found.push({ field: "title font", theme, text: title });
+    });
+    const names = colorNames.map((n) => n.trim());
+    names.forEach((name, i) => {
+      const problem = nameProblem(names, i, rules.customRoles);
+      if (!problem) return;
+      const isColor = ["brand", "neutral", ...rules.statusRoles.allowed].includes(name);
+      found.push({ field: "color name", role: customRoles[i], text: problem === "empty" ? "Give this color a name." : problem === "characters" ? "A color name can only have lowercase letters, numbers and single hyphens." : problem === "reserved" && !isColor ? `\u201C${name}\u201D is already used by other tokens. Choose a different name.` : `\u201C${name}\u201D is already the name of another color. Choose a different one.` });
+    });
+    const themeNames = themeModeNames(spec, inputs.themes.length, inputs.themeNames);
+    themeNames.forEach((name, theme) => {
+      const problem = nameProblem(themeNames, theme, rules.themeNames);
+      if (problem) found.push({ field: "theme name", theme, text: problem === "characters" ? "A theme name can only have letters, numbers and single spaces. Press Rename to change it." : `\u201C${name}\u201D is already the name of another theme. Press Rename to change it.` });
+    });
+    const modeNames = extraAppearanceNames(spec, (_c = inputs.extraAppearances) != null ? _c : []);
+    modeNames.forEach((name, mode) => {
+      const problem = nameProblem(modeNames, mode, rules.extraAppearances);
+      if (problem) found.push({ field: "color mode name", mode, text: problem === "characters" ? "A color mode name can only have letters, numbers and single spaces." : name === "Dark" && inputs.includeDark === false ? "\u201CDark\u201D is kept for the Dark color mode. Choose a different name." : `\u201C${name}\u201D is already the name of another color mode.` });
+    });
+    return found;
   }
 
   // src/font-preview.ts
@@ -6778,14 +6832,16 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     if (msg.type === "tables") return updateTablesOnly();
     if (msg.type === "export") return exportTokens(msg.options);
     if (msg.type === "components") return makeComponents(msg.choices);
-    if (msg.type === "names") return previewNames(msg.inputs);
+    if (msg.type === "names") return previewNames(msg.inputs, msg.colorNames);
     if (msg.type === "font-preview") {
-      const lines = fontPreviewLines(tokens_default, msg, await loadFontStyles());
+      const fonts = await loadFontStyles();
+      const lines = fontPreviewLines(tokens_default, msg, fonts);
       const drawings = await Promise.all(lines.map(async (l) => ({
         kind: l.kind,
         family: l.family,
         text: l.text,
-        svg: await drawFontPreview(l).catch(() => null)
+        svg: await drawFontPreview(l).catch(() => null),
+        mistake: fontMistake(tokens_default, l.family, fonts)
       })));
       return figma.ui.postMessage({ type: "font-preview-result", id: msg.id, lines: drawings });
     }
@@ -6878,9 +6934,11 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
   function sendFailure(action, e) {
     figma.ui.postMessage({ type: "failure", action, message: errorText(e) });
   }
-  function previewNames(inputs) {
+  async function previewNames(inputs, colorNames) {
     var _a;
+    let mistakes = [];
     try {
+      mistakes = findMistakes(tokens_default, inputs, await loadFontStyles(), colorNames);
       const naming = namePalettes(tokens_default, inputs);
       const built = naming.build();
       const notes = [...naming.closeToBrand, ...naming.similar].map((s) => ({ theme: s.theme, role: s.role, note: s.note }));
@@ -6903,9 +6961,9 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
       const brandPalette = built.find((x) => x.name === brandName);
       const brandSteps = Object.fromEntries(steps.map((s) => [s, brandPalette ? brandPalette.steps[s].hex : gray[String(s)]]));
       const previews = appearancePreviews(tokens_default, inputs, naming.neutralStepsOf(0), brandSteps);
-      figma.ui.postMessage({ type: "names-result", similar: notes, palettes, previews });
+      figma.ui.postMessage({ type: "names-result", similar: notes, palettes, previews, mistakes });
     } catch (e) {
-      figma.ui.postMessage({ type: "names-result", similar: [], palettes: [], previews: [] });
+      figma.ui.postMessage({ type: "names-result", similar: [], palettes: [], previews: [], mistakes });
     }
   }
   async function drawTextTables() {

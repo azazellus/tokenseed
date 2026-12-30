@@ -6,6 +6,8 @@ import spec from "../spec/tokens.json";
 import { buildPlan, COLLECTION_NAMES, hueOnlyShifts, isTokenCollection, namePalettes, appearanceRenames, themeRenames } from "./foundations.ts";
 import type { CollectionName, Inputs, Plan, ReportEntry, Value, VariableDef } from "./foundations.ts";
 import { appearancePreviews, brandStar } from "./previews.ts";
+import { findMistakes, fontMistake } from "./mistakes.ts";
+import type { Mistake } from "./mistakes.ts";
 import { fontPreviewLines } from "./font-preview.ts";
 import { drawFontPreview } from "./font-preview-figma.ts";
 import { chosenPlatforms, skippedCollections, tableSourceAfterWrite } from "./selection.ts";
@@ -112,6 +114,7 @@ async function settingsForThisFile(): Promise<{ inputs: Inputs | null; hasTokens
 figma.ui.onmessage = async (msg: {
   type: string; inputs: Inputs; write: boolean; options: ExportChoice; mode: string; width: number; height: number;
   id: string; fontFamily: string; titleFontFamily: string; titleWeight?: string; choices: ComponentChoices;
+  colorNames?: string[];
 }) => {
   // While the resize handle is dragged, the window follows it. The size is remembered when it is released.
   if (msg.type === "resize" || msg.type === "resize-end") {
@@ -124,12 +127,13 @@ figma.ui.onmessage = async (msg: {
   if (msg.type === "tables") return updateTablesOnly();
   if (msg.type === "export") return exportTokens(msg.options);
   if (msg.type === "components") return makeComponents(msg.choices);
-  if (msg.type === "names") return previewNames(msg.inputs);
+  if (msg.type === "names") return previewNames(msg.inputs, msg.colorNames);
   if (msg.type === "font-preview") {
     // The id goes back with the answer, so the window knows which theme and which choice it belongs to.
-    const lines = fontPreviewLines(spec, msg, await loadFontStyles());
+    const fonts = await loadFontStyles();
+    const lines = fontPreviewLines(spec, msg, fonts);
     const drawings = await Promise.all(lines.map(async (l) => ({
-      kind: l.kind, family: l.family, text: l.text, svg: await drawFontPreview(l).catch(() => null),
+      kind: l.kind, family: l.family, text: l.text, svg: await drawFontPreview(l).catch(() => null), mistake: fontMistake(spec, l.family, fonts),
     })));
     return figma.ui.postMessage({ type: "font-preview-result", id: msg.id, lines: drawings });
   }
@@ -246,8 +250,11 @@ function sendFailure(action: "run" | "tables" | "export" | "components", e: unkn
 // (close_to_brand), and which get a palette that looks quite different from the color picked
 // (hue_only_shift), so it can show a notice next to them.
 // It also gets every color's palette, shown next to the color as a strip of 13 steps. Writes nothing.
-function previewNames(inputs: Inputs): void {
+// colorNames: the names of the added colors as typed (src/mistakes.ts).
+async function previewNames(inputs: Inputs, colorNames?: string[]): Promise<void> {
+  let mistakes: Mistake[] = [];
   try {
+    mistakes = findMistakes(spec, inputs, await loadFontStyles(), colorNames);
     const naming = namePalettes(spec, inputs);
     const built = naming.build();
     const notes = [...naming.closeToBrand, ...naming.similar].map((s) => ({ theme: s.theme, role: s.role, note: s.note }));
@@ -275,9 +282,9 @@ function previewNames(inputs: Inputs): void {
     const brandPalette = built.find((x) => x.name === brandName);
     const brandSteps: Record<string, string> = Object.fromEntries(steps.map((s) => [s, brandPalette ? brandPalette.steps[s].hex : gray[String(s)]]));
     const previews = appearancePreviews(spec, inputs, naming.neutralStepsOf(0) as unknown as Record<string, string>, brandSteps);
-    figma.ui.postMessage({ type: "names-result", similar: notes, palettes, previews });
+    figma.ui.postMessage({ type: "names-result", similar: notes, palettes, previews, mistakes });
   } catch {
-    figma.ui.postMessage({ type: "names-result", similar: [], palettes: [], previews: [] });
+    figma.ui.postMessage({ type: "names-result", similar: [], palettes: [], previews: [], mistakes });
   }
 }
 

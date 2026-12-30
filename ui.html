@@ -465,6 +465,19 @@
   .palette > span { position: relative; flex: 1 0 0; min-width: 0; padding: 6px; display: block; font: 500 14px/20px var(--sans); overflow: hidden; white-space: nowrap; }
   .palette .star { position: absolute; top: 9px; right: 3px; width: 14px; height: 14px; }
   .similar-note { padding-left: 116px; }
+  /* Mistakes in the form (showMistakes): a red line around the field, and what is wrong next to it. */
+  .hex.wrong, .role-field.wrong, .picker.wrong { box-shadow: inset 0 0 0 1px var(--error), var(--concave) !important; }
+  .mistake { display: flex; align-items: center; gap: 6px; color: var(--error); font: 500 12px/16px var(--sans); }
+  .mistake .icon.tinted { width: 14px; height: 14px; background: var(--error); }
+  .color-row > .mistake { flex-basis: 100%; padding-left: 116px; }
+  .color-row > .mistake.inside { flex: 1 1 0; min-width: 0; min-height: 48px; padding: 0 16px; border-radius: 8px; background: var(--add-bg); box-shadow: var(--line), var(--concave); } /* a color that is not valid: in the place of its palette */
+  .mistake.inside, .theme > .mistake, .font-preview .mistake { gap: 8px; font-size: 14px; line-height: 20px; }
+  .mistake.inside .icon.tinted, .theme > .mistake .icon.tinted, .font-preview .mistake .icon.tinted { width: 16px; height: 16px; }
+  .theme > .mistake { padding-left: 16px; }
+  .appearance > .mistake { margin-top: -8px; }
+  /* A red dot after the name of a theme with a mistake that is not on screen. */
+  .theme-tab.has-mistake .name { position: relative; }
+  .theme-tab.has-mistake .name::after { content: ""; position: absolute; top: 4px; right: -12px; width: 8px; height: 8px; border-radius: 50%; background: var(--error); }
   /* Hue shift: a round button at the end of each palette (the neutral row keeps its place empty), and the curve below. */
   .hue-toggle { flex-shrink: 0; }
   div.hue-toggle { width: 24px; }
@@ -493,6 +506,10 @@
   .color-row:hover .row-actions, .color-row:focus-within .row-actions { display: flex; }
   .color-row:hover .role-field[readonly], .color-row:focus-within .role-field[readonly] { width: 48px; }
   .color-row:has(.role-field:not([readonly])) .row-actions { display: none; }
+  /* A name with a mistake stays a field. Pointing at its row still offers Remove, at the end of the field. */
+  .color-row:hover:has(.role-field.wrong:not(:focus)) .row-actions { display: flex; left: 80px; top: 0; }
+  .color-row:has(.role-field.wrong) .row-actions .rename { display: none; }
+  .color-row:hover .role-field.wrong:not(:focus) { width: 76px; }
   .round { width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; border-radius: 512px; background: var(--action-bg); box-shadow: var(--line), var(--convex); }
   .round.remove .icon.tinted { background: var(--error); }
   .round.rename .icon.tinted { background: var(--accent); }
@@ -1347,7 +1364,7 @@
       p.head.setAttribute("aria-selected", String(on));
     }
     deleteThemeButton.classList.toggle("hidden", !panel || panel === themePanels()[0]);
-    placeThumb();
+    showMistakes(); // the red dots depend on the theme that shows
     slideThemes(before, panel);
   }
   // The slide: a theme to the right of the old one comes in from the right, one to the left from the left.
@@ -1613,9 +1630,11 @@
     const box = panel.querySelector(".font-preview");
     box.classList.remove("loading");
     // The drawings come from Figma, with the letters as shapes. A font that is not available is named instead.
-    box.innerHTML = lines.map((l) => (l.svg
+    // When the title and the text use the same missing font, it is named once.
+    box.innerHTML = [...new Set(lines.map((l) => (l.svg
       ? `<div class="${l.kind}" role="img" aria-label="${esc(`${l.family}: ${l.text}`)}">${l.svg}</div>`
-      : `<div class="missing">${esc(l.family || "This font")} is not available, so it has no preview.</div>`)).join("");
+      : l.mistake ? `<div class="mistake">${mistakeText(l.mistake)}</div>`
+      : `<div class="missing">${esc(l.family || "This font")} is not available, so it has no preview.</div>`)))].join("");
   }
 
   // The four status colors are always in use: the window has no switch to turn one off.
@@ -1647,7 +1666,8 @@
     input.readOnly = input.value.trim() !== "";
     input.oninput = () => syncRoleNames(id, input);
     input.addEventListener("keydown", (e) => { if (e.key === "Enter") input.blur(); });
-    input.addEventListener("blur", () => { if (input.value.trim()) input.readOnly = true; });
+    // A name with a mistake stays a field (showMistakes), so it does not turn into text for a moment here.
+    input.addEventListener("blur", () => { if (input.value.trim() && !mistakes.some((m) => m.inputs.includes(input))) input.readOnly = true; });
     row.querySelector(".remove").onclick = () => removeCustomColor(id);
     row.querySelector(".rename").onclick = () => { input.readOnly = false; input.focus(); input.select(); };
     const fields = colorFields(value ?? EMPTY_COLOR);
@@ -1694,8 +1714,8 @@
   // The added color each role name of the last question stands for.
   let askedRoles = new Map();
   // An added color whose name cannot be used yet (it is empty, used twice, or the name of a built-in color) is asked
-  // about as "2nd added", so every color keeps a palette of its own while it is being named. Generate still
-  // sends the names as typed, and reports what is wrong with them.
+  // about as "2nd added", so every color keeps a palette of its own while it is being named. The names as typed go
+  // along (colorNames), so the plugin can say what is wrong with them.
   function sendNames() {
     askedRoles = new Map();
     const builtIn = ["neutral", "brand", ...STATUS];
@@ -1704,7 +1724,7 @@
       const free = name && !builtIn.includes(name) && !askedRoles.has(name);
       askedRoles.set(free ? name : `${["1st", "2nd", "3rd"][i] ?? `${i + 1}th`} added`, id);
     });
-    parent.postMessage({ pluginMessage: { type: "names", inputs: readInputs([...askedRoles.keys()]) } }, "*");
+    parent.postMessage({ pluginMessage: { type: "names", inputs: readInputs([...askedRoles.keys()]), colorNames: customIds.map(roleOf) } }, "*");
   }
   // While a hue knob is dragged, the palette follows it: asks at most ten times a second, without waiting for a pause.
   let soonTimer = null;
@@ -1717,6 +1737,8 @@
   themesBox.addEventListener("input", askNames);
   themesBox.addEventListener("change", askNames);
   new MutationObserver(askNames).observe(themesBox, { childList: true }); // a theme added or removed
+  themeTabs.addEventListener("input", askNames); // a theme being renamed
+  themeTabs.addEventListener("change", askNames);
   // The row of one color: a built-in role by name, an added color by the name it was asked about with.
   function colorRow(themeIndex, role) {
     const panel = themePanels()[themeIndex];
@@ -1912,6 +1934,82 @@
     }
   }
 
+  // ---------- Mistakes ----------
+  // What is wrong in the form, next to the field it is about. The plugin finds the mistakes with the rules of the report
+  // (src/mistakes.ts) and sends them with "names-result". A mistake shows once its field is left, not while someone is
+  // still typing; from then on it follows what is typed, and goes away as soon as the value is right.
+  let mistakes = []; // of the last answer: { text, inputs, marked, theme, isName, place }
+  let mistakeNotes = []; // the messages on screen
+  let shownMistakes = new Set(); // the field of each mistake on screen
+  const mistakeText = (text) => `${cardIcon("warning", 16)}<span>${esc(text)}</span>`;
+  // Where a mistake belongs. inputs: what someone types or chooses in. marked: what gets the red line.
+  // place(note): puts one message where it belongs, for each of the elements in "at".
+  function locateMistake(m) {
+    const theme = themePanels()[m.theme];
+    if (m.field === "color") {
+      const row = colorRow(m.theme, m.role);
+      const strip = row?.querySelector(".palette");
+      return row && { theme, inputs: [row.querySelector(".hex input")], marked: [row.querySelector(".hex")], at: [strip],
+        place: (note, el) => { note.classList.add("inside"); el.before(note); el.classList.add("hidden"); } };
+    }
+    if (m.field === "color name") {
+      // The same name shows in every theme, so its message does too.
+      const rows = [...themesBox.querySelectorAll(`[data-custom="${askedRoles.get(m.role)}"]`)];
+      const names = rows.map((r) => r.querySelector(".role-field"));
+      return rows.length > 0 && { inputs: names, marked: names, at: rows,
+        place: (note, row) => { const other = row.querySelector(".similar-note, .scheme-note"); if (other) other.before(note); else row.append(note); } };
+    }
+    if (m.field === "font" || m.field === "title font") {
+      const picker = theme?.querySelector(`.picker.font[data-font="${m.field === "font" ? "text" : "title"}"]`);
+      return picker && { theme, inputs: [picker.querySelector("select")], marked: [picker], at: [] }; // the preview box says what is wrong
+    }
+    if (m.field === "theme name") {
+      return theme && { theme, isName: true, inputs: [theme.head], marked: [], at: [theme.querySelector(".group.palettes")], place: (note, el) => el.before(note) };
+    }
+    const mode = appearancesBox.querySelectorAll('[data-kind="extra"]')[m.mode];
+    return mode && { inputs: [mode.head], marked: [], at: [mode.head], place: (note, el) => el.after(note) };
+  }
+  function setMistakes(list) {
+    mistakes = list.map((m) => { const at = locateMistake(m); return at && { ...at, text: m.text }; }).filter(Boolean);
+    showMistakes();
+  }
+  function showMistakes() {
+    for (const note of mistakeNotes) note.remove();
+    mistakeNotes = [];
+    for (const el of themesBox.querySelectorAll(".wrong")) el.classList.remove("wrong");
+    for (const el of themesBox.querySelectorAll("[aria-invalid]")) el.removeAttribute("aria-invalid");
+    for (const el of themesBox.querySelectorAll(".palette.hidden")) el.classList.remove("hidden");
+    const active = document.activeElement;
+    const typingIn = (m) => active?.matches("input") && m.inputs.some((el) => el.contains(active));
+    const shown = mistakes.filter((m) => shownMistakes.has(m.inputs[0]) || !typingIn(m));
+    shownMistakes = new Set(shown.map((m) => m.inputs[0]));
+    for (const m of shown) {
+      for (const el of m.marked) el.classList.add("wrong");
+      for (const el of m.inputs) if (el.matches("input, select")) el.setAttribute("aria-invalid", "true");
+      for (const el of m.at) {
+        const note = document.createElement("div");
+        note.className = "mistake";
+        note.innerHTML = mistakeText(m.text);
+        m.place(note, el);
+        mistakeNotes.push(note);
+      }
+    }
+    // The name of an added color reads as text once it is right. With a mistake it stays a field.
+    for (const el of themesBox.querySelectorAll(".role-field")) {
+      if (el !== active) el.readOnly = el.value.trim() !== "" && !el.classList.contains("wrong");
+    }
+    // The dot: a mistake in a theme that is not on screen, or in the name of any theme.
+    for (const p of themePanels()) {
+      const dot = shown.some((m) => m.theme === p && (m.isName || !p.classList.contains("active")));
+      p.head.classList.toggle("has-mistake", dot);
+      if (dot) p.head.setAttribute("aria-description", "Has a mistake");
+      else p.head.removeAttribute("aria-description");
+    }
+    placeThumb();
+  }
+  // Leaving a field asks again, so its mistake shows even when nothing was typed (a color added without a name).
+  themesBox.addEventListener("focusout", (e) => { if (e.target.matches("input")) askNames(); });
+
   function refreshAddTheme() {
     addThemeTab.disabled = themePanels().length >= MAX_THEMES;
   }
@@ -2045,6 +2143,7 @@
   document.getElementById("addDark").onclick = () => addAppearance("Dark", { base: "Dark", canvasStep: DARK_DEFAULT });
   // A card's colors depend on its steps, so a change there asks the plugin again, like a change of color.
   appearancesBox.addEventListener("change", askNames);
+  appearancesBox.addEventListener("input", askNames); // a color mode being renamed
   new MutationObserver(askNames).observe(appearancesBox, { childList: true }); // an appearance added or removed
   document.getElementById("addAppearance").onclick = () => addAppearance("extra");
 
@@ -2422,7 +2521,7 @@
       document.documentElement.classList.add("ready");
     }
     if (msg.type === "font-preview-result") showFontPreview(msg);
-    if (msg.type === "names-result") { showPalettes(msg.palettes || []); showSimilar(msg.similar || []); showPreviews(msg.previews || []); }
+    if (msg.type === "names-result") { showPalettes(msg.palettes || []); showSimilar(msg.similar || []); showPreviews(msg.previews || []); setMistakes(msg.mistakes || []); }
     if (msg.type === "failure") {
       if (msg.action === "export") {
         const status = document.getElementById("exportStatus");

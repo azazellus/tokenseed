@@ -114,7 +114,7 @@ The Export tab exports tokens for developers. It changes nothing in your file.
 |---|---|
 | Figma cannot load the plugin after you moved or renamed its folder | Import `manifest.json` again from the folder's new location. |
 | A text style table says "Font not available" | That theme's font is not installed on this computer. Install it, then press Update tables. |
-| The report says "Stopped" | Read the errors in the report. Each one names the token and the mode it is about. Fix them in the Edit tab, then open the Generate tab again. |
+| The report says "Stopped" | Read the errors in the report. Each one names the token and the mode it is about. A wrong color, name, or font also has a red message next to its field in the Edit tab. Fix them there, then open the Generate tab again. |
 | "The text styles are not all in the file" when you generate components | Generate the text styles of that platform in the Generate tab, or choose another platform in the Components tab. |
 
 ## For developers

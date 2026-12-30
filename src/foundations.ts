@@ -4,7 +4,7 @@
 import { contrast, hexToOklch } from "./color.ts";
 import { buildHuePalette, buildNeutralPalette, buildPalette, closestStep, GRAY_HEX, neutralOf, paletteDifference, SHIFT_NOTICE_DISTANCE, shiftAt } from "./palette.ts";
 import type { HuePoint, Neutral, Palette } from "./palette.ts";
-import { validateHex } from "./validate.ts";
+import { nameProblem, validateHex } from "./validate.ts";
 import { assignPaletteNames, hslHue, hueDistance, similarPalettes } from "./naming.ts";
 import type { NamedColorInput, NamedPalette, SimilarNotice } from "./naming.ts";
 import { skippedCollections, unknownChoices } from "./selection.ts";
@@ -418,12 +418,12 @@ export function buildPlan(spec: Spec, inputs: Inputs): Plan {
   }
   // Theme mode names: the user's names, or the default names (section 5.1).
   const themeModes = themeModeNames(spec, n, inputs.themeNames);
-  const namePattern = new RegExp(spec.inputs.themeNames.namePattern);
   themeModes.forEach((name, i) => {
-    if (!namePattern.test(name)) {
+    const problem = nameProblem(themeModes, i, spec.inputs.themeNames);
+    if (problem === "characters") {
       add("missing_input", "Theme", `theme ${i + 1} name`, "Global", "letters, numbers and single spaces", name,
         `"${name}" is not a valid theme name.`);
-    } else if (themeModes.indexOf(name) !== i) {
+    } else if (problem) {
       add("missing_input", "Theme", `theme ${i + 1} name`, "Global", "unique theme name", name, `"${name}" is used by more than one theme.`);
     }
   });
@@ -471,12 +471,13 @@ export function buildPlan(spec: Spec, inputs: Inputs): Plan {
   const customRoles: string[] = (inputs.customRoles ?? []).map((r) => String(r ?? "").trim());
   customRoles.forEach((r, i) => {
     const label = `custom color ${i + 1}`;
-    if (!new RegExp(cr.namePattern).test(r)) {
+    const problem = nameProblem(customRoles, i, cr);
+    if (problem === "empty" || problem === "characters") {
       add("missing_input", "Theme", label, "Global", "lowercase letters, numbers and single hyphens", r,
         r ? `"${r}" is not a valid color role name. Use lowercase letters and numbers, with single hyphens between them.` : `The ${label} needs a role name.`);
-    } else if (cr.reservedNames.includes(r)) {
+    } else if (problem === "reserved") {
       add("missing_input", "Theme", label, "Global", `not ${cr.reservedNames.join(", ")}`, r, `"${r}" is already used by the spec.`);
-    } else if (customRoles.indexOf(r) !== i) {
+    } else if (problem === "used") {
       add("missing_input", "Theme", label, "Global", "unique role name", r, `"${r}" is used by more than one custom color.`);
     }
   });
@@ -572,18 +573,17 @@ export function buildPlan(spec: Spec, inputs: Inputs): Plan {
   // Extra appearances: user-named modes based on Light or Dark, each with its own canvas step.
   const xa = spec.inputs.extraAppearances;
   const extraNames: string[] = [];
-  const seenModes = new Set<string>(xa.reservedNames);
   const filledNames = extraAppearanceNames(spec, inputs.extraAppearances ?? []);
   (inputs.extraAppearances ?? []).forEach((a, i) => {
     const label = `extra appearance ${i + 1}`;
     const name = filledNames[i];
-    if (!new RegExp(xa.namePattern).test(name)) {
+    const problem = nameProblem(filledNames, i, xa);
+    if (problem === "characters") {
       add("missing_input", "Appearance", label, "Global", "letters, numbers and single spaces", name,
         `"${name}" is not a valid appearance name.`);
-    } else if (seenModes.has(name)) {
+    } else if (problem) {
       add("missing_input", "Appearance", label, "Global", "unique, not Light or Dark", name, `"${name}" is already an appearance.`);
     }
-    seenModes.add(name);
     const rule = xa.canvasStep[a?.base];
     if (!rule) {
       add("missing_input", "Appearance", label, "Global", xa.bases.join(" or "), String(a?.base), `The base of "${name}" must be Light or Dark.`);
@@ -1079,7 +1079,7 @@ export function themeModeNames(spec: Spec, n: number, names: string[] = []): str
 }
 
 // Names of the extra appearances: the user's names, or the default names (section 5.1).
-function extraAppearanceNames(spec: Spec, extras: AppearanceInput[]): string[] {
+export function extraAppearanceNames(spec: Spec, extras: AppearanceInput[]): string[] {
   return fillDefaultNames(extras.map((a) => a?.name), () => spec.inputs.extraAppearances.defaultName);
 }
 
