@@ -149,7 +149,7 @@ function renameSegmented(ctx: Ctx, plan: { pages: { name: string; components: st
     ctx.made.set(now, node);
     setTag(node, SET_TAG, now);
     if (node.name === before) node.name = figmaName(now); // a name given by the user stays
-    const about = { Segment: "One option of a segmented control.", "Segmented control": "Picks one of a few options, and applies it right away." }[now]!;
+    const about = { Segment: "One option of a segmented control.", "Segmented control": "Picks one of a few options, and applies it right away. Its segments are in a slot." }[now]!;
     if (["One tab of a tab bar.", "Switches between views."].includes(node.description)) node.description = about;
   }
   if (bar.type === "COMPONENT") for (const n of bar.children) {
@@ -466,12 +466,14 @@ const isSlot = (n: SceneNode | undefined): boolean => (n?.type as string | undef
 
 // Before a slot is made and filled. An error here leaves the component as it is.
 // - The components that go in it must be in the file, in the variants it needs.
-// - A component from before it had a slot loses the rows it had. Text typed in a copy of it would be lost with them, so a
-//   component that is used in a design or published is not changed.
+// - What a component had before it had a slot moves into it, when it is what the slot is for: copies keep their text.
+// - Otherwise, as in a menu made of Menu items, it is replaced. Text typed in a copy would be lost with it, so a component
+//   that is used in a design or published is not changed.
 async function checkSlots(old: Main | undefined, def: ComponentSet, ctx: Ctx): Promise<void> {
   for (const slot of def.variants[0].root.children) {
     if (slot.kind !== "frame" || !slot.slotFor) continue;
     if (old?.type === "COMPONENT" && old.children.some((n) => isSlot(n) && getTag(n, LAYER_TAG) === slot.name)) continue;
+    if (old?.type === "COMPONENT" && (await partsForSlot(old, slot, ctx)).length) continue;
     for (const l of slot.children) {
       const main = l.kind === "use" ? ctx.made.get(l.set) : undefined;
       if (l.kind !== "use" || main?.type !== "COMPONENT_SET") continue;
@@ -482,6 +484,30 @@ async function checkSlots(old: Main | undefined, def: ComponentSet, ctx: Ctx): P
       throw new Error("it is used in a design or published, and its new rows would replace the text typed there. It stays as it is. To get the new one, delete those copies and unpublish it, then generate again.");
     }
   }
+}
+
+// The instances directly in a component that belong in its slot: segments in a segmented control, also ones the user added.
+async function partsForSlot(node: FrameNode | ComponentNode, slot: Frame, ctx: Ctx): Promise<InstanceNode[]> {
+  const parts: InstanceNode[] = [];
+  for (const n of node.children) {
+    if (n.type !== "INSTANCE") continue;
+    const main = await n.getMainComponentAsync();
+    if (main && (main.parent ?? main) === ctx.made.get(slot.slotFor!)) parts.push(n);
+  }
+  return parts;
+}
+
+// Makes an empty slot in a component, with its property. Figma describes a slot as a frame with another type name, so it
+// is drawn like one. In a vertical slot, such as the one of a menu, what is added takes the full width.
+function makeSlot(owner: ComponentNode, slot: Frame, ctx: Ctx): FrameNode {
+  const before = new Set(Object.keys(owner.componentPropertyDefinitions));
+  const node = owner.createSlot() as unknown as FrameNode;
+  node.name = slot.name;
+  setTag(node, LAYER_TAG, slot.name);
+  const key = Object.keys(owner.componentPropertyDefinitions).find((k) => !before.has(k))!;
+  const main = ctx.made.get(slot.slotFor!)!;
+  owner.editComponentProperty(key, { name: slot.name, preferredValues: [{ type: main.type, key: main.key }], slotSettings: { stretchChildOnInsert: slot.dir === "VERTICAL" } });
+  return node;
 }
 
 // Puts the properties of a component made earlier in the right order. Figma cannot move a property, so they are removed and
@@ -602,7 +628,16 @@ async function drawFrame(node: FrameNode | ComponentNode, f: Frame, ctx: Ctx, li
 
 async function drawContent(node: FrameNode | ComponentNode, f: Frame, ctx: Ctx, links: Link[]): Promise<void> {
   const wanted = new Set(f.children.map((c) => c.name));
-  for (const c of f.children) if (c.kind === "frame" && !c.slotFor) regroup(node, c, wanted);
+  for (const c of f.children) {
+    if (c.kind !== "frame") continue;
+    if (!c.slotFor) regroup(node, c, wanted);
+    else if (!node.children.some((n) => isSlot(n) && getTag(n, LAYER_TAG) === c.name)) {
+      const parts = await partsForSlot(node, c, ctx);
+      if (!parts.length) continue;
+      const slot = makeSlot(node as ComponentNode, c, ctx);
+      for (const p of parts) slot.appendChild(p);
+    }
+  }
   // Layers from an earlier run that this version does not have any more go. Layers added by the user stay.
   for (const old of [...node.children]) if (getTag(old, LAYER_TAG) && !wanted.has(getTag(old, LAYER_TAG))) old.remove();
   let index = 0;
@@ -641,17 +676,9 @@ async function drawLayer(parent: FrameNode | ComponentNode, l: Layer, old: Scene
   };
   if (l.kind === "frame" && l.slotFor) {
     // A slot is filled once. After that its content belongs to the user, and only the slot itself is updated.
-    // Figma describes a slot as a frame with another type name, so it is drawn like one.
     const isNew = !isSlot(old);
-    const owner = parent as ComponentNode;
-    const before = new Set(Object.keys(owner.componentPropertyDefinitions));
-    const node = (isNew ? tag(owner.createSlot() as unknown as FrameNode) : old) as FrameNode;
+    const node = isNew ? makeSlot(parent as ComponentNode, l, ctx) : (old as FrameNode);
     await drawFrame(node, l, ctx, links, !isNew);
-    if (isNew) {
-      const key = Object.keys(owner.componentPropertyDefinitions).find((k) => !before.has(k))!;
-      const main = ctx.made.get(l.slotFor)!;
-      owner.editComponentProperty(key, { name: l.name, preferredValues: [{ type: main.type, key: main.key }], slotSettings: { stretchChildOnInsert: true } });
-    }
     return node;
   }
   if (l.kind === "frame") {

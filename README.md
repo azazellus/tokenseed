@@ -84,7 +84,7 @@ The Report card lists every error and warning. Press it to open or close it. If 
 
 Open the Components tab. It asks you to generate your tokens first if the file has none.
 
-Tick the components you want and choose their look: shadows on or off, thin or regular strokes, compact or comfortable sizes, and Android, iOS, or web text styles. Then press **Generate components**.
+Tick the components you want and choose their look: shadows on or off, thin or regular strokes, and Android, iOS, or web text styles. Then press **Generate components**.
 
 They are real Figma components, with variants for size, style, and state, and properties for their text and icons. The input field comes with its label above or inside: inside, the label shrinks and moves up when you click the field in a prototype. Press the button again after a change: the components update in place, and the instances in your designs stay linked and keep their own text.
 

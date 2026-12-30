@@ -1634,8 +1634,8 @@ The plugin makes Figma components from the tokens, each on its own page. The use
 | Feedback | Tag | Type (Neutral, Success, Warning, Danger, Info) | Label |
 | Feedback | Dialog | Type (Default, Danger) | Title, Show close, Show body, Body, Show cancel |
 | Feedback | Tooltip | Position (No arrow, Top, Bottom, Left, Right) | Label |
-| Navigation and layout | Segmented control, with its Segment | State (Default, Hover, Focus, Selected) on Segment | Label on Segment |
-| Navigation and layout | Tabs, with its Tab | State (Default, Hover, Focus, Selected) on Tab | Label on Tab |
+| Navigation and layout | Segmented control, with its Segment | State (Default, Hover, Focus, Selected) on Segment | Items, a slot. Label on Segment |
+| Navigation and layout | Tabs, with its Tab | State (Default, Hover, Focus, Selected) on Tab | Items, a slot. Label on Tab |
 | Navigation and layout | Card | None | Title, Body |
 | Navigation and layout | Avatar | Size (Small, Medium, Large), Content (Initials, Icon) | Initials, Icon |
 | Navigation and layout | List item | State (Default, Hover, Selected, Focus, Disabled, Danger), Trailing (None, Chevron, Check, Switch, Tag) | Show icon, Icon, Show avatar, Title, Show description, Description |
@@ -1653,7 +1653,7 @@ The plugin makes Figma components from the tokens, each on its own page. The use
 
 - **At rest.** When the field is empty and not in Focus, the label is in the field in the body style, and no value is shown.
 - **Raised.** In Focus, and when Filled is On, the label is at the top of the field in the helper style, with the value or the cursor below it.
-- **Height.** 52 pixels, with either value of the Size option.
+- **Height.** 52 pixels.
 - **Helper text.** It starts where the label starts, with the same padding as the field.
 - **Prototype.** A click on a Default or Hover field changes it to Focus, animated in 0.15 seconds. A variant that already has a prototype interaction keeps its own.
 
@@ -1664,9 +1664,9 @@ The plugin makes Figma components from the tokens, each on its own page. The use
 - **List item.** The Switch and Tag variants need those components in the file. Otherwise they are left out and reported. Show avatar needs Avatar. In the Selected state the avatar has `color/bg/selected/soft`, so it stands out from the row. A row is 40 pixels high without a description, and 56 with one. Danger is for an action such as Delete.
 - **Menu.** Its rows are List items in a slot named Items, so rows can be added, removed, and moved in every copy. List item is the suggested content, and a row that is added takes the width of the menu. The corner radius is 16 pixels: the 12 of a row plus the 4 of padding, so the corners run parallel. The plugin fills the slot once: after that, its content is not changed. Menu needs List item in the file. Otherwise it is not made, and the problem is reported.
 - **Earlier menus.** They had rows made with a Menu item component. The plugin does not make Menu item any more, and one that is in the file stays. The rows are replaced by the slot only when the menu is not published and not used in a design. Otherwise the menu stays as it is and the problem is reported, so no typed text is lost.
-- **Avatar.** Sizes of 24, 32, and 40 pixels, with either value of the Size option.
+- **Avatar.** Sizes of 24, 32, and 40 pixels.
 
-**Segmented control and Tabs.** A segmented control picks one of a few options: the selected one is a raised pill in a sunken bar. Tabs switch between views: the selected one is underlined. In an earlier version they were one component, Tabs, with a choice of look. A segmented Tabs in the file is renamed in place to SegmentedControl, with its part and its page, so instances stay linked and typed text is kept.
+**Segmented control and Tabs.** A segmented control picks one of a few options: the selected one is a raised pill in a sunken bar. Tabs switch between views: the selected one is underlined. The segments and the tabs are in a slot named Items, so they can be added, removed, and moved in every copy. Segment and Tab are the suggested content. The plugin fills the slot once, and after that its content is not changed. Segments and tabs that were there before the slot move into it, and copies keep their text. In an earlier version they were one component, Tabs, with a choice of look. A segmented Tabs in the file is renamed in place to SegmentedControl, with its part and its page, so instances stay linked and typed text is kept.
 
 The icons are small components named `Icon/{Name}`, such as Icon/ChevronDown, so any icon can be swapped for another component. A card has a button when the file has the Button component the plugin made.
 
@@ -1676,10 +1676,11 @@ The icons are small components named `Icon/{Name}`, such as Icon/ChevronDown, so
 |---|---|---|
 | Shadows and effects | On, Off | On makes the four effect styles below and uses them. Off makes the components flat. |
 | Strokes | Thin, Regular | The border width: size/border/sm or size/border/md. Focus borders and the selected underline always use size/border/lg. |
-| Size | Compact, Comfortable | Button heights of 24, 32, and 40 or 28, 36, and 44 pixels, field and select heights of 32 or 36, checkboxes and radio buttons of 16 or 20. |
 | Text styles | Android, iOS, web | The platform whose text styles the components use. |
 
 The plugin saves the choices in the file.
+
+**Sizes.** Buttons are 28, 36, and 44 pixels high, fields and selects 36, and checkboxes and radio buttons 20. A height is a minimum: larger text makes the component taller. In an earlier version a Size option also offered smaller, Compact sizes. A component made with them takes the new sizes when it is generated again.
 
 **Effect styles.** They use the shadows in section 6.1.4. An effect style with the same name is updated.
 

@@ -22,7 +22,7 @@
 
   // spec/tokens.json
   var tokens_default = {
-    version: "1.50.0",
+    version: "1.51.0",
     description: "Source of truth for the design foundations specification (foundations-spec.md). Palette HEX values are user inputs and palette names come from primitives.paletteNaming; this file defines the rules, inputs, Theme mappings, alpha tokens, Appearance mappings, and ColorScheme mappings.",
     collections: {
       Primitives: { modes: ["Default"] },
@@ -1406,7 +1406,7 @@
       }
     },
     components: {
-      description: "Figma components made with the tokens (section 6.1.5), each on its own page. The user picks which ones, and four options for their look. Every color, padding, gap, radius, border width and text is bound to a variable or a text style; only the sizes under sizes and layout are plain values, in pixels. One set covers every theme and appearance.",
+      description: "Figma components made with the tokens (section 6.1.5), each on its own page. The user picks which ones, and three options for their look. Every color, padding, gap, radius, border width and text is bound to a variable or a text style; only the sizes under sizes and layout are plain values, in pixels. One set covers every theme and appearance.",
       naming: "In Figma a component is named in PascalCase, without spaces: Icon button -> IconButton, chevron-down -> Icon/ChevronDown. Pages keep normal case.",
       pages: [
         { name: "\u2756 Buttons", components: ["Button", "Icon button"] },
@@ -1437,7 +1437,6 @@
       options: {
         effects: { label: "Shadows and effects", values: { on: "On", off: "Off" }, default: "on" },
         strokes: { label: "Strokes", values: { thin: "Thin", regular: "Regular" }, default: "thin" },
-        size: { label: "Size", values: { compact: "Compact", comfortable: "Comfortable" }, default: "compact" },
         platform: { label: "Text styles", values: { android: "Android", ios: "iOS", web: "Web" }, default: "web" }
       },
       effectStyles: {
@@ -1455,12 +1454,15 @@
         web: { buttonSmall: "label/medium-emphasized", button: "label/medium-emphasized", buttonLarge: "body/medium-emphasized", label: "label/medium", body: "body/medium", helper: "caption", title: "h5", tag: "label/small", tab: "label/medium-emphasized" }
       },
       sizes: {
-        description: "Plain sizes per value of the size option. A height is a minimum: a larger text makes the component taller.",
-        compact: { button: { Small: 24, Medium: 32, Large: 40 }, field: 32, fieldLabelInside: 52, control: 16, check: 12 },
-        comfortable: { button: { Small: 28, Medium: 36, Large: 44 }, field: 36, fieldLabelInside: 52, control: 20, check: 16 }
+        description: "The heights of buttons and fields, and the size of a checkbox or radio button and of its check. A height is a minimum: a larger text makes the component taller.",
+        button: { Small: 28, Medium: 36, Large: 44 },
+        field: 36,
+        fieldLabelInside: 52,
+        control: 20,
+        check: 16
       },
       layout: {
-        description: "Plain sizes that do not change with the options.",
+        description: "The other plain sizes.",
         buttonIcon: { Small: 16, Medium: 20, Large: 20 },
         iconButtonIcon: { Small: 16, Medium: 20, Large: 24 },
         icon: 20,
@@ -5071,7 +5073,7 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     const older = raw == null ? void 0 : raw.tabs;
     const saved = Array.isArray(raw == null ? void 0 : raw.components) && older !== void 0 && older !== "underline" ? raw.components.map((n) => n === "Tabs" ? "Segmented control" : n) : raw == null ? void 0 : raw.components;
     const components = Array.isArray(saved) ? all.filter((n) => saved.includes(n)) : all;
-    return { components, effects: pick("effects"), strokes: pick("strokes"), size: pick("size"), platform: pick("platform") };
+    return { components, effects: pick("effects"), strokes: pick("strokes"), platform: pick("platform") };
   }
   function buildComponents(spec, choices, source) {
     const c = spec.components;
@@ -5086,7 +5088,7 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
       plan.problems.push(`No component was made: the ${c.options.platform.values[choices.platform]} text styles are not all in the file (missing: ${missingStyles.join(", ")}). Generate them first, or choose another platform.`);
       return plan;
     }
-    const sizes = c.sizes[choices.size];
+    const sizes = c.sizes;
     const lay = c.layout;
     const stroke = c.strokes[choices.strokes];
     const strong = c.strokes.strong;
@@ -5374,8 +5376,16 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
           border: segmented ? s.border : c.tabs.border,
           borderWidth: stroke,
           bottomOnly: !segmented
-        }, segmented ? { bg: s.bg, radius: s.radius, padV: s.padding, padH: s.padding, gap: s.gap, effect: effect("sunken") } : {}), {
-          children: [1, 2, 3].map((n) => ({ kind: "use", name: `${part} ${n}`, set: part, variant: { State: n === 1 ? "Selected" : "Default" }, texts: { Label: `${part} ${n}` } }))
+        }, segmented ? { bg: s.bg, radius: s.radius, padV: s.padding, padH: s.padding, effect: effect("sunken") } : {}), {
+          // In a slot, like the rows of a menu.
+          children: [{
+            kind: "frame",
+            name: "Items",
+            slotFor: part,
+            dir: "HORIZONTAL",
+            gap: segmented ? s.gap : void 0,
+            children: [1, 2, 3].map((n) => ({ kind: "use", name: `${part} ${n}`, set: part, variant: { State: n === 1 ? "Selected" : "Default" }, texts: { Label: `${part} ${n}` } }))
+          }]
         })
       }];
     };
@@ -5529,11 +5539,11 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
       Tag: () => add("Tag", "A short label for a status or a category.", tags()),
       "Segmented control": () => {
         add("Segment", "One option of a segmented control.", parts("Segment"));
-        if (plan.sets.some((s) => s.name === "Segment")) add("Segmented control", "Picks one of a few options, and applies it right away.", bar("Segment"));
+        if (plan.sets.some((s) => s.name === "Segment")) add("Segmented control", "Picks one of a few options, and applies it right away. Its segments are in a slot.", bar("Segment"));
       },
       Tabs: () => {
         add("Tab", "One tab of a tab bar.", parts("Tab"));
-        if (plan.sets.some((s) => s.name === "Tab")) add("Tabs", "Switches between views.", bar("Tab"));
+        if (plan.sets.some((s) => s.name === "Tab")) add("Tabs", "Switches between views. Its tabs are in a slot.", bar("Tab"));
       },
       Card: () => add("Card", "Groups related content on a raised surface.", card()),
       Dialog: () => add("Dialog", "Asks for a decision before going on. Put color/elevation/surface/scrim behind it.", dialogs(), { "Show close": true, "Show body": true, "Show cancel": true }),
@@ -5735,7 +5745,7 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
       ctx.made.set(now, node);
       setTag(node, SET_TAG, now);
       if (node.name === before) node.name = figmaName(now);
-      const about = { Segment: "One option of a segmented control.", "Segmented control": "Picks one of a few options, and applies it right away." }[now];
+      const about = { Segment: "One option of a segmented control.", "Segmented control": "Picks one of a few options, and applies it right away. Its segments are in a slot." }[now];
       if (["One tab of a tab bar.", "Switches between views."].includes(node.description)) node.description = about;
     }
     if (bar.type === "COMPONENT") for (const n of bar.children) {
@@ -6034,6 +6044,7 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     for (const slot of def.variants[0].root.children) {
       if (slot.kind !== "frame" || !slot.slotFor) continue;
       if ((old == null ? void 0 : old.type) === "COMPONENT" && old.children.some((n) => isSlot(n) && getTag(n, LAYER_TAG) === slot.name)) continue;
+      if ((old == null ? void 0 : old.type) === "COMPONENT" && (await partsForSlot(old, slot, ctx)).length) continue;
       for (const l of slot.children) {
         const main = l.kind === "use" ? ctx.made.get(l.set) : void 0;
         if (l.kind !== "use" || (main == null ? void 0 : main.type) !== "COMPONENT_SET") continue;
@@ -6044,6 +6055,26 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
         throw new Error("it is used in a design or published, and its new rows would replace the text typed there. It stays as it is. To get the new one, delete those copies and unpublish it, then generate again.");
       }
     }
+  }
+  async function partsForSlot(node, slot, ctx) {
+    var _a;
+    const parts = [];
+    for (const n of node.children) {
+      if (n.type !== "INSTANCE") continue;
+      const main = await n.getMainComponentAsync();
+      if (main && ((_a = main.parent) != null ? _a : main) === ctx.made.get(slot.slotFor)) parts.push(n);
+    }
+    return parts;
+  }
+  function makeSlot(owner, slot, ctx) {
+    const before = new Set(Object.keys(owner.componentPropertyDefinitions));
+    const node = owner.createSlot();
+    node.name = slot.name;
+    setTag(node, LAYER_TAG, slot.name);
+    const key = Object.keys(owner.componentPropertyDefinitions).find((k) => !before.has(k));
+    const main = ctx.made.get(slot.slotFor);
+    owner.editComponentProperty(key, { name: slot.name, preferredValues: [{ type: main.type, key: main.key }], slotSettings: { stretchChildOnInsert: slot.dir === "VERTICAL" } });
+    return node;
   }
   async function orderProperties(owner, def) {
     var _a;
@@ -6152,7 +6183,16 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
   }
   async function drawContent(node, f, ctx, links) {
     const wanted = new Set(f.children.map((c) => c.name));
-    for (const c of f.children) if (c.kind === "frame" && !c.slotFor) regroup(node, c, wanted);
+    for (const c of f.children) {
+      if (c.kind !== "frame") continue;
+      if (!c.slotFor) regroup(node, c, wanted);
+      else if (!node.children.some((n) => isSlot(n) && getTag(n, LAYER_TAG) === c.name)) {
+        const parts = await partsForSlot(node, c, ctx);
+        if (!parts.length) continue;
+        const slot = makeSlot(node, c, ctx);
+        for (const p of parts) slot.appendChild(p);
+      }
+    }
     for (const old of [...node.children]) if (getTag(old, LAYER_TAG) && !wanted.has(getTag(old, LAYER_TAG))) old.remove();
     let index = 0;
     for (const child of f.children) {
@@ -6187,15 +6227,8 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     };
     if (l.kind === "frame" && l.slotFor) {
       const isNew = !isSlot(old);
-      const owner = parent;
-      const before = new Set(Object.keys(owner.componentPropertyDefinitions));
-      const node2 = isNew ? tag(owner.createSlot()) : old;
+      const node2 = isNew ? makeSlot(parent, l, ctx) : old;
       await drawFrame(node2, l, ctx, links, !isNew);
-      if (isNew) {
-        const key = Object.keys(owner.componentPropertyDefinitions).find((k) => !before.has(k));
-        const main2 = ctx.made.get(l.slotFor);
-        owner.editComponentProperty(key, { name: l.name, preferredValues: [{ type: main2.type, key: main2.key }], slotSettings: { stretchChildOnInsert: true } });
-      }
       return node2;
     }
     if (l.kind === "frame") {

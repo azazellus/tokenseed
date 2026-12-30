@@ -2018,9 +2018,9 @@ assert.ok(checksOf({ numberOfThemes: 1, themes: [{ ...themeA, custom: { action: 
   }
   const set = (r: ReturnType<typeof make>, name: string) => r.made.sets.find((s) => s.name === name)!;
   // Every combination of options and platforms makes every component, with nothing missing.
-  for (const platform of ["android", "ios", "web"]) for (const effects of ["on", "off"]) for (const strokes of ["thin", "regular"])
-    for (const size of ["compact", "comfortable"]) {
-      const r = make({ platform, effects, strokes, size });
+  for (const platform of ["android", "ios", "web"]) for (const effects of ["on", "off"])
+    for (const strokes of ["thin", "regular"]) {
+      const r = make({ platform, effects, strokes });
       assert.deepEqual(r.made.problems, []);
       assert.deepEqual(r.made.sets.map((s) => s.name).filter((n) => !["Segment", "Tab"].includes(n)), componentNames(spec));
       const effectNames = new Set(r.made.effectStyles.map((e) => e.name));
@@ -2059,9 +2059,10 @@ assert.ok(checksOf({ numberOfThemes: 1, themes: [{ ...themeA, custom: { action: 
     const input = set(all, "Input field").variants;
     const one = (r: ReturnType<typeof make>, position: string, State: string) => set(r, "Input field").variants.find((v) => v.props["Label position"] === position && v.props.State === State && v.props.Filled === "Off" && v.props.Error === "Off")!;
     const box = (v: (typeof input)[number]) => allLayers(v.root).find((l) => l.name === "Field") as { minHeight: number; padH: string; children: { name: string; style: string }[] };
-    assert.deepEqual([box(one(all, "Outside", "Default")).minHeight, box(one(all, "Inside", "Default")).minHeight], [32, 52]);
-    const big = make({ size: "comfortable" });
-    assert.deepEqual([box(one(big, "Outside", "Default")).minHeight, box(one(big, "Inside", "Default")).minHeight], [36, 52]);
+    assert.deepEqual([box(one(all, "Outside", "Default")).minHeight, box(one(all, "Inside", "Default")).minHeight], [36, 52]);
+    // A size saved by an earlier version changes nothing.
+    assert.deepEqual(make({ size: "compact" }).made.sets, all.made.sets);
+    assert.deepEqual(["Small", "Medium", "Large"].map((Size) => set(all, "Button").variants.find((v) => v.props.Size === Size)!.root.minHeight), [28, 36, 44]);
     for (const v of input.filter((x) => x.props["Label position"] === "Inside")) {
       const focus = v.props.State === "Focus", raised = focus || v.props.Filled === "On";
       // The label shrinks and moves above the value or the cursor; in an empty field at rest it is alone.
@@ -2164,6 +2165,12 @@ assert.ok(checksOf({ numberOfThemes: 1, themes: [{ ...themeA, custom: { action: 
     ["State=Selected, Trailing=Check", "State=Default, Trailing=None", "State=Default, Trailing=None", "State=Danger, Trailing=None"]);
   assert.deepEqual([set(all, "Menu").variants[0].root.radius, set(all, "List item").variants[0].root.radius], ["size/border-radius/lg", "size/border-radius/md"]);
   assert.deepEqual(withWhatIsThere(set(all, "Menu"), () => false).missing, ["List item"]);
+  // Segments and tabs are in a slot too.
+  for (const [name, part] of [["Segmented control", "Segment"], ["Tabs", "Tab"]]) {
+    const [items, ...rest] = set(all, name).variants[0].root.children;
+    assert.ok(items.kind === "frame" && rest.length === 0);
+    assert.deepEqual([items.name, items.slotFor, items.dir, items.children.map((l) => l.name)], ["Items", part, "HORIZONTAL", [1, 2, 3].map((n) => `${part} ${n}`)]);
+  }
   // The tooltip's arrow is on the side opposite to its position.
   assert.deepEqual(set(all, "Tooltip").variants.map((v) => v.root.children.flatMap((l) => (l.kind === "arrow" ? [l.side] : [])).join()), ["", "bottom", "top", "right", "left"]);
   // With nothing else in the file, a list item has no Switch and no Tag, and a dialog has no row of buttons.
@@ -2186,7 +2193,7 @@ assert.ok(checksOf({ numberOfThemes: 1, themes: [{ ...themeA, custom: { action: 
   assert.match(noWeb.made.problems[0], /Web text styles are not all in the file/);
   // Only what was chosen, with the parts it needs. Unknown saved values become the defaults.
   assert.deepEqual(make({ components: ["Menu", "Nope"] }).made.sets.map((s) => s.name), ["Menu"]);
-  assert.equal(readChoices(spec, { size: "huge" }).size, "compact");
+  assert.equal(readChoices(spec, { strokes: "huge" }).strokes, "thin");
   // Choices saved when Tabs had a look: the segmented one is Segmented control now.
   const olderChoices = (tabs: string) => readChoices(spec, { components: ["Tabs", "Card"], tabs } as object).components;
   assert.deepEqual([olderChoices("segmented"), olderChoices("underline"), readChoices(spec, { components: ["Tabs"] }).components], [["Segmented control", "Card"], ["Tabs", "Card"], ["Tabs"]]);

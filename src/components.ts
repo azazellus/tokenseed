@@ -9,7 +9,7 @@ import type { ShadowLayer } from "./showcase.ts";
 // What the user chose on the Components page of the window.
 export type ComponentChoices = {
   components: string[]; // names from tokens.json components.groups
-  effects: string; strokes: string; size: string; platform: string; // values from components.options
+  effects: string; strokes: string; platform: string; // values from components.options
 };
 
 // The size of a layer along one axis: a number of pixels, its content ("hug") or its parent ("fill").
@@ -91,7 +91,7 @@ export const figmaName = (name: string): string =>
 // Any saved or sent choices, made safe: unknown values become the defaults. With none, every component is chosen.
 export function readChoices(spec: Spec, raw: Partial<ComponentChoices> | null | undefined): ComponentChoices {
   const options = spec.components.options as Record<string, { values: Record<string, string>; default: string }>;
-  const pick = (key: "effects" | "strokes" | "size" | "platform"): string => {
+  const pick = (key: "effects" | "strokes" | "platform"): string => {
     const value = raw?.[key];
     return typeof value === "string" && Object.keys(options[key].values).includes(value) ? value : options[key].default;
   };
@@ -101,7 +101,7 @@ export function readChoices(spec: Spec, raw: Partial<ComponentChoices> | null | 
   const saved = Array.isArray(raw?.components) && older !== undefined && older !== "underline"
     ? raw.components.map((n) => (n === "Tabs" ? "Segmented control" : n)) : raw?.components;
   const components = Array.isArray(saved) ? all.filter((n) => saved.includes(n)) : all;
-  return { components, effects: pick("effects"), strokes: pick("strokes"), size: pick("size"), platform: pick("platform") };
+  return { components, effects: pick("effects"), strokes: pick("strokes"), platform: pick("platform") };
 }
 
 // source: the names of the file's Theme and Appearance variables, and of its text styles.
@@ -120,7 +120,7 @@ export function buildComponents(spec: Spec, choices: ComponentChoices, source: {
     return plan;
   }
 
-  const sizes = c.sizes[choices.size];
+  const sizes = c.sizes;
   const lay = c.layout;
   const stroke: string = c.strokes[choices.strokes];
   const strong: string = c.strokes.strong;
@@ -343,8 +343,10 @@ export function buildComponents(spec: Spec, choices: ComponentChoices, source: {
       props: {},
       root: {
         kind: "frame", name: "", dir: "HORIZONTAL", border: segmented ? s.border : c.tabs.border, borderWidth: stroke, bottomOnly: !segmented,
-        ...(segmented ? { bg: s.bg, radius: s.radius, padV: s.padding, padH: s.padding, gap: s.gap, effect: effect("sunken") } : {}),
-        children: [1, 2, 3].map((n): Use => ({ kind: "use", name: `${part} ${n}`, set: part, variant: { State: n === 1 ? "Selected" : "Default" }, texts: { Label: `${part} ${n}` } })),
+        ...(segmented ? { bg: s.bg, radius: s.radius, padV: s.padding, padH: s.padding, effect: effect("sunken") } : {}),
+        // In a slot, like the rows of a menu.
+        children: [{ kind: "frame", name: "Items", slotFor: part, dir: "HORIZONTAL", gap: segmented ? s.gap : undefined,
+          children: [1, 2, 3].map((n): Use => ({ kind: "use", name: `${part} ${n}`, set: part, variant: { State: n === 1 ? "Selected" : "Default" }, texts: { Label: `${part} ${n}` } })) }],
       },
     }];
   };
@@ -453,11 +455,11 @@ export function buildComponents(spec: Spec, choices: ComponentChoices, source: {
     Tag: () => add("Tag", "A short label for a status or a category.", tags()),
     "Segmented control": () => {
       add("Segment", "One option of a segmented control.", parts("Segment"));
-      if (plan.sets.some((s) => s.name === "Segment")) add("Segmented control", "Picks one of a few options, and applies it right away.", bar("Segment"));
+      if (plan.sets.some((s) => s.name === "Segment")) add("Segmented control", "Picks one of a few options, and applies it right away. Its segments are in a slot.", bar("Segment"));
     },
     Tabs: () => {
       add("Tab", "One tab of a tab bar.", parts("Tab"));
-      if (plan.sets.some((s) => s.name === "Tab")) add("Tabs", "Switches between views.", bar("Tab"));
+      if (plan.sets.some((s) => s.name === "Tab")) add("Tabs", "Switches between views. Its tabs are in a slot.", bar("Tab"));
     },
     Card: () => add("Card", "Groups related content on a raised surface.", card()),
     Dialog: () => add("Dialog", "Asks for a decision before going on. Put color/elevation/surface/scrim behind it.", dialogs(), { "Show close": true, "Show body": true, "Show cancel": true }),
