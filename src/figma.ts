@@ -21,7 +21,6 @@ import { drawColorTables } from "./tables-figma.ts";
 import { buildTextStyles, findOrphanTextStyles } from "./text-styles.ts";
 import { writeTextStyles } from "./text-styles-figma.ts";
 import { drawTextStyleTables } from "./text-style-tables-figma.ts";
-import { drawShowcase } from "./showcase-figma.ts";
 import { readChoices } from "./components.ts";
 import type { ComponentChoices } from "./components.ts";
 import { writeComponents } from "./components-figma.ts";
@@ -34,7 +33,7 @@ import { plannedPaletteRenames, renamePalettes, storePaletteSources } from "./pa
 
 // What happened during a write, shown to the user next to the validation report.
 // updated = an existing variable had at least one value or its scopes changed; unchanged = nothing to write.
-type WriteSummary = { created: number; updated: number; unchanged: number; problems: string[]; renamed: string[]; tablesPage?: string; textStyles?: TextStyleSummary; textTablesPage?: string; showcasePage?: string };
+type WriteSummary = { created: number; updated: number; unchanged: number; problems: string[]; renamed: string[]; tablesPage?: string; textStyles?: TextStyleSummary; textTablesPage?: string };
 
 // Where the form's settings are saved: in the file, so each file keeps its own (section 6.3).
 const FILE_INPUTS = "form-inputs";
@@ -216,9 +215,6 @@ figma.ui.onmessage = async (msg: {
       const textTables = await drawTextTables();
       summary.textTablesPage = textTables.page;
       summary.problems.push(...textTables.problems);
-      const showcase = await drawShowcaseSafely();
-      summary.showcasePage = showcase.page;
-      summary.problems.push(...showcase.problems);
       // A missing font is reported by both the text styles and their tables: list each problem once.
       summary.problems = [...new Set(summary.problems)];
       figma.root.setPluginData(FILE_INPUTS, JSON.stringify(msg.inputs)); // the variables are written, so keep these settings
@@ -298,17 +294,6 @@ async function drawTextTables(): Promise<{ page?: string; problems: string[] }> 
   }
 }
 
-// Draws the components showcase (section 6.1.4). What came before it is already done, so a problem here is
-// reported but undoes nothing.
-async function drawShowcaseSafely(): Promise<{ page?: string; problems: string[] }> {
-  try {
-    const drawn = await drawShowcase(spec);
-    return { page: drawn?.page || undefined, problems: drawn?.problems ?? [] };
-  } catch (e) {
-    return { problems: [`The components showcase was not drawn: ${errorText(e)}`] };
-  }
-}
-
 // "Update tables only": redraws the color and text style tables from the file as it is now,
 // including changes made by hand in Figma. Reads variables and text styles only; never changes them.
 async function updateTablesOnly(): Promise<void> {
@@ -322,9 +307,7 @@ async function updateTablesOnly(): Promise<void> {
     }
     const result = await drawColorTables(buildTables(spec, source), buildColorMaps(source));
     const textTables = await drawTextTables();
-    const showcase = await drawShowcaseSafely();
-    const problems = [...new Set([...textTables.problems, ...showcase.problems])];
-    figma.ui.postMessage({ type: "tables-result", page: result.page, tables: result.tables, missing, textTables: textTables.page, showcase: showcase.page, problems });
+    figma.ui.postMessage({ type: "tables-result", page: result.page, tables: result.tables, missing, textTables: textTables.page, problems: textTables.problems });
     figma.notify("Tables updated.");
   } catch (e) {
     sendFailure("tables", e);

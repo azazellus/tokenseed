@@ -3,7 +3,7 @@
 // Figma-specific. It never deletes variables or styles, and removes only drawings the plugin made itself.
 
 import { hexToRgb255 } from "./color.ts";
-import type { ShadowLayer } from "./showcase.ts";
+import type { ShadowLayer } from "./components.ts";
 
 // The message of anything that was thrown, for a report or the window.
 export const errorText = (e: unknown): string => (e instanceof Error ? e.message : String(e));

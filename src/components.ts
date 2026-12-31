@@ -4,7 +4,6 @@
 // Pure functions, no Figma API: src/components-figma.ts draws what this file describes.
 
 import type { Spec } from "./foundations.ts";
-import type { ShadowLayer } from "./showcase.ts";
 
 // What the user chose on the Components page of the window.
 export type ComponentChoices = {
@@ -32,8 +31,8 @@ export type Frame = {
   main?: "MIN" | "CENTER" | "MAX"; cross?: "MIN" | "CENTER" | "MAX"; // default: MIN and CENTER
   children: Layer[];
 };
-// A text. prop: the component property that edits it. shownBy: the on/off property that shows it.
-export type Words = { kind: "text"; name: string; text: string; color: string; style: string; fill?: boolean; prop?: string; shownBy?: string };
+// A text. center: its words are in the middle of its box. prop: the component property that edits it. shownBy: the on/off property that shows it.
+export type Words = { kind: "text"; name: string; text: string; color: string; style: string; fill?: boolean; center?: boolean; prop?: string; shownBy?: string };
 // An icon, an instance of one of the ICONS. swap: the component property that replaces it.
 export type Icon = { kind: "icon"; name: string; icon: string; size: number; color: string; swap?: string; shownBy?: string };
 // The focus ring: it floats around its parent, so a focused component keeps its size.
@@ -44,11 +43,14 @@ export type Use = {
   kind: "use"; name: string; set: string; variant: Record<string, string>; texts: Record<string, string>;
   fill?: boolean; optional?: boolean; off?: string[]; icon?: string; bg?: string; shownBy?: string;
 };
-// The arrow of a tooltip: a square turned by 45 degrees, half outside the middle of one side.
-export type Arrow = { kind: "arrow"; name: string; side: "top" | "bottom" | "left" | "right"; size: number; color: string };
+// The arrow of a tooltip: a square turned by 45 degrees in the middle of one side. radius: of its corners, in pixels.
+// inset: how far its center is inside the edge.
+export type Arrow = { kind: "arrow"; name: string; side: "top" | "bottom" | "left" | "right"; size: number; radius: number; inset: number; color: string };
 // A ring, or a quarter of one at the top. It fills its parent. opacity: of the whole layer.
 export type Arc = { kind: "arc"; name: string; size: number; thickness: number; quarter: boolean; color: string; opacity?: number };
-export type Layer = Frame | Words | Icon | FocusRing | Arrow | Arc | Use;
+// A part of a progress bar: a share (0 to 1) of its parent's width, at any width. effect: the name of an effect style.
+export type Bar = { kind: "bar"; name: string; share: number; color: string; radius: string; effect?: string };
+export type Layer = Frame | Words | Icon | FocusRing | Arrow | Arc | Bar | Use;
 
 // A slot that no component is suggested for.
 export const ANYTHING = "anything";
@@ -63,6 +65,8 @@ export type ComponentSet = {
   clicks?: { from: Record<string, string>; to: Record<string, string>; seconds: number }[]; // prototype: a click changes one variant to another
   variants: Variant[]; // one variant with no props: a single component, not a set
 };
+// One shadow layer. Its color is an Appearance variable; its sizes are in pixels.
+export type ShadowLayer = { type: "DROP_SHADOW" | "INNER_SHADOW"; color: string; x: number; y: number; blur: number; spread: number };
 export type EffectStyleDef = { name: string; layers: ShadowLayer[] };
 export type ComponentPlan = { pages: { name: string; components: string[] }[]; sets: ComponentSet[]; effectStyles: EffectStyleDef[]; icons: string[]; problems: string[] };
 
@@ -77,6 +81,8 @@ export const ICONS: Record<string, string> = {
   "chevron-down": "M6 9l6 6 6-6",
   check: "M5 12.5l4.5 4.5L19 7.5",
   "chevron-right": "M9 6l6 6-6 6",
+  "chevron-left": "M15 6l-6 6 6 6",
+  "chevron-up": "M6 15l6-6 6 6",
   close: "M6 6l12 12M18 6L6 18",
   user: "M16 8a4 4 0 1 1-8 0a4 4 0 0 1 8 0M4.5 20a7.5 7.5 0 0 1 15 0",
   success: "M21 12a9 9 0 1 1-18 0a9 9 0 0 1 18 0M8 12.3l2.8 2.8 5-5.6",
@@ -349,7 +355,7 @@ export function buildComponents(spec: Spec, choices: ComponentChoices, source: {
     root: Type === "Dot"
       ? { kind: "frame", name: "", dir: "HORIZONTAL", width: lay.badgeDot, height: lay.badgeDot, bg, radius: c.badge.radius, children: [] }
       : { kind: "frame", name: "", dir: "HORIZONTAL", main: "CENTER", minWidth: lay.badgeNumber, minHeight: lay.badgeNumber, bg, radius: c.badge.radius, padH: c.badge.paddingHorizontal,
-        children: [words("Number", "3", c.badge.text, "tag")] },
+        children: [words("Number", "3", c.badge.text, "tag", { fill: true, center: true })] },
   })));
   const spinners = (): Variant[] => Object.entries(lay.spinner as Record<string, number>).map(([Size, size]) => ({ props: { Size }, root: { ...spinner(size, c.spinner.track, c.spinner.arc), name: "" } }));
 
@@ -474,7 +480,7 @@ export function buildComponents(spec: Spec, choices: ComponentChoices, source: {
     root: {
       kind: "frame", name: "", dir: "HORIZONTAL", bg: c.tooltip.bg, radius: c.tooltip.radius, padV: c.tooltip.paddingVertical, padH: c.tooltip.paddingHorizontal,
       children: [
-        ...(side ? [{ kind: "arrow", name: "Arrow", side, size: lay.tooltipArrow, color: c.tooltip.bg } as Arrow] : []),
+        ...(side ? [{ kind: "arrow", name: "Arrow", side, size: lay.tooltipArrow, radius: lay.tooltipArrowRadius, inset: lay.tooltipArrowInset, color: c.tooltip.bg } as Arrow] : []),
         words("Label", "Tooltip", c.tooltip.text, "helper"),
       ],
     },
@@ -516,6 +522,126 @@ export function buildComponents(spec: Spec, choices: ComponentChoices, source: {
     };
   }));
 
+  // ---------- Progress bar, breadcrumb, pagination, accordion and table ----------
+  const progressBars = (): Variant[] => (c.progressBar.values as number[]).map((value): Variant => {
+    const p = c.progressBar;
+    return {
+      props: { Value: String(value) },
+      root: {
+        kind: "frame", name: "", dir: "VERTICAL", cross: "MIN", width: lay.progressWidth, gap: p.gap, children: [
+          // As in a slider: Show label hides the whole row, and the number is not a property because it follows Value.
+          { kind: "frame", name: "Header", dir: "HORIZONTAL", width: "fill", gap: c.control.gap, shownBy: "Show label", children: [
+            words("Label", "Label", p.label, "label", { fill: true }),
+            words("Number", `${value}%`, p.value, "label", { prop: undefined, shownBy: "Show value" }),
+          ] },
+          { kind: "frame", name: "Track", dir: "HORIZONTAL", width: "fill", height: lay.progressHeight, radius: p.radius, children: [
+            // The sunken background is a layer behind the bar: an inner shadow on the track would also fall on the bar.
+            ...(value < 100 ? [{ kind: "bar", name: "Background", share: 1, color: p.track, radius: p.radius, effect: effect("sunken") } as Bar] : []),
+            ...(value > 0 ? [{ kind: "bar", name: "Bar", share: value / 100, color: p.bar, radius: p.radius, effect: effect("raised") } as Bar] : []),
+          ] },
+        ],
+      },
+    };
+  });
+  const breadcrumbItems = (): Variant[] => ["Default", "Hover", "Focus", "Current"].map((State): Variant => {
+    const b = c.breadcrumb, focus = State === "Focus";
+    return {
+      props: { State },
+      root: { kind: "frame", name: "", dir: "HORIZONTAL", gap: b.gap, children: [
+        { kind: "frame", name: "Link", dir: "HORIZONTAL", bg: State === "Hover" ? b.hoverBg : undefined, border: focus ? b.focusBorder : undefined, borderWidth: focus ? strong : undefined,
+          radius: b.radius, padV: b.paddingVertical, padH: b.paddingHorizontal, children: [words("Label", "Page", b.text[State], "label")] },
+        // The page the person is on is the last one, so nothing comes after it.
+        ...(State === "Current" ? [] : [{ kind: "icon", name: "Arrow", icon: "chevron-right", size: lay.breadcrumbIcon, color: b.icon } as Icon]),
+      ] },
+    };
+  });
+  const breadcrumb = (): Variant[] => [{
+    props: {},
+    root: { kind: "frame", name: "", dir: "HORIZONTAL", children: [{ kind: "frame", name: "Items", slotFor: "Breadcrumb item", dir: "HORIZONTAL", gap: c.breadcrumb.gap,
+      children: ["Home", "Section", "Subsection", "Page"].map((Label, i, list): Use => ({ kind: "use", name: `Item ${i + 1}`, set: "Breadcrumb item", variant: { State: i === list.length - 1 ? "Current" : "Default" }, texts: { Label } })) }] },
+  }];
+  const pageButtons = (): Variant[] => ["Default", "Hover", "Focus", "Selected", "Disabled"].map((State): Variant => {
+    const p = c.pagination, selected = State === "Selected", focus = State === "Focus";
+    return {
+      props: { State },
+      root: {
+        kind: "frame", name: "", dir: "HORIZONTAL", main: "CENTER", minWidth: sizes.button.Medium, minHeight: sizes.button.Medium, padH: p.paddingHorizontal, radius: p.radius,
+        bg: selected ? p.selected.bg : State === "Hover" ? p.hoverBg : undefined,
+        border: focus ? p.focusBorder : selected ? p.selected.border : undefined, borderWidth: focus ? strong : selected ? stroke : undefined,
+        effect: selected ? effect("raised") : undefined,
+        children: [words("Number", "1", State === "Disabled" ? off.text : selected ? p.selected.text : p.text, "button", { fill: true, center: true })],
+      },
+    };
+  });
+  const pagination = (): Variant[] => {
+    const arrow = (name: string, icon: string): Use =>
+      ({ kind: "use", name, set: "Icon button", variant: { Size: "Medium", Style: "Brand", Hierarchy: "Ghost", State: "Default" }, texts: {}, icon, optional: true });
+    return [{
+      props: {},
+      root: { kind: "frame", name: "", dir: "HORIZONTAL", gap: c.pagination.gap, children: [
+        arrow("Previous", "chevron-left"),
+        { kind: "frame", name: "Pages", slotFor: "Page button", dir: "HORIZONTAL", gap: c.pagination.gap,
+          children: ["1", "2", "3", "…", "12"].map((n, i): Use => ({ kind: "use", name: `Page ${i + 1}`, set: "Page button", variant: { State: n === "2" ? "Selected" : "Default" }, texts: { Number: n } })) },
+        arrow("Next", "chevron-right"),
+      ] },
+    }];
+  };
+  const accordionItems = (): Variant[] => ["Off", "On"].flatMap((Open) => ["Default", "Hover", "Focus", "Disabled"].map((State): Variant => {
+    const a = c.accordion, disabled = State === "Disabled", focus = State === "Focus";
+    return {
+      props: { Open, State },
+      root: {
+        kind: "frame", name: "", dir: "VERTICAL", cross: "MIN", width: lay.accordionWidth, padV: a.itemPadding, border: a.border, borderWidth: stroke, bottomOnly: true,
+        children: [
+          { kind: "frame", name: "Header", dir: "HORIZONTAL", width: "fill", minHeight: lay.accordionHeaderHeight, bg: State === "Hover" ? a.hoverBg : undefined,
+            border: focus ? a.focusBorder : undefined, borderWidth: focus ? strong : undefined, radius: a.radius, padV: a.paddingVertical, padH: a.paddingHorizontal, gap: a.gap, children: [
+              words("Title", "Title", disabled ? off.text : a.title, "label", { fill: true }),
+              { kind: "icon", name: "Arrow", icon: Open === "On" ? "chevron-up" : "chevron-down", size: lay.icon, color: disabled ? off.icon : a.icon },
+            ] },
+          ...(Open === "On" ? [{ kind: "frame", name: "Slot", slotFor: ANYTHING, slotProp: "Content", dir: "VERTICAL", cross: "MIN", width: "fill", pad: a.contentPadding, gap: a.contentGap,
+            children: [words("Body", "The content of this section.", disabled ? off.text : a.body, "body", { fill: true, prop: undefined })] } as Frame] : []),
+        ],
+      },
+    };
+  }));
+  const accordion = (): Variant[] => [{
+    props: {},
+    root: { kind: "frame", name: "", dir: "VERTICAL", cross: "MIN", width: lay.accordionWidth, children: [{ kind: "frame", name: "Items", slotFor: "Accordion item", dir: "VERTICAL", cross: "MIN", width: "fill",
+      children: [1, 2, 3].map((n): Use => ({ kind: "use", name: `Item ${n}`, set: "Accordion item", variant: { Open: n === 1 ? "On" : "Off", State: "Default" }, texts: { Title: `Section ${n}` }, fill: true })) }] },
+  }];
+  // Numbers are on the right, with their header. Only the cells of a body row can be selected.
+  const tableCells = (): Variant[] => [["Header", "Off"], ["Header number", "Off"], ...["Text", "Number", "Tag"].flatMap((t) => [[t, "Off"], [t, "On"]])].map(([Type, Selected]): Variant => {
+    const t = c.table, header = Type.startsWith("Header"), right = Type === "Number" || Type === "Header number";
+    const color: string = header ? t.headerText : Selected === "On" ? t.selectedText : t.text;
+    return {
+      props: { Type, Selected },
+      root: {
+        kind: "frame", name: "", dir: "HORIZONTAL", main: right ? "MAX" : "MIN", width: lay.tableCellWidth, minHeight: lay.tableRowHeight, padV: t.paddingVertical, padH: t.paddingHorizontal,
+        children: [Type === "Tag" ? { kind: "use", name: "Tag", set: "Tag", variant: { Type: "Neutral" }, texts: {}, optional: true }
+          : words("Text", "Text", color, header ? "label" : "body", { fill: !right })],
+      },
+    };
+  });
+  const tableRows = (): Variant[] => Object.entries(c.table.rows as Record<string, string | null>).map(([State, bg]): Variant => {
+    const header = State === "Header";
+    const cells: [string, string][] = header ? [["Header", "Header"], ["Header", "Header"], ["Header", "Header"], ["Header number", "Number"]] : [["Text", "Text"], ["Text", "Text"], ["Tag", ""], ["Number", "100"]];
+    return {
+      props: { State },
+      root: { kind: "frame", name: "", dir: "HORIZONTAL", width: lay.tableWidth, bg: bg ?? undefined, border: c.table.border, borderWidth: stroke, bottomOnly: true, children: [
+        { kind: "frame", name: "Cells", slotFor: "Table cell", dir: "HORIZONTAL", width: "fill",
+          children: cells.map(([Type, Text], i): Use => ({ kind: "use", name: `Cell ${i + 1}`, set: "Table cell", variant: { Type, Selected: State === "Selected" ? "On" : "Off" }, texts: { Text }, fill: true })) },
+      ] },
+    };
+  });
+  const table = (): Variant[] => [{
+    props: {},
+    root: {
+      kind: "frame", name: "", dir: "VERTICAL", cross: "MIN", width: lay.tableWidth, bg: c.table.bg, border: c.table.border, borderWidth: stroke, radius: c.table.radius, clip: true,
+      children: [{ kind: "frame", name: "Rows", slotFor: "Table row", dir: "VERTICAL", cross: "MIN", width: "fill",
+        children: ["Header", "Default", "Default", "Default"].map((State, i): Use => ({ kind: "use", name: `Row ${i + 1}`, set: "Table row", variant: { State }, texts: {}, fill: true })) }],
+    },
+  }];
+
   // The chosen ones, in the order of the list. A component used inside another comes before it.
   const fieldToggles = { "Show label": true, "Show helper": true };
   const make: Record<string, () => void> = {
@@ -531,6 +657,7 @@ export function buildComponents(spec: Spec, choices: ComponentChoices, source: {
     Chip: () => add("Chip", "A choice or a filter that can be turned on and off.", chips(), { "Show left icon": false, "Show right icon": false }),
     Badge: () => add("Badge", "A count or a dot on an icon, an avatar or a tab.", badges()),
     Spinner: () => add("Spinner", "Shows that something is loading. It turns in the app, not in Figma.", spinners()),
+    "Progress bar": () => add("Progress bar", "Shows how much of a task is done.", progressBars(), { "Show label": true, "Show value": true }),
     Message: () => add("Message", "Tells people about a result or a problem.", messages(), { "Show close": true }),
     Tag: () => add("Tag", "A short label for a status or a category.", tags()),
     "Segmented control": () => {
@@ -540,6 +667,23 @@ export function buildComponents(spec: Spec, choices: ComponentChoices, source: {
     Tabs: () => {
       add("Tab", "One tab of a tab bar.", parts("Tab"));
       if (plan.sets.some((s) => s.name === "Tab")) add("Tabs", "Switches between views. Its tabs are in a slot.", bar("Tab"));
+    },
+    Breadcrumb: () => {
+      add("Breadcrumb item", "One page of a breadcrumb. Current is the page the person is on.", breadcrumbItems());
+      if (plan.sets.some((s) => s.name === "Breadcrumb item")) add("Breadcrumb", "Shows where a page is, with links to the pages above it. Its items are in a slot.", breadcrumb());
+    },
+    Pagination: () => {
+      add("Page button", "One page of a pagination.", pageButtons());
+      if (plan.sets.some((s) => s.name === "Page button")) add("Pagination", "Moves between the pages of a long list. Its pages are in a slot.", pagination());
+    },
+    Accordion: () => {
+      add("Accordion item", "One section of an accordion. Its content is in a slot.", accordionItems());
+      if (plan.sets.some((s) => s.name === "Accordion item")) add("Accordion", "Sections that open and close. Its items are in a slot.", accordion());
+    },
+    Table: () => {
+      add("Table cell", "One cell of a table row.", tableCells());
+      if (plan.sets.some((s) => s.name === "Table cell")) add("Table row", "One row of a table. Its cells are in a slot.", tableRows());
+      if (plan.sets.some((s) => s.name === "Table row")) add("Table", "Shows data in rows and columns. Its rows are in a slot.", table());
     },
     Card: () => add("Card", "Groups related content on a raised surface. Its content is in a slot.", card()),
     Dialog: () => add("Dialog", "Asks for a decision before going on. Put color/elevation/surface/scrim behind it.", dialogs(), { "Show close": true, "Show body": true, "Show content": false, "Show cancel": true }),
@@ -552,9 +696,9 @@ export function buildComponents(spec: Spec, choices: ComponentChoices, source: {
 
   // Only the effect styles and icons that the components use.
   const layers = plan.sets.flatMap((s) => s.variants.flatMap((v) => allLayers(v.root)));
-  const usedEffects = new Set(layers.map((l) => (l.kind === "frame" ? l.effect : undefined)));
+  const usedEffects = new Set(layers.map((l) => (l.kind === "frame" || l.kind === "bar" ? l.effect : undefined)));
   for (const e of Object.values(c.effectStyles as Record<string, any>)) {
-    if (typeof e === "object" && usedEffects.has(e.name)) plan.effectStyles.push({ name: e.name, layers: (e.shadows as string[]).flatMap((s) => spec.showcase.shadows[s] as ShadowLayer[]) });
+    if (typeof e === "object" && usedEffects.has(e.name)) plan.effectStyles.push({ name: e.name, layers: (e.shadows as string[]).flatMap((s) => spec.components.shadows[s] as ShadowLayer[]) });
   }
   // An effect style whose color tokens are not in the file cannot be made.
   const lost = plan.effectStyles.filter((e) => e.layers.some((l) => !variables.has(l.color)));
@@ -592,6 +736,7 @@ export function layerVariables(root: Layer): string[] {
   const names = allLayers(root).flatMap((l) =>
     l.kind === "frame" ? [l.bg, l.border, l.borderWidth, l.radius, l.padV, l.padH, ...Object.values(l.pad ?? {}), l.gap]
       : l.kind === "ring" ? [l.border, l.borderWidth, l.gap, l.radius]
+      : l.kind === "bar" ? [l.color, l.radius]
       : l.kind === "use" ? [l.bg] : [l.color]);
   return [...new Set(names.filter((n): n is string => n !== undefined))];
 }

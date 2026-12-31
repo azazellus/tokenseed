@@ -62,7 +62,6 @@ tokenseed/
 │   ├── tables.ts        ← describes the color tables
 │   ├── color-maps.ts    ← describes the ColorScheme color maps
 │   ├── text-styles.ts   ← describes the Android, iOS, and web text styles
-│   ├── showcase.ts      ← describes the components showcase
 │   ├── components.ts    ← describes the Figma components and their variants
 │   ├── selection.ts     ← what Generate tokens writes: the chosen collections and text styles
 │   ├── saved-inputs.ts  ← decides which settings the form opens with
@@ -77,7 +76,6 @@ tokenseed/
 │   ├── tables-figma.ts  ← draws the color tables in Figma
 │   ├── text-styles-figma.ts ← writes the text styles in Figma
 │   ├── text-style-tables-figma.ts ← draws the text style tables in Figma
-│   ├── showcase-figma.ts ← draws the components showcase in Figma
 │   ├── components-figma.ts ← makes and updates the components in Figma
 │   └── font-preview-figma.ts ← draws the font preview
 └── test/
@@ -97,7 +95,7 @@ Files ending in `-figma.ts`, and `figma.ts` itself, are the only ones that touch
 | Appearance | What designs use, such as `color/bg/brand/bold`, linked to Theme tokens | Light, Dark, and any extra appearances |
 | ColorScheme | The same colors with Android (Jetpack Compose) names, such as `primary` | Same as Appearance |
 
-It also makes text styles for Android, iOS, and web, linked to the Theme typography tokens, and draws tables of the colors and text styles, and a components showcase. From the Components tab, it makes Figma components with those tokens.
+It also makes text styles for Android, iOS, and web, linked to the Theme typography tokens, and draws tables of the colors and text styles. From the Components tab, it makes Figma components with those tokens.
 
 All the rules live in `spec/`. The plugin follows them exactly.
 

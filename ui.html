@@ -658,8 +658,8 @@
       <button type="button" class="pill text-only primary" id="create">Generate tokens</button>
     </div>
   </div>
-  <!-- Shown with Update tables: both buttons draw the tables and the showcase again. -->
-  <p class="redraw-note hidden" id="redrawNote">Updating redraws the tables and the showcase. Changes you made inside them by hand will be lost.</p>
+  <!-- Shown with Update tables: both buttons draw the tables again. -->
+  <p class="redraw-note hidden" id="redrawNote">Updating redraws the tables. Changes you made inside them by hand will be lost.</p>
   <div class="panel report-card" id="reportCard">
     <button type="button" class="report-head" id="reportToggle" aria-expanded="false" aria-controls="reportBody">
       <span class="report-title">
@@ -2570,9 +2570,8 @@
       setBusy(false);
       const skipped = msg.missing.length ? ` No ${msg.missing.join(", ")} collection in this file, so that table was skipped.` : "";
       const textTables = msg.textTables ? ` Text style tables updated on the page "${msg.textTables}".` : "";
-      const showcase = msg.showcase ? ` Components showcase updated on the page "${msg.showcase}".` : "";
       const problems = msg.problems?.length ? ` ${msg.problems.join(" ")}` : "";
-      setStatus(`Color tables updated on the page "${msg.page}" (${msg.tables} table(s)).${skipped}${textTables}${showcase}${problems}`, problems ? "error" : "ok");
+      setStatus(`Color tables updated on the page "${msg.page}" (${msg.tables} table(s)).${skipped}${textTables}${problems}`, problems ? "error" : "ok");
     }
     if (msg.type === "result") {
       last = msg;
@@ -2619,7 +2618,6 @@
           (s.textStyles ? `<br>Text styles: ${s.textStyles.created} created, ${s.textStyles.updated} updated, ${s.textStyles.unchanged} unchanged` : "") +
           (s.tablesPage ? `<br>Color tables updated on the page "${esc(s.tablesPage)}".` : "") +
           (s.textTablesPage ? `<br>Text style tables updated on the page "${esc(s.textTablesPage)}".` : "") +
-          (s.showcasePage ? `<br>Components showcase updated on the page "${esc(s.showcasePage)}".` : "") +
           (s.problems.length ? `<br><b>Problems:</b><br>${s.problems.map(esc).join("<br>")}` : "")
         : "";
       renderFindings();

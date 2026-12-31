@@ -22,7 +22,7 @@
 
   // spec/tokens.json
   var tokens_default = {
-    version: "1.54.0",
+    version: "1.55.0",
     description: "Source of truth for the design foundations specification (foundations-spec.md). Palette HEX values are user inputs and palette names come from primitives.paletteNaming; this file defines the rules, inputs, Theme mappings, alpha tokens, Appearance mappings, and ColorScheme mappings.",
     collections: {
       Primitives: { modes: ["Default"] },
@@ -1227,6 +1227,7 @@
       tables: {
         page: "Text styles",
         sample: "Foundation tokens",
+        previewText: "Cards group related content on a raised surface.",
         notation: "Pixels",
         descriptions: {
           android: "The Material 3 type scale, with its emphasized variants.",
@@ -1290,122 +1291,6 @@
         ]
       }
     },
-    showcase: {
-      description: "Example components drawn with the tokens (section 6.1.4), on their own page, after the color and text style tables and with Update tables. One row per text style platform in the file, one panel per theme and appearance. Every color, padding, gap, radius, border width and text style is bound to a variable or a text style; only the shadow sizes below, icon dots and the widths of the layout are plain values. {role} is replaced by each status role in use.",
-      page: "Components showcase",
-      textStyles: {
-        description: "The text style each part uses, per platform: {platform}/{name}. A platform is drawn only when the file has all of its styles.",
-        android: { title: "title/large", body: "body/medium", label: "label/medium", button: "label/large", tag: "label/small", helper: "body/small" },
-        ios: { title: "headline", body: "body", label: "subheadline", button: "body-emphasized", tag: "caption-emphasized", helper: "footnote" },
-        web: { title: "h5", body: "body/medium", label: "label/medium", button: "label/medium-emphasized", tag: "label/small", helper: "caption" }
-      },
-      shadows: {
-        description: "Shadow sizes in pixels. Their colors are Appearance variables. Inner shadows draw inside the edge, drop shadows below it.",
-        card: [
-          { type: "DROP_SHADOW", color: "color/elevation/shadow/card", x: 0, y: 4, blur: 16, spread: 0 }
-        ],
-        convex: [
-          { type: "INNER_SHADOW", color: "color/elevation/shadow/convex/bottom", x: 0, y: -4, blur: 8, spread: 0 },
-          { type: "INNER_SHADOW", color: "color/elevation/shadow/convex/top", x: 0, y: 4, blur: 8, spread: 0 }
-        ],
-        concave: [
-          { type: "INNER_SHADOW", color: "color/elevation/shadow/concave/bottom", x: 0, y: -4, blur: 12, spread: 0 },
-          { type: "INNER_SHADOW", color: "color/elevation/shadow/concave/top", x: 0, y: 4, blur: 8, spread: 0 }
-        ],
-        drop: [
-          { type: "DROP_SHADOW", color: "color/elevation/shadow/card", x: 0, y: 1, blur: 6, spread: 0 }
-        ]
-      },
-      panel: { background: "color/elevation/surface/canvas/default", padding: "size/padding/4xl", gap: "size/padding/4xl", sectionGap: "size/padding/lg", heading: { color: "color/text/subtle", style: "helper" } },
-      buttons: {
-        paddingVertical: "size/padding/sm",
-        paddingHorizontal: "size/padding/lg",
-        gap: "size/padding/sm",
-        radius: "size/border-radius/full",
-        borderWidth: "size/border/md",
-        style: "button",
-        focusRing: { border: "color/border/focus", borderWidth: "size/border/lg", gap: "size/padding/3xs" },
-        rows: [
-          { name: "Primary", shadow: "convex", text: "color/text/inverse", states: [
-            { label: "Default", bg: "color/bg/action/brand/default" },
-            { label: "Hover", bg: "color/bg/action/brand/hover" },
-            { label: "Pressed", bg: "color/bg/action/brand/pressed" },
-            { label: "Focus", bg: "color/bg/action/brand/default", focused: true }
-          ] },
-          { name: "Secondary", shadow: "convex", text: "color/text/default", border: "color/border/default", states: [
-            { label: "Default", bg: "color/bg/action/secondary/default" },
-            { label: "Hover", bg: "color/bg/action/secondary/hover" },
-            { label: "Pressed", bg: "color/bg/action/secondary/pressed" }
-          ] },
-          { name: "Danger", shadow: "convex", text: "color/text/inverse", states: [
-            { label: "Default", bg: "color/bg/action/danger/default" },
-            { label: "Hover", bg: "color/bg/action/danger/hover" },
-            { label: "Pressed", bg: "color/bg/action/danger/pressed" }
-          ] },
-          { name: "Ghost and disabled", states: [
-            { label: "Ghost", text: "color/text/brand/default" },
-            { label: "Hover", bg: "color/bg/action/ghost/hover", text: "color/text/brand/strong" },
-            { label: "Pressed", bg: "color/bg/action/ghost/pressed", text: "color/text/brand/strong" },
-            { label: "Disabled", bg: "color/bg/disabled", text: "color/text/disabled" }
-          ] }
-        ]
-      },
-      card: {
-        bg: "color/bg/container",
-        border: "color/border/default",
-        borderWidth: "size/border/md",
-        shadow: "card",
-        radius: "size/border-radius/lg",
-        padding: "size/padding/2xl",
-        gap: "size/padding/md",
-        divider: "color/border/default",
-        title: { text: "Card title", color: "color/text/default", style: "title" },
-        body: { text: "Cards group related content on a raised surface.", color: "color/text/subtle", style: "body" },
-        button: { label: "Continue", row: "Primary" }
-      },
-      fields: {
-        bg: "color/bg/input",
-        border: "color/border/input/default",
-        borderWidth: "size/border/md",
-        shadow: "concave",
-        radius: "size/border-radius/sm",
-        paddingVertical: "size/padding/sm",
-        paddingHorizontal: "size/padding/md",
-        gap: "size/padding/xs",
-        label: { color: "color/text/default", style: "label" },
-        value: { color: "color/text/subtle", style: "body" },
-        helper: { color: "color/text/subtle", style: "helper" },
-        states: [
-          { label: "Default", value: "Placeholder" },
-          { label: "Hover", value: "Placeholder", border: "color/border/input/hover" },
-          { label: "Focus", value: "Typing", valueColor: "color/text/default", border: "color/border/focus", borderWidth: "size/border/lg" },
-          { label: "Error", value: "Wrong value", valueColor: "color/text/default", border: "color/border/danger/strong", helper: "This field needs a valid value.", helperColor: "color/text/danger/default" },
-          { label: "Disabled", value: "Not editable", bg: "color/bg/disabled", border: "color/border/disabled", labelColor: "color/text/disabled", valueColor: "color/text/disabled", shadow: "none" }
-        ]
-      },
-      alerts: {
-        roles: ["success", "warning", "danger", "info"],
-        bg: "color/bg/{role}/softer",
-        border: "color/border/{role}/default",
-        borderWidth: "size/border/md",
-        icon: "color/icon/{role}",
-        radius: "size/border-radius/md",
-        padding: "size/padding/md",
-        gap: "size/padding/sm",
-        title: { color: "color/text/{role}/strong", style: "label" },
-        body: { text: "Something to know about this {role} state.", color: "color/text/{role}/strong", style: "body" }
-      },
-      tags: {
-        roles: ["success", "warning", "danger", "info"],
-        bg: "color/bg/{role}/softer",
-        text: "color/text/{role}/strong",
-        style: "tag",
-        radius: "size/border-radius/full",
-        paddingVertical: "size/padding/3xs",
-        paddingHorizontal: "size/padding/sm",
-        gap: "size/padding/sm"
-      }
-    },
     components: {
       description: "Figma components made with the tokens (components-spec.md), each on its own page. The user picks which ones, and three options for their look. Every color, padding, gap, radius, border width and text is bound to a variable or a text style; only the sizes under sizes and layout are plain values, in pixels. One set covers every theme and appearance.",
       naming: "In Figma a component is named in PascalCase, without spaces: Icon button -> IconButton, chevron-down -> Icon/ChevronDown. Pages keep normal case.",
@@ -1423,29 +1308,51 @@
         { name: "\u2756 Tag", components: ["Tag"] },
         { name: "\u2756 Badge", components: ["Badge"] },
         { name: "\u2756 Spinner", components: ["Spinner"] },
+        { name: "\u2756 Progress bar", components: ["Progress bar"] },
         { name: "\u2756 Dialog", components: ["Dialog"] },
         { name: "\u2756 Tooltip", components: ["Tooltip"] },
         { name: "\u2756 Menu", components: ["Menu"] },
         { name: "\u2756 Segmented control", components: ["Segment", "Segmented control"] },
         { name: "\u2756 Tabs", components: ["Tab", "Tabs"] },
+        { name: "\u2756 Breadcrumb", components: ["Breadcrumb item", "Breadcrumb"] },
+        { name: "\u2756 Pagination", components: ["Page button", "Pagination"] },
+        { name: "\u2756 Accordion", components: ["Accordion item", "Accordion"] },
         { name: "\u2756 Card", components: ["Card"] },
         { name: "\u2756 Avatar", components: ["Avatar"] },
         { name: "\u2756 List item", components: ["List item"] },
+        { name: "\u2756 Table", components: ["Table cell", "Table row", "Table"] },
         { name: "\u2756 Icons", components: ["Icon"] }
       ],
       groups: [
         { name: "Actions", components: ["Button", "Icon button"] },
         { name: "Forms", components: ["Input field", "Text area", "Select", "Checkbox", "Radio button", "Switch", "Slider", "Chip"] },
-        { name: "Feedback", components: ["Message", "Tag", "Badge", "Spinner", "Dialog", "Tooltip"] },
-        { name: "Navigation and layout", components: ["Segmented control", "Tabs", "Card", "Avatar", "List item", "Menu"] }
+        { name: "Feedback", components: ["Message", "Tag", "Badge", "Spinner", "Progress bar", "Dialog", "Tooltip"] },
+        { name: "Navigation and layout", components: ["Segmented control", "Tabs", "Breadcrumb", "Pagination", "Accordion", "Card", "Avatar", "List item", "Menu", "Table"] }
       ],
       options: {
         effects: { label: "Shadows and effects", values: { on: "On", off: "Off" }, default: "on" },
         strokes: { label: "Strokes", values: { thin: "Thin", regular: "Regular" }, default: "thin" },
         platform: { label: "Text styles", values: { android: "Android", ios: "iOS", web: "Web" }, default: "web" }
       },
+      shadows: {
+        description: "The shadows the effect styles stack. Sizes in pixels. Their colors are Appearance variables. Inner shadows draw inside the edge, drop shadows below it.",
+        card: [
+          { type: "DROP_SHADOW", color: "color/elevation/shadow/card", x: 0, y: 4, blur: 16, spread: 0 }
+        ],
+        convex: [
+          { type: "INNER_SHADOW", color: "color/elevation/shadow/convex/bottom", x: 0, y: -4, blur: 8, spread: 0 },
+          { type: "INNER_SHADOW", color: "color/elevation/shadow/convex/top", x: 0, y: 4, blur: 8, spread: 0 }
+        ],
+        concave: [
+          { type: "INNER_SHADOW", color: "color/elevation/shadow/concave/bottom", x: 0, y: -4, blur: 12, spread: 0 },
+          { type: "INNER_SHADOW", color: "color/elevation/shadow/concave/top", x: 0, y: 4, blur: 8, spread: 0 }
+        ],
+        drop: [
+          { type: "DROP_SHADOW", color: "color/elevation/shadow/card", x: 0, y: 1, blur: 6, spread: 0 }
+        ]
+      },
       effectStyles: {
-        description: "The Figma effect styles made when effects is on: style name -> the shadows it stacks (showcase.shadows). A frame with both a stroke and an effect has Clip content on, so the effect does not change the stroke, except a frame with a focus ring.",
+        description: "The Figma effect styles made when effects is on: style name -> the shadows it stacks (components.shadows). A frame with both a stroke and an effect has Clip content on, so the effect does not change the stroke, except a frame with a focus ring.",
         raised: { name: "shadow/convex", shadows: ["convex"] },
         sunken: { name: "shadow/concave", shadows: ["concave"] },
         lifted: { name: "shadow/convex+drop", shadows: ["convex", "drop"] },
@@ -1485,6 +1392,8 @@
         cardWidth: 340,
         dialogWidth: 400,
         tooltipArrow: 8,
+        tooltipArrowRadius: 1,
+        tooltipArrowInset: 1,
         listItemWidth: 340,
         listItemHeight: 40,
         sliderWidth: 240,
@@ -1495,6 +1404,14 @@
         badgeDot: 8,
         badgeNumber: 16,
         emptySlotHeight: 52,
+        progressWidth: 240,
+        progressHeight: 8,
+        breadcrumbIcon: 16,
+        accordionWidth: 400,
+        accordionHeaderHeight: 40,
+        tableWidth: 640,
+        tableCellWidth: 160,
+        tableRowHeight: 44,
         spinner: { Small: 16, Medium: 24, Large: 40 },
         spinnerThickness: 2,
         avatar: { Small: 24, Medium: 32, Large: 40 },
@@ -1514,7 +1431,7 @@
         }
       },
       field: {
-        radius: "size/border-radius/sm",
+        radius: "size/border-radius/md",
         paddingHorizontal: "size/padding/md",
         textAreaPaddingVertical: "size/padding/sm",
         gap: "size/padding/xs",
@@ -1538,8 +1455,8 @@
         label: "color/text/default",
         off: { bg: "color/bg/input", border: "color/border/input/default", switchBg: "color/bg/neutral/soft", knob: "color/icon/subtle" },
         on: { bg: "color/bg/selected/bold", border: "color/border/default", mark: "color/icon/inverse" },
-        checkboxRadius: "size/border-radius/2xs",
-        checkboxRingRadius: "size/border-radius/xs",
+        checkboxRadius: "size/border-radius/xs",
+        checkboxRingRadius: "size/border-radius/sm",
         roundRadius: "size/border-radius/full",
         switchPadding: "size/padding/2xs"
       },
@@ -1548,7 +1465,7 @@
         value: "color/text/subtle",
         gap: "size/padding/xs",
         track: "color/bg/neutral/soft",
-        radius: "size/border-radius/sm",
+        radius: "size/border-radius/md",
         padding: "size/padding/2xs",
         knob: { Default: "color/bg/action/brand/default", Hover: "color/bg/action/brand/hover", Focus: "color/bg/action/brand/default" },
         knobBorder: "color/border/inverse",
@@ -1667,6 +1584,61 @@
           Disabled: { text: "color/text/disabled", description: "color/text/disabled", icon: "color/icon/disabled", chevron: "color/icon/disabled" },
           Danger: { text: "color/text/danger/default", description: "color/text/subtle", icon: "color/icon/danger", chevron: "color/icon/danger" }
         }
+      },
+      progressBar: {
+        label: "color/text/default",
+        value: "color/text/subtle",
+        gap: "size/padding/xs",
+        track: "color/bg/neutral/soft",
+        bar: "color/bg/brand/bold",
+        radius: "size/border-radius/full",
+        values: [0, 25, 50, 75, 100]
+      },
+      breadcrumb: {
+        text: { Default: "color/text/subtle", Hover: "color/text/default", Focus: "color/text/subtle", Current: "color/text/default" },
+        hoverBg: "color/bg/action/ghost/hover",
+        focusBorder: "color/border/focus",
+        icon: "color/icon/subtle",
+        radius: "size/border-radius/sm",
+        paddingVertical: "size/padding/3xs",
+        paddingHorizontal: "size/padding/xs",
+        gap: "size/padding/2xs"
+      },
+      pagination: {
+        description: "A page button is as high as a Medium button, and at least as wide.",
+        text: "color/text/default",
+        hoverBg: "color/bg/action/ghost/hover",
+        focusBorder: "color/border/focus",
+        selected: { bg: "color/bg/selected/softer", border: "color/border/selected", text: "color/text/selected/strong" },
+        radius: "size/border-radius/full",
+        paddingHorizontal: "size/padding/sm",
+        gap: "size/padding/2xs"
+      },
+      accordion: {
+        title: "color/text/default",
+        body: "color/text/subtle",
+        icon: "color/icon/subtle",
+        border: "color/border/default",
+        hoverBg: "color/bg/action/ghost/hover",
+        focusBorder: "color/border/focus",
+        radius: "size/border-radius/md",
+        paddingVertical: "size/padding/sm",
+        paddingHorizontal: "size/padding/md",
+        gap: "size/padding/md",
+        itemPadding: "size/padding/2xs",
+        contentGap: "size/padding/md",
+        contentPadding: { top: "size/padding/2xs", right: "size/padding/md", bottom: "size/padding/lg", left: "size/padding/md" }
+      },
+      table: {
+        bg: "color/bg/container",
+        border: "color/border/default",
+        radius: "size/border-radius/lg",
+        rows: { Header: "color/bg/neutral/softer", Default: null, Hover: "color/bg/action/ghost/hover", Selected: "color/bg/selected/softer" },
+        text: "color/text/default",
+        headerText: "color/text/subtle",
+        selectedText: "color/text/selected/strong",
+        paddingVertical: "size/padding/md",
+        paddingHorizontal: "size/padding/lg"
       }
     },
     validation: {
@@ -2616,13 +2588,13 @@
         add("missing_input", "Theme", "saturation", name, spec.inputs.saturation.allowed.join(", "), String(level), `Saturation must be a whole level from 1 to 10.`);
       }
     });
-    const checkHue = (h, label2, mode) => {
+    const checkHue = (h, label, mode) => {
       var _a2, _b2;
       const hex = (_b2 = (_a2 = h == null ? void 0 : h.hex) == null ? void 0 : _a2.trim().toUpperCase()) != null ? _b2 : "";
-      if (!hex) add("missing_input", "Primitives", label2, mode, "#RRGGBB", "", `The ${label2} needs a HEX value.`);
-      else for (const p of validateHex(hex)) add(p.check, "Primitives", label2, mode, "#RRGGBB", hex, p.message);
-      const problem = (h == null ? void 0 : h.hueShift) ? hueShiftProblem(spec, h.hueShift, label2 === "brand color") : null;
-      if (problem) add("missing_input", "Primitives", `${label2} hue shift`, mode, "three points, light to dark", JSON.stringify(h == null ? void 0 : h.hueShift), problem);
+      if (!hex) add("missing_input", "Primitives", label, mode, "#RRGGBB", "", `The ${label} needs a HEX value.`);
+      else for (const p of validateHex(hex)) add(p.check, "Primitives", label, mode, "#RRGGBB", hex, p.message);
+      const problem = (h == null ? void 0 : h.hueShift) ? hueShiftProblem(spec, h.hueShift, label === "brand color") : null;
+      if (problem) add("missing_input", "Primitives", `${label} hue shift`, mode, "three points, light to dark", JSON.stringify(h == null ? void 0 : h.hueShift), problem);
     };
     const themes = [];
     for (let i = 0; i < n; i++) {
@@ -2645,22 +2617,22 @@
     const cr = spec.inputs.customRoles;
     const customRoles = ((_c = inputs.customRoles) != null ? _c : []).map((r) => String(r != null ? r : "").trim());
     customRoles.forEach((r, i) => {
-      const label2 = `custom color ${i + 1}`;
+      const label = `custom color ${i + 1}`;
       const problem = nameProblem(customRoles, i, cr);
       if (problem === "empty" || problem === "characters") {
         add(
           "missing_input",
           "Theme",
-          label2,
+          label,
           "Global",
           "lowercase letters, numbers and single hyphens",
           r,
-          r ? `"${r}" is not a valid color role name. Use lowercase letters and numbers, with single hyphens between them.` : `The ${label2} needs a role name.`
+          r ? `"${r}" is not a valid color role name. Use lowercase letters and numbers, with single hyphens between them.` : `The ${label} needs a role name.`
         );
       } else if (problem === "reserved") {
-        add("missing_input", "Theme", label2, "Global", `not ${cr.reservedNames.join(", ")}`, r, `"${r}" is already used by the spec.`);
+        add("missing_input", "Theme", label, "Global", `not ${cr.reservedNames.join(", ")}`, r, `"${r}" is already used by the spec.`);
       } else if (problem === "used") {
-        add("missing_input", "Theme", label2, "Global", "unique role name", r, `"${r}" is used by more than one custom color.`);
+        add("missing_input", "Theme", label, "Global", "unique role name", r, `"${r}" is used by more than one custom color.`);
       }
     });
     const activeRoles = ROLE_INPUTS.filter((r) => r === "brand" || statusRoles.includes(r));
@@ -2700,18 +2672,18 @@
         add("missing_input", "Theme", "font family", themeModes[i], "font family name", "", `${themeModes[i]} needs a font family.`);
       }
     });
-    for (const [kind, label2] of [[textWeights, "font family"], [titleWeights, "title font family"]]) {
+    for (const [kind, label] of [[textWeights, "font family"], [titleWeights, "title font family"]]) {
       kind.fonts.forEach((font, i) => {
         if (!font.family || font.sameAsText) return;
         if (kind.weights[i].length === 0) {
           add(
             "missing_input",
             "Theme",
-            label2,
+            label,
             themeModes[i],
             "a font installed on this computer",
             font.family,
-            `${font.family} has no styles in Figma. Install it, or choose another ${label2} for ${themeModes[i]}.`
+            `${font.family} has no styles in Figma. Install it, or choose another ${label} for ${themeModes[i]}.`
           );
           return;
         }
@@ -2721,7 +2693,7 @@
         add(
           "text_style_weight",
           "Theme",
-          label2,
+          label,
           themeModes[i],
           replaced.join(", "),
           kind.weights[i].join(", "),
@@ -2772,25 +2744,25 @@
     const filledNames = extraAppearanceNames(spec, (_h = inputs.extraAppearances) != null ? _h : []);
     ((_i = inputs.extraAppearances) != null ? _i : []).forEach((a, i) => {
       var _a2, _b2;
-      const label2 = `extra appearance ${i + 1}`;
+      const label = `extra appearance ${i + 1}`;
       const name = filledNames[i];
       const problem = nameProblem(filledNames, i, xa);
       if (problem === "characters") {
         add(
           "missing_input",
           "Appearance",
-          label2,
+          label,
           "Global",
           "letters, numbers and single spaces",
           name,
           `"${name}" is not a valid appearance name.`
         );
       } else if (problem) {
-        add("missing_input", "Appearance", label2, "Global", "unique, not Light or Dark", name, `"${name}" is already an appearance.`);
+        add("missing_input", "Appearance", label, "Global", "unique, not Light or Dark", name, `"${name}" is already an appearance.`);
       }
       const rule = xa.canvasStep[a == null ? void 0 : a.base];
       if (!rule) {
-        add("missing_input", "Appearance", label2, "Global", xa.bases.join(" or "), String(a == null ? void 0 : a.base), `The base of "${name}" must be Light or Dark.`);
+        add("missing_input", "Appearance", label, "Global", xa.bases.join(" or "), String(a == null ? void 0 : a.base), `The base of "${name}" must be Light or Dark.`);
         return;
       }
       const step = canvasStepOf((_a2 = a.canvasStep) != null ? _a2 : rule.default);
@@ -2798,7 +2770,7 @@
         add(
           "missing_input",
           "Appearance",
-          label2,
+          label,
           "Global",
           rule.allowed.join(", "),
           String(step),
@@ -2811,7 +2783,7 @@
         add(
           "missing_input",
           "Appearance",
-          label2,
+          label,
           "Global",
           fillRule.allowed.join(", "),
           String(fill2),
@@ -3384,7 +3356,7 @@
     const family = fonts.fontFamily.trim();
     return [
       line("title", "h4", spec.textStyles.tables.sample, ((_a = fonts.titleFontFamily) == null ? void 0 : _a.trim()) || family),
-      line("text", "body/medium", spec.showcase.card.body.text, family)
+      line("text", "body/medium", spec.textStyles.tables.previewText, family)
     ];
   }
 
@@ -4086,10 +4058,10 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     const drawn2 = [];
     try {
       for (const draw of drawings) {
-        const frame2 = await draw(page, (f) => drawn2.push(f));
-        frame2.x = x;
-        frame2.y = y;
-        x += frame2.width + o.gap;
+        const frame = await draw(page, (f) => drawn2.push(f));
+        frame.x = x;
+        frame.y = y;
+        x += frame.width + o.gap;
       }
     } catch (e) {
       for (const f of drawn2) if (!f.removed) f.remove();
@@ -4281,42 +4253,42 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     throw new Error("Neither Roboto nor IBM Plex Sans is available to draw the color maps.");
   }
   function drawColorMap(map, ctx, page, font, made) {
-    const frame2 = figma.createFrame();
-    made(frame2);
-    page.appendChild(frame2);
-    frame2.name = map.name;
-    frame2.resize(MAP_WIDTH, MAP_HEIGHT);
-    frame2.clipsContent = true;
+    const frame = figma.createFrame();
+    made(frame);
+    page.appendChild(frame);
+    frame.name = map.name;
+    frame.resize(MAP_WIDTH, MAP_HEIGHT);
+    frame.clipsContent = true;
     const setMode = (collection, modeName) => {
       const col = ctx.collections.get(collection);
       const mode = col == null ? void 0 : col.modes.find((m) => m.name === modeName);
-      if (col && mode) frame2.setExplicitVariableModeForCollection(col, mode.modeId);
+      if (col && mode) frame.setExplicitVariableModeForCollection(col, mode.modeId);
     };
     setMode("Theme", map.themeMode);
     setMode("ColorScheme", map.appMode);
-    frame2.fills = [roleFill(MAP_BACKGROUND, ctx)];
+    frame.fills = [roleFill(MAP_BACKGROUND, ctx)];
     for (const b of map.blocks) {
       const block = figma.createFrame();
-      frame2.appendChild(block);
+      frame.appendChild(block);
       block.name = b.label.replace(/\n/g, " ");
       block.x = b.x;
       block.y = b.y;
       block.resize(b.w, b.h);
       block.clipsContent = true;
       block.fills = [roleFill(b.role, ctx)];
-      const label2 = text(block, b.label, font, 28, 34, C.black, b.w - 48);
-      label2.name = "Color label";
-      label2.x = 24;
-      label2.y = 18;
-      label2.fills = [roleFill(b.labelRole, ctx)];
+      const label = text(block, b.label, font, 28, 34, C.black, b.w - 48);
+      label.name = "Color label";
+      label.x = 24;
+      label.y = 18;
+      label.fills = [roleFill(b.labelRole, ctx)];
     }
-    frame2.setPluginData(TABLE_TAG, "ColorScheme map");
-    return frame2;
+    frame.setPluginData(TABLE_TAG, "ColorScheme map");
+    return frame;
   }
   function roleFill(role, ctx) {
     const variable = ctx.byKey.get(`ColorScheme|${role}`);
-    const paint3 = solid(C.white);
-    return variable ? figma.variables.setBoundVariableForPaint(paint3, "color", variable) : paint3;
+    const paint2 = solid(C.white);
+    return variable ? figma.variables.setBoundVariableForPaint(paint2, "color", variable) : paint2;
   }
   function drawTable(t, ctx, page, made) {
     const cellCount = t.collection === "Primitives" ? 0 : t.columns.length;
@@ -4350,9 +4322,9 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     const specRow = stack(meta, "HORIZONTAL", { name: "Collection metadata", gap: 64, pad: [18, 0, 18, 0] });
     specRow.layoutSizingHorizontal = "FILL";
     divider(specRow, true);
-    for (const [label2, value] of [["COLLECTION", t.collection], [t.modesLabel, t.modes], ["VALUE NOTATION", t.notation]]) {
-      const item = stack(specRow, "VERTICAL", { name: label2, gap: 6 });
-      text(item, label2, f.medium, 10, 12, C.muted);
+    for (const [label, value] of [["COLLECTION", t.collection], [t.modesLabel, t.modes], ["VALUE NOTATION", t.notation]]) {
+      const item = stack(specRow, "VERTICAL", { name: label, gap: 6 });
+      text(item, label, f.medium, 10, 12, C.muted);
       text(item, value, f.regular, 14, 16, C.black);
     }
     const infoWrap = stack(meta, "VERTICAL", { name: "Info", gap: 16, pad: [18, 0, 18, 0] });
@@ -4386,8 +4358,8 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
       }
     }
   }
-  function legendText(parent, label2, width, ctx) {
-    const t = text(parent, label2, ctx.fonts.medium, 10, 12, C.legendText, width);
+  function legendText(parent, label, width, ctx) {
+    const t = text(parent, label, ctx.fonts.medium, 10, 12, C.legendText, width);
     t.letterSpacing = { value: 0.7, unit: "PIXELS" };
   }
   function row(parent, r, t, ctx) {
@@ -4420,20 +4392,20 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
   function swatchCell(parent, cell, variable, t, ctx) {
     var _a, _b;
     const f = ctx.fonts;
-    const box2 = stack(parent, "HORIZONTAL", {
+    const box = stack(parent, "HORIZONTAL", {
       name: [cell.themeMode, cell.appMode].filter(Boolean).join(" "),
       gap: 16,
       pad: [8, 8, 8, cell.dark ? 16 : 8]
     });
-    box2.counterAxisAlignItems = "CENTER";
-    box2.resize(CELL_W, ROW_H);
-    if (cell.dark) box2.fills = [solid(C.black)];
+    box.counterAxisAlignItems = "CENTER";
+    box.resize(CELL_W, ROW_H);
+    if (cell.dark) box.fills = [solid(C.black)];
     const modes = /* @__PURE__ */ new Map();
     const setMode = (collection, modeName) => {
       const col = ctx.collections.get(collection);
       const mode = col == null ? void 0 : col.modes.find((m) => m.name === modeName);
       if (col && mode) {
-        box2.setExplicitVariableModeForCollection(col, mode.modeId);
+        box.setExplicitVariableModeForCollection(col, mode.modeId);
         modes.set(col.id, mode.modeId);
       }
     };
@@ -4441,8 +4413,8 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     setMode("Appearance", cell.appMode);
     setMode("ColorScheme", cell.appMode);
     const rgba = variable ? resolve(variable, modes, ctx) : null;
-    swatch(box2, variable, TILE, TILE, rgba);
-    const details = stack(box2, "VERTICAL", { name: "Color details", gap: 6 });
+    swatch(box, variable, TILE, TILE, rgba);
+    const details = stack(box, "VERTICAL", { name: "Color details", gap: 6 });
     details.layoutSizingHorizontal = "FILL";
     const lines = [];
     if (t.collection === "Theme") {
@@ -4459,8 +4431,8 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     }
   }
   function swatch(parent, variable, w, h, rgba) {
-    const paint3 = solid(C.white);
-    const fill = variable ? figma.variables.setBoundVariableForPaint(paint3, "color", variable) : paint3;
+    const paint2 = solid(C.white);
+    const fill = variable ? figma.variables.setBoundVariableForPaint(paint2, "color", variable) : paint2;
     if (!rgba || rgba.a >= 1) {
       const rect2 = figma.createRectangle();
       parent.appendChild(rect2);
@@ -4471,17 +4443,17 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
       if (isWhite(rgba)) outline(rect2);
       return;
     }
-    const frame2 = figma.createFrame();
-    parent.appendChild(frame2);
-    frame2.name = "#color_tile";
-    frame2.resize(w, h);
-    frame2.cornerRadius = 8;
-    frame2.clipsContent = true;
-    frame2.fills = [solid(C.white)];
-    outline(frame2);
-    checkerboard(frame2, w, h);
+    const frame = figma.createFrame();
+    parent.appendChild(frame);
+    frame.name = "#color_tile";
+    frame.resize(w, h);
+    frame.cornerRadius = 8;
+    frame.clipsContent = true;
+    frame.fills = [solid(C.white)];
+    outline(frame);
+    checkerboard(frame, w, h);
     const rect = figma.createRectangle();
-    frame2.appendChild(rect);
+    frame.appendChild(rect);
     rect.name = "Color";
     rect.resize(w, h);
     rect.fills = [fill];
@@ -4711,9 +4683,9 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     meta.layoutSizingHorizontal = "FILL";
     divider(meta, true);
     const modes = themes.map((m) => m.name).join(" / ");
-    for (const [label2, value] of [["GROUP", t.group], [themes.length > 1 ? "EXPLICIT MODES" : "EXPLICIT MODE", modes], ["VALUE NOTATION", notation]]) {
-      const item = stack(meta, "VERTICAL", { name: label2, gap: 6 });
-      text(item, label2, f.medium, 10, 12, C.muted);
+    for (const [label, value] of [["GROUP", t.group], [themes.length > 1 ? "EXPLICIT MODES" : "EXPLICIT MODE", modes], ["VALUE NOTATION", notation]]) {
+      const item = stack(meta, "VERTICAL", { name: label, gap: 6 });
+      text(item, label, f.medium, 10, 12, C.muted);
       text(item, value, f.regular, 14, 16, C.black);
     }
     const columns = [
@@ -4735,8 +4707,8 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
       legend.counterAxisAlignItems = "CENTER";
       legend.resize(1, 64);
       legend.layoutSizingHorizontal = "FILL";
-      for (const [label2, width] of columns) {
-        const l = text(legend, label2, f.medium, 10, 12, C.legendText, width);
+      for (const [label, width] of columns) {
+        const l = text(legend, label, f.medium, 10, 12, C.legendText, width);
         l.letterSpacing = { value: 0.7, unit: "PIXELS" };
       }
       for (const r of section.rows) await drawRow(outer, r, ctx);
@@ -4769,367 +4741,6 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     text(line, r.weight, f.regular, 14, 16, C.black, WEIGHT_W);
   }
 
-  // src/showcase.ts
-  var SECTIONS = { buttons: "Buttons", card: "Card", fields: "Form fields", alerts: "Alerts and tags" };
-  var capital = (s) => s.charAt(0).toUpperCase() + s.slice(1);
-  function buildShowcase(spec, source) {
-    const sc = spec.showcase;
-    const variables = new Set(source.variables);
-    const styles = new Set(source.textStyles);
-    const problems = [];
-    const has = (...names) => names.every((n) => n === void 0 || variables.has(n));
-    const shadowOf = (name) => name && name !== "none" ? sc.shadows[name] : [];
-    const boxNames = (b) => [b.bg, b.border, b.borderWidth, b.radius, b.padV, b.padH, b.gap, ...b.shadow.map((s) => s.color)];
-    const platforms = [];
-    for (const platform of Object.keys(spec.textStyles.groups)) {
-      const parts = sc.textStyles[platform];
-      if (!parts) continue;
-      const full = Object.fromEntries(Object.entries(parts).map(([k, v]) => [k, `${platform}/${v}`]));
-      const found = Object.values(full).filter((n) => styles.has(n));
-      if (found.length === 0) continue;
-      if (found.length < Object.keys(full).length) {
-        const missing = Object.values(full).filter((n) => !styles.has(n));
-        problems.push(`The ${platform} showcase was not drawn: the text styles ${missing.join(", ")} are not in the file.`);
-        continue;
-      }
-      const b = sc.buttons;
-      const button2 = (row2, state) => {
-        var _a, _b, _c;
-        const border = (_a = state.border) != null ? _a : row2.border;
-        return __spreadValues({
-          box: {
-            bg: state.bg,
-            border,
-            borderWidth: border ? b.borderWidth : void 0,
-            radius: b.radius,
-            padV: b.paddingVertical,
-            padH: b.paddingHorizontal,
-            gap: b.gap,
-            shadow: shadowOf((_b = state.shadow) != null ? _b : row2.shadow)
-          },
-          label: { text: state.label, color: (_c = state.text) != null ? _c : row2.text, style: full[b.style] }
-        }, state.focused ? { ring: b.focusRing } : {});
-      };
-      const okButton = (x) => {
-        var _a, _b, _c;
-        return has(...boxNames(x.box), x.label.color, (_a = x.ring) == null ? void 0 : _a.border, (_b = x.ring) == null ? void 0 : _b.borderWidth, (_c = x.ring) == null ? void 0 : _c.gap);
-      };
-      const buttonRows = b.rows.map((row2) => ({ name: row2.name, buttons: row2.states.map((st) => button2(row2, st)).filter(okButton) })).filter((row2) => row2.buttons.length > 0);
-      const c = sc.card;
-      const cardBox = { bg: c.bg, border: c.border, borderWidth: c.borderWidth, radius: c.radius, padV: c.padding, padH: c.padding, gap: c.gap, shadow: shadowOf(c.shadow) };
-      const cardRow = b.rows.find((r) => r.name === c.button.row);
-      const cardButton = cardRow ? button2(cardRow, __spreadProps(__spreadValues({}, cardRow.states[0]), { label: c.button.label })) : void 0;
-      const card = has(...boxNames(cardBox), c.title.color, c.body.color, c.divider) ? {
-        box: cardBox,
-        title: { text: c.title.text, color: c.title.color, style: full[c.title.style] },
-        body: { text: c.body.text, color: c.body.color, style: full[c.body.style] },
-        divider: c.divider,
-        button: cardButton && okButton(cardButton) ? cardButton : void 0
-      } : null;
-      const f = sc.fields;
-      const fields = f.states.map((st) => {
-        var _a, _b, _c, _d, _e, _f, _g;
-        const field = {
-          label: { text: st.label, color: (_a = st.labelColor) != null ? _a : f.label.color, style: full[f.label.style] },
-          box: {
-            bg: (_b = st.bg) != null ? _b : f.bg,
-            border: (_c = st.border) != null ? _c : f.border,
-            borderWidth: (_d = st.borderWidth) != null ? _d : f.borderWidth,
-            radius: f.radius,
-            padV: f.paddingVertical,
-            padH: f.paddingHorizontal,
-            gap: f.gap,
-            shadow: shadowOf((_e = st.shadow) != null ? _e : f.shadow)
-          },
-          value: { text: st.value, color: (_f = st.valueColor) != null ? _f : f.value.color, style: full[f.value.style] }
-        };
-        if (st.helper) field.helper = { text: st.helper, color: (_g = st.helperColor) != null ? _g : f.helper.color, style: full[f.helper.style] };
-        return field;
-      }).filter((x) => {
-        var _a;
-        return has(...boxNames(x.box), x.label.color, x.value.color, (_a = x.helper) == null ? void 0 : _a.color);
-      });
-      const a = sc.alerts;
-      const byRole = (s, role) => s.split("{role}").join(role);
-      const alerts = a.roles.map((role) => ({
-        box: { bg: byRole(a.bg, role), border: byRole(a.border, role), borderWidth: a.borderWidth, radius: a.radius, padV: a.padding, padH: a.padding, gap: a.gap, shadow: [] },
-        icon: byRole(a.icon, role),
-        title: { text: capital(role), color: byRole(a.title.color, role), style: full[a.title.style] },
-        body: { text: byRole(a.body.text, role), color: byRole(a.body.color, role), style: full[a.body.style] }
-      })).filter((x) => has(...boxNames(x.box), x.icon, x.title.color, x.body.color));
-      const t = sc.tags;
-      const tags = t.roles.map((role) => ({
-        box: { bg: byRole(t.bg, role), radius: t.radius, padV: t.paddingVertical, padH: t.paddingHorizontal, gap: t.gap, shadow: [] },
-        label: { text: capital(role), color: byRole(t.text, role), style: full[t.style] }
-      })).filter((x) => has(...boxNames(x.box), x.label.color));
-      platforms.push({
-        platform,
-        heading: { color: sc.panel.heading.color, style: full[sc.panel.heading.style] },
-        buttonRows,
-        card,
-        fields,
-        alerts,
-        tags
-      });
-    }
-    return {
-      page: sc.page,
-      panel: { background: sc.panel.background, padding: sc.panel.padding, gap: sc.panel.gap, sectionGap: sc.panel.sectionGap },
-      platforms,
-      problems
-    };
-  }
-  function showcaseVariables(s) {
-    const names = /* @__PURE__ */ new Set([s.panel.background, s.panel.padding, s.panel.gap, s.panel.sectionGap]);
-    const box2 = (b) => {
-      for (const n of [b.bg, b.border, b.borderWidth, b.radius, b.padV, b.padH, b.gap]) if (n) names.add(n);
-      for (const l of b.shadow) names.add(l.color);
-    };
-    for (const p of s.platforms) {
-      names.add(p.heading.color);
-      for (const row2 of p.buttonRows) for (const x of row2.buttons) {
-        box2(x.box);
-        names.add(x.label.color);
-        if (x.ring) for (const n of [x.ring.border, x.ring.borderWidth, x.ring.gap]) names.add(n);
-      }
-      if (p.card) {
-        box2(p.card.box);
-        names.add(p.card.title.color);
-        names.add(p.card.body.color);
-        names.add(p.card.divider);
-        if (p.card.button) {
-          box2(p.card.button.box);
-          names.add(p.card.button.label.color);
-        }
-      }
-      for (const x of p.fields) {
-        box2(x.box);
-        names.add(x.label.color);
-        names.add(x.value.color);
-        if (x.helper) names.add(x.helper.color);
-      }
-      for (const x of p.alerts) {
-        box2(x.box);
-        names.add(x.icon);
-        names.add(x.title.color);
-        names.add(x.body.color);
-      }
-      for (const x of p.tags) {
-        box2(x.box);
-        names.add(x.label.color);
-      }
-    }
-    return [...names];
-  }
-
-  // src/showcase-figma.ts
-  var PAGE_TAG3 = "showcase-page";
-  var SHOWCASE_TAG = "showcase";
-  var PANEL_W = 720;
-  var PANEL_GAP = 40;
-  var DOT = 16;
-  var PLATFORM_NAMES = { android: "Android", ios: "iOS", web: "Web" };
-  async function drawShowcase(spec) {
-    const collections = await figma.variables.getLocalVariableCollectionsAsync();
-    const theme = collections.find((c) => c.name === "Theme");
-    const appearance = collections.find((c) => c.name === "Appearance");
-    if (!theme || !appearance) return null;
-    const all = await figma.variables.getLocalVariablesAsync();
-    const vars = /* @__PURE__ */ new Map();
-    for (const v of all) if (v.variableCollectionId === theme.id || v.variableCollectionId === appearance.id) vars.set(v.name, v);
-    const textStyles = await figma.getLocalTextStylesAsync();
-    const styles = new Map(textStyles.map((s) => [s.name, s]));
-    const showcase = buildShowcase(spec, { variables: vars.keys(), textStyles: styles.keys() });
-    const problems = [...showcase.problems];
-    if (showcase.platforms.length === 0) return problems.length ? { page: "", panels: 0, problems } : null;
-    for (const name of [...showcaseVariables(showcase), "size/padding/md", "size/padding/2xl"]) if (!vars.has(name)) throw new Error(`Variable not found: ${name}`);
-    await loadStyleFonts(new Set(usedStyles(showcase)), styles, all, theme, problems);
-    const fonts = await loadFonts();
-    const ctx = { vars, styles };
-    let panels = 0;
-    const page = await replaceDrawings({ page: showcase.page, pageTag: PAGE_TAG3, drawingTag: SHOWCASE_TAG, gap: 0 }, [async (on, made) => {
-      var _a, _b;
-      const outer = stack(on, "VERTICAL", { name: "Components showcase", gap: 64, pad: [56, 56, 56, 56] });
-      made(outer);
-      outer.fills = [solid(C.white)];
-      outer.cornerRadius = 32;
-      text(outer, "Components showcase", fonts.bold, 64, null, C.black);
-      for (const p of showcase.platforms) {
-        const block = stack(outer, "VERTICAL", { name: (_a = PLATFORM_NAMES[p.platform]) != null ? _a : p.platform, gap: 24 });
-        text(block, (_b = PLATFORM_NAMES[p.platform]) != null ? _b : p.platform, fonts.bold, 32, null, C.black);
-        const row2 = stack(block, "HORIZONTAL", { name: "Panels", gap: PANEL_GAP });
-        for (const t of theme.modes) {
-          for (const a of appearance.modes) {
-            const column = stack(row2, "VERTICAL", { name: `${t.name} ${a.name}`, gap: 12 });
-            const label2 = theme.modes.length > 1 ? `${t.name} \xB7 ${a.name}` : a.name;
-            text(column, label2, fonts.medium, 16, 20, C.muted);
-            const panel = await drawPanel(column, showcase, p, ctx);
-            panel.setExplicitVariableModeForCollection(theme, t.modeId);
-            panel.setExplicitVariableModeForCollection(appearance, a.modeId);
-            panels++;
-          }
-        }
-      }
-      outer.setPluginData(SHOWCASE_TAG, "1");
-      return outer;
-    }]);
-    return { page, panels, problems: [...new Set(problems)] };
-  }
-  function usedStyles(s) {
-    const out = [];
-    for (const p of s.platforms) {
-      out.push(p.heading.style);
-      for (const row2 of p.buttonRows) for (const b of row2.buttons) out.push(b.label.style);
-      if (p.card) out.push(p.card.title.style, p.card.body.style, ...p.card.button ? [p.card.button.label.style] : []);
-      for (const f of p.fields) out.push(f.label.style, f.value.style, ...f.helper ? [f.helper.style] : []);
-      for (const a of p.alerts) out.push(a.title.style, a.body.style);
-      for (const t of p.tags) out.push(t.label.style);
-    }
-    return out;
-  }
-  async function drawPanel(parent, s, p, ctx) {
-    const panel = frame(parent, "Panel", "VERTICAL");
-    panel.resize(PANEL_W, 1);
-    panel.layoutSizingHorizontal = "FIXED";
-    panel.layoutSizingVertical = "HUG";
-    panel.cornerRadius = 24;
-    panel.clipsContent = true;
-    panel.fills = [paint(ctx, s.panel.background)];
-    bindNumber(panel, ["paddingTop", "paddingBottom", "paddingLeft", "paddingRight"], ctx, s.panel.padding);
-    bindNumber(panel, ["itemSpacing"], ctx, s.panel.gap);
-    const section = async (name) => {
-      const sec = frame(panel, name, "VERTICAL");
-      sec.layoutSizingHorizontal = "FILL";
-      bindNumber(sec, ["itemSpacing"], ctx, s.panel.sectionGap);
-      await label(sec, __spreadValues({ text: name }, p.heading), ctx);
-      return sec;
-    };
-    if (p.buttonRows.length) {
-      const sec = await section(SECTIONS.buttons);
-      for (const row2 of p.buttonRows) {
-        const line = frame(sec, row2.name, "HORIZONTAL");
-        bindNumber(line, ["itemSpacing"], ctx, "size/padding/md");
-        line.counterAxisAlignItems = "CENTER";
-        for (const b of row2.buttons) await button(b.ring ? ringFrame(line, b.ring, b.box.radius, ctx) : line, b.box, b.label, ctx);
-      }
-    }
-    if (p.card) {
-      const sec = await section(SECTIONS.card);
-      const c = p.card;
-      const card = box(sec, "Card", "VERTICAL", c.box, ctx);
-      card.resize(360, 1);
-      card.layoutSizingHorizontal = "FIXED";
-      card.layoutSizingVertical = "HUG";
-      (await label(card, c.title, ctx)).layoutSizingHorizontal = "FILL";
-      const body = await label(card, c.body, ctx);
-      body.layoutSizingHorizontal = "FILL";
-      const line = figma.createFrame();
-      card.appendChild(line);
-      line.name = "Divider";
-      line.resize(10, 1);
-      line.layoutSizingHorizontal = "FILL";
-      line.fills = [paint(ctx, c.divider)];
-      if (c.button) await button(card, c.button.box, c.button.label, ctx);
-    }
-    if (p.fields.length) {
-      const sec = await section(SECTIONS.fields);
-      for (let i = 0; i < p.fields.length; i += 2) {
-        const line = frame(sec, "Fields", "HORIZONTAL");
-        line.layoutSizingHorizontal = "FILL";
-        bindNumber(line, ["itemSpacing"], ctx, "size/padding/2xl");
-        for (const f of p.fields.slice(i, i + 2)) {
-          const field = frame(line, f.label.text, "VERTICAL");
-          field.layoutSizingHorizontal = "FILL";
-          bindNumber(field, ["itemSpacing"], ctx, f.box.gap);
-          await label(field, f.label, ctx);
-          const input = box(field, "Input", "HORIZONTAL", f.box, ctx);
-          input.layoutSizingHorizontal = "FILL";
-          (await label(input, f.value, ctx)).layoutSizingHorizontal = "FILL";
-          if (f.helper) (await label(field, f.helper, ctx)).layoutSizingHorizontal = "FILL";
-        }
-        if (i > 0 && i + 1 === p.fields.length) frame(line, "Empty", "HORIZONTAL").layoutSizingHorizontal = "FILL";
-      }
-    }
-    if (p.alerts.length || p.tags.length) {
-      const sec = await section(SECTIONS.alerts);
-      for (const a of p.alerts) {
-        const alert = box(sec, a.title.text, "HORIZONTAL", a.box, ctx);
-        alert.layoutSizingHorizontal = "FILL";
-        alert.counterAxisAlignItems = "MIN";
-        const dot = figma.createEllipse();
-        alert.appendChild(dot);
-        dot.name = "Icon";
-        dot.resize(DOT, DOT);
-        dot.fills = [paint(ctx, a.icon)];
-        const words = frame(alert, "Text", "VERTICAL");
-        words.layoutSizingHorizontal = "FILL";
-        bindNumber(words, ["itemSpacing"], ctx, a.box.gap);
-        (await label(words, a.title, ctx)).layoutSizingHorizontal = "FILL";
-        (await label(words, a.body, ctx)).layoutSizingHorizontal = "FILL";
-      }
-      if (p.tags.length) {
-        const line = frame(sec, "Tags", "HORIZONTAL");
-        bindNumber(line, ["itemSpacing"], ctx, p.tags[0].box.gap);
-        for (const t of p.tags) {
-          const tag = box(line, t.label.text, "HORIZONTAL", t.box, ctx);
-          await label(tag, t.label, ctx);
-        }
-      }
-    }
-    return panel;
-  }
-  var frame = (parent, name, dir) => stack(parent, dir, { name, gap: 0 });
-  function box(parent, name, dir, b, ctx) {
-    const f = frame(parent, name, dir);
-    f.counterAxisAlignItems = "CENTER";
-    if (b.bg) f.fills = [paint(ctx, b.bg)];
-    if (b.border && b.borderWidth) {
-      f.strokes = [paint(ctx, b.border)];
-      f.strokeAlign = "INSIDE";
-      bindNumber(f, ["strokeTopWeight", "strokeBottomWeight", "strokeLeftWeight", "strokeRightWeight"], ctx, b.borderWidth);
-    }
-    bindNumber(f, ["topLeftRadius", "topRightRadius", "bottomLeftRadius", "bottomRightRadius"], ctx, b.radius);
-    bindNumber(f, ["paddingTop", "paddingBottom"], ctx, b.padV);
-    bindNumber(f, ["paddingLeft", "paddingRight"], ctx, b.padH);
-    bindNumber(f, ["itemSpacing"], ctx, b.gap);
-    if (b.shadow.length) {
-      f.effects = b.shadow.map((l) => shadowEffect(l, ctx.vars));
-      f.clipsContent = f.strokes.length > 0;
-    }
-    return f;
-  }
-  function ringFrame(parent, r, radius, ctx) {
-    const f = frame(parent, "Focus ring", "HORIZONTAL");
-    f.strokes = [paint(ctx, r.border)];
-    f.strokeAlign = "OUTSIDE";
-    bindNumber(f, ["strokeTopWeight", "strokeBottomWeight", "strokeLeftWeight", "strokeRightWeight"], ctx, r.borderWidth);
-    bindNumber(f, ["topLeftRadius", "topRightRadius", "bottomLeftRadius", "bottomRightRadius"], ctx, radius);
-    bindNumber(f, ["paddingTop", "paddingBottom", "paddingLeft", "paddingRight"], ctx, r.gap);
-    return f;
-  }
-  async function button(parent, b, l, ctx) {
-    const f = box(parent, l.text, "HORIZONTAL", b, ctx);
-    await label(f, l, ctx);
-    return f;
-  }
-  async function label(parent, l, ctx) {
-    const style = ctx.styles.get(l.style);
-    const t = figma.createText();
-    parent.appendChild(t);
-    t.fontName = style.fontName;
-    t.characters = l.text;
-    await t.setTextStyleIdAsync(style.id);
-    t.fills = [paint(ctx, l.color)];
-    return t;
-  }
-  function paint(ctx, name) {
-    return figma.variables.setBoundVariableForPaint({ type: "SOLID", color: { r: 0, g: 0, b: 0 } }, "color", ctx.vars.get(name));
-  }
-  function bindNumber(node, fields, ctx, name) {
-    const v = ctx.vars.get(name);
-    for (const field of fields) node.setBoundVariable(field, v);
-  }
-
   // src/components.ts
   var ANYTHING = "anything";
   var clipsContent = (f) => {
@@ -5141,6 +4752,8 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     "chevron-down": "M6 9l6 6 6-6",
     check: "M5 12.5l4.5 4.5L19 7.5",
     "chevron-right": "M9 6l6 6-6 6",
+    "chevron-left": "M15 6l-6 6 6 6",
+    "chevron-up": "M6 15l6-6 6 6",
     close: "M6 6l12 12M18 6L6 18",
     user: "M16 8a4 4 0 1 1-8 0a4 4 0 0 1 8 0M4.5 20a7.5 7.5 0 0 1 15 0",
     success: "M21 12a9 9 0 1 1-18 0a9 9 0 0 1 18 0M8 12.3l2.8 2.8 5-5.6",
@@ -5148,10 +4761,10 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     warning: "M21 12a9 9 0 1 1-18 0a9 9 0 0 1 18 0M12 7.5v5.5M12 16.4v.1",
     info: "M21 12a9 9 0 1 1-18 0a9 9 0 0 1 18 0M12 11v5.5M12 7.5v.1"
   };
-  var capital2 = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+  var capital = (s) => s.charAt(0).toUpperCase() + s.slice(1);
   var ROLES = ["success", "warning", "danger", "info"];
   var componentNames = (spec) => spec.components.groups.flatMap((g) => g.components);
-  var figmaName = (name) => name.split("/").map((part) => part.split(/[^A-Za-z0-9]+/).map(capital2).join("")).join("/");
+  var figmaName = (name) => name.split("/").map((part) => part.split(/[^A-Za-z0-9]+/).map(capital).join("")).join("/");
   function readChoices(spec, raw) {
     const options = spec.components.options;
     const pick = (key) => {
@@ -5255,21 +4868,21 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     const fields = (type) => looks.map((l) => {
       const f = c.field, disabled = l.State === "Disabled", area = type === "Text area";
       const value = words("Value", type === "Select" ? "Choose one" : "Placeholder", valueColor(l), "body", { fill: true });
-      const box2 = fieldBox(
+      const box = fieldBox(
         l,
         type === "Select" ? "raised" : "sunken",
         type === "Select" ? [value, { kind: "icon", name: "Arrow", icon: "chevron-down", size: lay.icon, color: disabled ? off.icon : f.icon }] : [l.State === "Focus" ? withCursor(value, l.filled, area) : value]
       );
       if (area) {
-        box2.height = lay.textAreaHeight;
-        box2.cross = "MIN";
-        box2.padV = f.textAreaPaddingVertical;
-      } else box2.minHeight = sizes.field;
+        box.height = lay.textAreaHeight;
+        box.cross = "MIN";
+        box.padV = f.textAreaPaddingVertical;
+      } else box.minHeight = sizes.field;
       return {
         props: __spreadValues(__spreadValues({}, type === "Text area" ? {} : { "Label position": "Outside" }), lookProps(l)),
         root: fieldRoot([
           words("Label", "Label", disabled ? off.text : f.label, "label", { fill: true, shownBy: "Show label" }),
-          box2,
+          box,
           words("Helper", "Helper text", helperColor(l), "helper", { fill: true, shownBy: "Show helper" })
         ])
       };
@@ -5282,15 +4895,15 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
         words("Label", "Label", l.State === "Disabled" ? off.text : f.labelInside.color, below.length ? "helper" : "body", { fill: true, shownBy: "Show label" }),
         ...below
       ];
-      const box2 = select ? fieldBox(l, "raised", [
+      const box = select ? fieldBox(l, "raised", [
         { kind: "frame", name: "Text", dir: "VERTICAL", cross: "MIN", width: "fill", children: texts },
         { kind: "icon", name: "Arrow", icon: "chevron-down", size: lay.icon, color: l.State === "Disabled" ? off.icon : f.icon }
       ]) : fieldBox(l, "sunken", texts);
-      if (!select) Object.assign(box2, { dir: "VERTICAL", main: "CENTER", cross: "MIN", gap: void 0 });
-      box2.minHeight = sizes.fieldLabelInside;
+      if (!select) Object.assign(box, { dir: "VERTICAL", main: "CENTER", cross: "MIN", gap: void 0 });
+      box.minHeight = sizes.fieldLabelInside;
       return {
         props: __spreadValues({ "Label position": "Inside" }, lookProps(l)),
-        root: fieldRoot([box2, {
+        root: fieldRoot([box, {
           // The same padding as the field, so the helper text starts where the label starts.
           kind: "frame",
           name: "Helper line",
@@ -5356,7 +4969,7 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
       const on = Selected === "On", disabled = State === "Disabled", isSwitch = type === "Switch";
       const mark = disabled ? off.icon : on ? k.on.mark : k.off.knob;
       const dot = (name, size, raised) => ({ kind: "frame", name, dir: "HORIZONTAL", width: size, height: size, bg: mark, radius: k.roundRadius, effect: raised ? effect("raised") : void 0, children: [] });
-      const box2 = {
+      const box = {
         kind: "frame",
         name: type,
         dir: "HORIZONTAL",
@@ -5371,10 +4984,10 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
         effect: disabled ? void 0 : effect(on ? "raised" : "sunken"),
         children: isSwitch ? [dot("Knob", lay.switchKnob, !disabled)] : !on ? [] : type === "Checkbox" ? [{ kind: "icon", name: "Check", icon: "check", size: sizes.check, color: mark }] : [dot("Dot", lay.radioDot, false)]
       };
-      if (State === "Focus") box2.children.push(ring(type === "Checkbox" ? k.checkboxRingRadius : k.roundRadius));
+      if (State === "Focus") box.children.push(ring(type === "Checkbox" ? k.checkboxRingRadius : k.roundRadius));
       return {
         props: { Selected, State },
-        root: { kind: "frame", name: "", dir: "HORIZONTAL", gap: k.gap, children: [box2, words("Label", "Label", disabled ? off.text : k.label, "body", { shownBy: "Show label" })] }
+        root: { kind: "frame", name: "", dir: "HORIZONTAL", gap: k.gap, children: [box, words("Label", "Label", disabled ? off.text : k.label, "body", { shownBy: "Show label" })] }
       };
     }));
     const sliders = () => c.slider.values.flatMap((value) => ["Default", "Hover", "Focus", "Disabled"].map((State) => {
@@ -5465,7 +5078,7 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
         bg,
         radius: c.badge.radius,
         padH: c.badge.paddingHorizontal,
-        children: [words("Number", "3", c.badge.text, "tag")]
+        children: [words("Number", "3", c.badge.text, "tag", { fill: true, center: true })]
       }
     })));
     const spinners = () => Object.entries(lay.spinner).map(([Size, size]) => ({ props: { Size }, root: __spreadProps(__spreadValues({}, spinner(size, c.spinner.track, c.spinner.arc)), { name: "" }) }));
@@ -5473,7 +5086,7 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
       const m = c.message;
       const color = fill(m.text, { role });
       return {
-        props: { Type: capital2(role) },
+        props: { Type: capital(role) },
         root: {
           kind: "frame",
           name: "",
@@ -5501,7 +5114,7 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     const tags = () => ["neutral", ...ROLES].map((role) => {
       const t = c.tag, look = role === "neutral" ? t.neutral : t.role;
       return {
-        props: { Type: capital2(role) },
+        props: { Type: capital(role) },
         root: {
           kind: "frame",
           name: "",
@@ -5615,7 +5228,7 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     }];
     const dialogs = () => {
       const d = c.dialog;
-      const button2 = (name, Style, Hierarchy, Label, shownBy) => ({ kind: "use", name, set: "Button", variant: { Size: "Medium", Style, Hierarchy, State: "Default" }, texts: { Label }, optional: true, shownBy });
+      const button = (name, Style, Hierarchy, Label, shownBy) => ({ kind: "use", name, set: "Button", variant: { Size: "Medium", Style, Hierarchy, State: "Default" }, texts: { Label }, optional: true, shownBy });
       return Object.entries(d.types).filter(([, Style]) => variables.has(`color/bg/action/${c.button.styles[Style]}/default`)).map(([Type, Style]) => ({
         props: { Type },
         root: {
@@ -5643,8 +5256,8 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
               { kind: "frame", name: "Slot", slotFor: ANYTHING, slotProp: "Content", shownBy: "Show content", emptyHeight: lay.emptySlotHeight, dir: "VERTICAL", cross: "MIN", width: "fill", gap: d.slotGap, children: [] }
             ] },
             { kind: "frame", name: "Actions", dir: "HORIZONTAL", main: "MAX", width: "fill", gap: d.buttonGap, children: [
-              button2("Cancel", "Brand", "Secondary", "Cancel", "Show cancel"),
-              button2("Confirm", Style, "Primary", Type === "Danger" ? "Delete" : "Confirm")
+              button("Cancel", "Brand", "Secondary", "Cancel", "Show cancel"),
+              button("Confirm", Style, "Primary", Type === "Danger" ? "Delete" : "Confirm")
             ] }
           ]
         }
@@ -5661,7 +5274,7 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
         padV: c.tooltip.paddingVertical,
         padH: c.tooltip.paddingHorizontal,
         children: [
-          ...side ? [{ kind: "arrow", name: "Arrow", side, size: lay.tooltipArrow, color: c.tooltip.bg }] : [],
+          ...side ? [{ kind: "arrow", name: "Arrow", side, size: lay.tooltipArrow, radius: lay.tooltipArrowRadius, inset: lay.tooltipArrowInset, color: c.tooltip.bg }] : [],
           words("Label", "Tooltip", c.tooltip.text, "helper")
         ]
       }
@@ -5721,6 +5334,224 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
         }
       };
     }));
+    const progressBars = () => c.progressBar.values.map((value) => {
+      const p = c.progressBar;
+      return {
+        props: { Value: String(value) },
+        root: {
+          kind: "frame",
+          name: "",
+          dir: "VERTICAL",
+          cross: "MIN",
+          width: lay.progressWidth,
+          gap: p.gap,
+          children: [
+            // As in a slider: Show label hides the whole row, and the number is not a property because it follows Value.
+            { kind: "frame", name: "Header", dir: "HORIZONTAL", width: "fill", gap: c.control.gap, shownBy: "Show label", children: [
+              words("Label", "Label", p.label, "label", { fill: true }),
+              words("Number", `${value}%`, p.value, "label", { prop: void 0, shownBy: "Show value" })
+            ] },
+            { kind: "frame", name: "Track", dir: "HORIZONTAL", width: "fill", height: lay.progressHeight, radius: p.radius, children: [
+              // The sunken background is a layer behind the bar: an inner shadow on the track would also fall on the bar.
+              ...value < 100 ? [{ kind: "bar", name: "Background", share: 1, color: p.track, radius: p.radius, effect: effect("sunken") }] : [],
+              ...value > 0 ? [{ kind: "bar", name: "Bar", share: value / 100, color: p.bar, radius: p.radius, effect: effect("raised") }] : []
+            ] }
+          ]
+        }
+      };
+    });
+    const breadcrumbItems = () => ["Default", "Hover", "Focus", "Current"].map((State) => {
+      const b = c.breadcrumb, focus = State === "Focus";
+      return {
+        props: { State },
+        root: { kind: "frame", name: "", dir: "HORIZONTAL", gap: b.gap, children: [
+          {
+            kind: "frame",
+            name: "Link",
+            dir: "HORIZONTAL",
+            bg: State === "Hover" ? b.hoverBg : void 0,
+            border: focus ? b.focusBorder : void 0,
+            borderWidth: focus ? strong : void 0,
+            radius: b.radius,
+            padV: b.paddingVertical,
+            padH: b.paddingHorizontal,
+            children: [words("Label", "Page", b.text[State], "label")]
+          },
+          // The page the person is on is the last one, so nothing comes after it.
+          ...State === "Current" ? [] : [{ kind: "icon", name: "Arrow", icon: "chevron-right", size: lay.breadcrumbIcon, color: b.icon }]
+        ] }
+      };
+    });
+    const breadcrumb = () => [{
+      props: {},
+      root: { kind: "frame", name: "", dir: "HORIZONTAL", children: [{
+        kind: "frame",
+        name: "Items",
+        slotFor: "Breadcrumb item",
+        dir: "HORIZONTAL",
+        gap: c.breadcrumb.gap,
+        children: ["Home", "Section", "Subsection", "Page"].map((Label, i, list) => ({ kind: "use", name: `Item ${i + 1}`, set: "Breadcrumb item", variant: { State: i === list.length - 1 ? "Current" : "Default" }, texts: { Label } }))
+      }] }
+    }];
+    const pageButtons = () => ["Default", "Hover", "Focus", "Selected", "Disabled"].map((State) => {
+      const p = c.pagination, selected = State === "Selected", focus = State === "Focus";
+      return {
+        props: { State },
+        root: {
+          kind: "frame",
+          name: "",
+          dir: "HORIZONTAL",
+          main: "CENTER",
+          minWidth: sizes.button.Medium,
+          minHeight: sizes.button.Medium,
+          padH: p.paddingHorizontal,
+          radius: p.radius,
+          bg: selected ? p.selected.bg : State === "Hover" ? p.hoverBg : void 0,
+          border: focus ? p.focusBorder : selected ? p.selected.border : void 0,
+          borderWidth: focus ? strong : selected ? stroke : void 0,
+          effect: selected ? effect("raised") : void 0,
+          children: [words("Number", "1", State === "Disabled" ? off.text : selected ? p.selected.text : p.text, "button", { fill: true, center: true })]
+        }
+      };
+    });
+    const pagination = () => {
+      const arrow = (name, icon) => ({ kind: "use", name, set: "Icon button", variant: { Size: "Medium", Style: "Brand", Hierarchy: "Ghost", State: "Default" }, texts: {}, icon, optional: true });
+      return [{
+        props: {},
+        root: { kind: "frame", name: "", dir: "HORIZONTAL", gap: c.pagination.gap, children: [
+          arrow("Previous", "chevron-left"),
+          {
+            kind: "frame",
+            name: "Pages",
+            slotFor: "Page button",
+            dir: "HORIZONTAL",
+            gap: c.pagination.gap,
+            children: ["1", "2", "3", "\u2026", "12"].map((n, i) => ({ kind: "use", name: `Page ${i + 1}`, set: "Page button", variant: { State: n === "2" ? "Selected" : "Default" }, texts: { Number: n } }))
+          },
+          arrow("Next", "chevron-right")
+        ] }
+      }];
+    };
+    const accordionItems = () => ["Off", "On"].flatMap((Open) => ["Default", "Hover", "Focus", "Disabled"].map((State) => {
+      const a = c.accordion, disabled = State === "Disabled", focus = State === "Focus";
+      return {
+        props: { Open, State },
+        root: {
+          kind: "frame",
+          name: "",
+          dir: "VERTICAL",
+          cross: "MIN",
+          width: lay.accordionWidth,
+          padV: a.itemPadding,
+          border: a.border,
+          borderWidth: stroke,
+          bottomOnly: true,
+          children: [
+            {
+              kind: "frame",
+              name: "Header",
+              dir: "HORIZONTAL",
+              width: "fill",
+              minHeight: lay.accordionHeaderHeight,
+              bg: State === "Hover" ? a.hoverBg : void 0,
+              border: focus ? a.focusBorder : void 0,
+              borderWidth: focus ? strong : void 0,
+              radius: a.radius,
+              padV: a.paddingVertical,
+              padH: a.paddingHorizontal,
+              gap: a.gap,
+              children: [
+                words("Title", "Title", disabled ? off.text : a.title, "label", { fill: true }),
+                { kind: "icon", name: "Arrow", icon: Open === "On" ? "chevron-up" : "chevron-down", size: lay.icon, color: disabled ? off.icon : a.icon }
+              ]
+            },
+            ...Open === "On" ? [{
+              kind: "frame",
+              name: "Slot",
+              slotFor: ANYTHING,
+              slotProp: "Content",
+              dir: "VERTICAL",
+              cross: "MIN",
+              width: "fill",
+              pad: a.contentPadding,
+              gap: a.contentGap,
+              children: [words("Body", "The content of this section.", disabled ? off.text : a.body, "body", { fill: true, prop: void 0 })]
+            }] : []
+          ]
+        }
+      };
+    }));
+    const accordion = () => [{
+      props: {},
+      root: { kind: "frame", name: "", dir: "VERTICAL", cross: "MIN", width: lay.accordionWidth, children: [{
+        kind: "frame",
+        name: "Items",
+        slotFor: "Accordion item",
+        dir: "VERTICAL",
+        cross: "MIN",
+        width: "fill",
+        children: [1, 2, 3].map((n) => ({ kind: "use", name: `Item ${n}`, set: "Accordion item", variant: { Open: n === 1 ? "On" : "Off", State: "Default" }, texts: { Title: `Section ${n}` }, fill: true }))
+      }] }
+    }];
+    const tableCells = () => [["Header", "Off"], ["Header number", "Off"], ...["Text", "Number", "Tag"].flatMap((t) => [[t, "Off"], [t, "On"]])].map(([Type, Selected]) => {
+      const t = c.table, header = Type.startsWith("Header"), right = Type === "Number" || Type === "Header number";
+      const color = header ? t.headerText : Selected === "On" ? t.selectedText : t.text;
+      return {
+        props: { Type, Selected },
+        root: {
+          kind: "frame",
+          name: "",
+          dir: "HORIZONTAL",
+          main: right ? "MAX" : "MIN",
+          width: lay.tableCellWidth,
+          minHeight: lay.tableRowHeight,
+          padV: t.paddingVertical,
+          padH: t.paddingHorizontal,
+          children: [Type === "Tag" ? { kind: "use", name: "Tag", set: "Tag", variant: { Type: "Neutral" }, texts: {}, optional: true } : words("Text", "Text", color, header ? "label" : "body", { fill: !right })]
+        }
+      };
+    });
+    const tableRows = () => Object.entries(c.table.rows).map(([State, bg]) => {
+      const header = State === "Header";
+      const cells = header ? [["Header", "Header"], ["Header", "Header"], ["Header", "Header"], ["Header number", "Number"]] : [["Text", "Text"], ["Text", "Text"], ["Tag", ""], ["Number", "100"]];
+      return {
+        props: { State },
+        root: { kind: "frame", name: "", dir: "HORIZONTAL", width: lay.tableWidth, bg: bg != null ? bg : void 0, border: c.table.border, borderWidth: stroke, bottomOnly: true, children: [
+          {
+            kind: "frame",
+            name: "Cells",
+            slotFor: "Table cell",
+            dir: "HORIZONTAL",
+            width: "fill",
+            children: cells.map(([Type, Text], i) => ({ kind: "use", name: `Cell ${i + 1}`, set: "Table cell", variant: { Type, Selected: State === "Selected" ? "On" : "Off" }, texts: { Text }, fill: true }))
+          }
+        ] }
+      };
+    });
+    const table = () => [{
+      props: {},
+      root: {
+        kind: "frame",
+        name: "",
+        dir: "VERTICAL",
+        cross: "MIN",
+        width: lay.tableWidth,
+        bg: c.table.bg,
+        border: c.table.border,
+        borderWidth: stroke,
+        radius: c.table.radius,
+        clip: true,
+        children: [{
+          kind: "frame",
+          name: "Rows",
+          slotFor: "Table row",
+          dir: "VERTICAL",
+          cross: "MIN",
+          width: "fill",
+          children: ["Header", "Default", "Default", "Default"].map((State, i) => ({ kind: "use", name: `Row ${i + 1}`, set: "Table row", variant: { State }, texts: {}, fill: true }))
+        }]
+      }
+    }];
     const fieldToggles = { "Show label": true, "Show helper": true };
     const make = {
       Button: () => add("Button", "Starts an action. Use one primary button per view.", buttons(false), { "Show left icon": false, "Show right icon": false }),
@@ -5735,6 +5566,7 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
       Chip: () => add("Chip", "A choice or a filter that can be turned on and off.", chips(), { "Show left icon": false, "Show right icon": false }),
       Badge: () => add("Badge", "A count or a dot on an icon, an avatar or a tab.", badges()),
       Spinner: () => add("Spinner", "Shows that something is loading. It turns in the app, not in Figma.", spinners()),
+      "Progress bar": () => add("Progress bar", "Shows how much of a task is done.", progressBars(), { "Show label": true, "Show value": true }),
       Message: () => add("Message", "Tells people about a result or a problem.", messages(), { "Show close": true }),
       Tag: () => add("Tag", "A short label for a status or a category.", tags()),
       "Segmented control": () => {
@@ -5745,6 +5577,23 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
         add("Tab", "One tab of a tab bar.", parts("Tab"));
         if (plan.sets.some((s) => s.name === "Tab")) add("Tabs", "Switches between views. Its tabs are in a slot.", bar("Tab"));
       },
+      Breadcrumb: () => {
+        add("Breadcrumb item", "One page of a breadcrumb. Current is the page the person is on.", breadcrumbItems());
+        if (plan.sets.some((s) => s.name === "Breadcrumb item")) add("Breadcrumb", "Shows where a page is, with links to the pages above it. Its items are in a slot.", breadcrumb());
+      },
+      Pagination: () => {
+        add("Page button", "One page of a pagination.", pageButtons());
+        if (plan.sets.some((s) => s.name === "Page button")) add("Pagination", "Moves between the pages of a long list. Its pages are in a slot.", pagination());
+      },
+      Accordion: () => {
+        add("Accordion item", "One section of an accordion. Its content is in a slot.", accordionItems());
+        if (plan.sets.some((s) => s.name === "Accordion item")) add("Accordion", "Sections that open and close. Its items are in a slot.", accordion());
+      },
+      Table: () => {
+        add("Table cell", "One cell of a table row.", tableCells());
+        if (plan.sets.some((s) => s.name === "Table cell")) add("Table row", "One row of a table. Its cells are in a slot.", tableRows());
+        if (plan.sets.some((s) => s.name === "Table row")) add("Table", "Shows data in rows and columns. Its rows are in a slot.", table());
+      },
       Card: () => add("Card", "Groups related content on a raised surface. Its content is in a slot.", card()),
       Dialog: () => add("Dialog", "Asks for a decision before going on. Put color/elevation/surface/scrim behind it.", dialogs(), { "Show close": true, "Show body": true, "Show content": false, "Show cancel": true }),
       Tooltip: () => add("Tooltip", "Explains a control on hover or focus. Position is where the tooltip is; the arrow points at the control.", tooltips()),
@@ -5754,9 +5603,9 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     };
     for (const name of componentNames(spec)) if (choices.components.includes(name)) make[name]();
     const layers = plan.sets.flatMap((s) => s.variants.flatMap((v) => allLayers(v.root)));
-    const usedEffects = new Set(layers.map((l) => l.kind === "frame" ? l.effect : void 0));
+    const usedEffects = new Set(layers.map((l) => l.kind === "frame" || l.kind === "bar" ? l.effect : void 0));
     for (const e of Object.values(c.effectStyles)) {
-      if (typeof e === "object" && usedEffects.has(e.name)) plan.effectStyles.push({ name: e.name, layers: e.shadows.flatMap((s) => spec.showcase.shadows[s]) });
+      if (typeof e === "object" && usedEffects.has(e.name)) plan.effectStyles.push({ name: e.name, layers: e.shadows.flatMap((s) => spec.components.shadows[s]) });
     }
     const lost = plan.effectStyles.filter((e) => e.layers.some((l) => !variables.has(l.color)));
     if (lost.length) {
@@ -5784,7 +5633,7 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
   function layerVariables(root) {
     const names = allLayers(root).flatMap((l) => {
       var _a;
-      return l.kind === "frame" ? [l.bg, l.border, l.borderWidth, l.radius, l.padV, l.padH, ...Object.values((_a = l.pad) != null ? _a : {}), l.gap] : l.kind === "ring" ? [l.border, l.borderWidth, l.gap, l.radius] : l.kind === "use" ? [l.bg] : [l.color];
+      return l.kind === "frame" ? [l.bg, l.border, l.borderWidth, l.radius, l.padV, l.padH, ...Object.values((_a = l.pad) != null ? _a : {}), l.gap] : l.kind === "ring" ? [l.border, l.borderWidth, l.gap, l.radius] : l.kind === "bar" ? [l.color, l.radius] : l.kind === "use" ? [l.bg] : [l.color];
     });
     return [...new Set(names.filter((n) => n !== void 0))];
   }
@@ -5829,7 +5678,7 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
   }
 
   // src/components-figma.ts
-  var PAGE_TAG4 = "components-page";
+  var PAGE_TAG3 = "components-page";
   var SET_TAG = "component";
   var ICONS_PAGE = "Icon";
   var OLD_PAGE = "1";
@@ -5869,14 +5718,14 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     const needed = /* @__PURE__ */ new Set(), home = /* @__PURE__ */ new Map();
     for (const { name } of plan.sets) {
       const page = pageAround(ctx.made.get(name));
-      if (page && getTag(page, PAGE_TAG4) !== OLD_PAGE) {
+      if (page && getTag(page, PAGE_TAG3) !== OLD_PAGE) {
         await page.loadAsync();
         home.set(name, page);
       } else needed.add(name);
     }
     if (plan.icons.some((n) => {
       const page = pageAround(ctx.made.get(`Icon/${n}`));
-      return !page || getTag(page, PAGE_TAG4) === OLD_PAGE;
+      return !page || getTag(page, PAGE_TAG3) === OLD_PAGE;
     })) needed.add(ICONS_PAGE);
     const pageOf = await preparePages(plan.pages, needed, problems);
     for (const [name, page] of home) pageOf.set(name, page);
@@ -5928,7 +5777,7 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
       const n = await figma.getNodeByIdAsync(id);
       if (((n == null ? void 0 : n.type) === "COMPONENT" || (n == null ? void 0 : n.type) === "COMPONENT_SET") && !n.removed && pageAround(n) && getTag(n, SET_TAG) === name) ctx.made.set(name, n);
     }
-    for (const page of figma.root.children.filter((p) => getTag(p, PAGE_TAG4))) {
+    for (const page of figma.root.children.filter((p) => getTag(p, PAGE_TAG3))) {
       await page.loadAsync();
       for (const n of page.findAllWithCriteria({ types: ["COMPONENT", "COMPONENT_SET"] })) {
         const tag = getTag(n, SET_TAG);
@@ -5957,9 +5806,9 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
       if (n.name === `Tab ${number}`) n.name = `Segment ${number}`;
       setTag(n, LAYER_TAG, `Segment ${number}`);
     }
-    if (page && getTag(page, PAGE_TAG4) === pageName("Tabs")) {
+    if (page && getTag(page, PAGE_TAG3) === pageName("Tabs")) {
       if (page.name === pageName("Tabs")) page.name = pageName("Segmented control");
-      setTag(page, PAGE_TAG4, pageName("Segmented control"));
+      setTag(page, PAGE_TAG3, pageName("Segmented control"));
     }
     return true;
   }
@@ -5990,7 +5839,7 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
   async function preparePages(defs, needed, problems) {
     const find = (name) => {
       var _a;
-      return (_a = figma.root.children.find((p) => getTag(p, PAGE_TAG4) === name)) != null ? _a : figma.root.children.find((p) => p.name === name);
+      return (_a = figma.root.children.find((p) => getTag(p, PAGE_TAG3) === name)) != null ? _a : figma.root.children.find((p) => p.name === name);
     };
     const pageOf = /* @__PURE__ */ new Map();
     let before;
@@ -6012,7 +5861,7 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
       }
       if (!page) continue;
       if (def.components.some((c) => needed.has(c))) {
-        if (page !== before) setTag(page, PAGE_TAG4, def.name);
+        if (page !== before) setTag(page, PAGE_TAG3, def.name);
         await page.loadAsync();
         for (const c of def.components) pageOf.set(c, page);
       }
@@ -6023,7 +5872,7 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
   }
   function leaveOldPage(node, page) {
     var _a;
-    if (((_a = node.parent) == null ? void 0 : _a.type) !== "PAGE" || node.parent === page || getTag(node.parent, PAGE_TAG4) !== OLD_PAGE) return;
+    if (((_a = node.parent) == null ? void 0 : _a.type) !== "PAGE" || node.parent === page || getTag(node.parent, PAGE_TAG3) !== OLD_PAGE) return;
     const y = nextY(page);
     page.appendChild(node);
     node.x = 0;
@@ -6076,7 +5925,7 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
         shape.name = "vector";
         if (!svg.removed) svg.remove();
         shape.constraints = { horizontal: "SCALE", vertical: "SCALE" };
-        if (ctx.vars.has("color/icon/default")) shape.fills = [paint2(ctx, "color/icon/default", shape)];
+        if (ctx.vars.has("color/icon/default")) shape.fills = [paint(ctx, "color/icon/default", shape)];
       } catch (e) {
         c.remove();
         throw e;
@@ -6132,7 +5981,7 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
         owner = figma.combineAsVariants(nodes, page);
         fresh.push(owner);
         owner.cornerRadius = PAD;
-        owner.fills = [paint2(ctx, "color/elevation/surface/canvas/default", owner)];
+        owner.fills = [paint(ctx, "color/elevation/surface/canvas/default", owner)];
       }
       if (!old) {
         owner.name = figmaName(def.name);
@@ -6375,8 +6224,8 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     node.clipsContent = clipsContent(f);
     node.primaryAxisAlignItems = (_a = f.main) != null ? _a : "MIN";
     node.counterAxisAlignItems = (_b = f.cross) != null ? _b : "CENTER";
-    node.fills = f.bg ? [paint2(ctx, f.bg, node)] : [];
-    node.strokes = f.border ? [paint2(ctx, f.border, node)] : [];
+    node.fills = f.bg ? [paint(ctx, f.bg, node)] : [];
+    node.strokes = f.border ? [paint(ctx, f.border, node)] : [];
     node.strokeAlign = "INSIDE";
     node.strokesIncludedInLayout = false;
     const width = f.borderWidth;
@@ -6400,6 +6249,7 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     const ring = f.children.find((c) => c.kind === "ring");
     const arrow = f.children.find((c) => c.kind === "arrow");
     if ((arrow == null ? void 0 : arrow.kind) === "arrow") placeArrow(node.children.find((n) => getTag(n, LAYER_TAG) === arrow.name), node, arrow);
+    for (const bar of f.children) if (bar.kind === "bar") placeBar(node.children.find((n) => getTag(n, LAYER_TAG) === bar.name), node, bar);
     if ((ring == null ? void 0 : ring.kind) === "ring") placeRing(node.children.find((n) => getTag(n, LAYER_TAG) === ring.name), node, ctx.vars.get(ring.gap));
   }
   async function drawContent(node, f, ctx, links) {
@@ -6420,6 +6270,13 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
         if (anything) await drawFrame(slot, c, ctx, links);
       }
     }
+    if (f.children.some((c) => c.kind === "bar" && c.name === "Background") && !node.children.some((n) => getTag(n, LAYER_TAG) === "Background")) {
+      const bars = node.children.filter((n) => getTag(n, LAYER_TAG) === "Bar");
+      if (bars.length > 1) {
+        bars[0].name = "Background";
+        setTag(bars[0], LAYER_TAG, "Background");
+      }
+    }
     for (const old of [...node.children]) if (getTag(old, LAYER_TAG) && !wanted.has(getTag(old, LAYER_TAG))) old.remove();
     let index = 0;
     for (const child of f.children) {
@@ -6434,16 +6291,16 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     if (node.children.some((n) => getTag(n, LAYER_TAG) === group.name)) return;
     const inside = new Set(group.children.map((c) => c.name));
     const belongs = (n) => inside.has(getTag(n, LAYER_TAG));
-    let frame2 = node.children.find((n) => n.type === "FRAME" && !getTag(n, LAYER_TAG) && n.children.length > 0 && n.children.every(belongs));
-    if (!frame2) {
+    let frame = node.children.find((n) => n.type === "FRAME" && !getTag(n, LAYER_TAG) && n.children.length > 0 && n.children.every(belongs));
+    if (!frame) {
       const loose = node.children.filter((n) => belongs(n) && !wanted.has(getTag(n, LAYER_TAG)));
       if (!loose.length) return;
-      frame2 = figma.createFrame();
-      node.appendChild(frame2);
-      for (const n of loose) frame2.appendChild(n);
+      frame = figma.createFrame();
+      node.appendChild(frame);
+      for (const n of loose) frame.appendChild(n);
     }
-    frame2.name = group.name;
-    setTag(frame2, LAYER_TAG, group.name);
+    frame.name = group.name;
+    setTag(frame, LAYER_TAG, group.name);
   }
   async function drawLayer(parent, l, old, ctx, links) {
     var _a;
@@ -6476,7 +6333,7 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
       if (node2.parent !== parent) parent.appendChild(node2);
       node2.layoutPositioning = "ABSOLUTE";
       node2.fills = [];
-      node2.strokes = [paint2(ctx, l.border, node2)];
+      node2.strokes = [paint(ctx, l.border, node2)];
       node2.strokeAlign = "OUTSIDE";
       bind(node2, ["strokeTopWeight", "strokeBottomWeight", "strokeLeftWeight", "strokeRightWeight"], ctx, l.borderWidth);
       bind(node2, ["topLeftRadius", "topRightRadius", "bottomLeftRadius", "bottomRightRadius"], ctx, l.radius);
@@ -6486,20 +6343,30 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
       const node2 = (old == null ? void 0 : old.type) === "RECTANGLE" ? old : tag(figma.createRectangle());
       if (node2.parent !== parent) parent.appendChild(node2);
       node2.layoutPositioning = "ABSOLUTE";
-      node2.fills = [paint2(ctx, l.color, node2)];
+      node2.fills = [paint(ctx, l.color, node2)];
+      return node2;
+    }
+    if (l.kind === "bar") {
+      const node2 = (old == null ? void 0 : old.type) === "FRAME" ? old : tag(figma.createFrame());
+      if (node2.parent !== parent) parent.appendChild(node2);
+      node2.layoutPositioning = "ABSOLUTE";
+      node2.fills = [paint(ctx, l.color, node2)];
+      bind(node2, ["topLeftRadius", "topRightRadius", "bottomLeftRadius", "bottomRightRadius"], ctx, l.radius);
+      await node2.setEffectStyleIdAsync(l.effect ? ctx.effects.get(l.effect).id : "");
+      if (!l.effect) node2.effects = [];
       return node2;
     }
     if (l.kind === "arc") {
       const node2 = (old == null ? void 0 : old.type) === "ELLIPSE" ? old : tag(figma.createEllipse());
       if (node2.parent !== parent) parent.appendChild(node2);
       drawArc(node2, l);
-      node2.fills = [paint2(ctx, l.color, node2)];
+      node2.fills = [paint(ctx, l.color, node2)];
       return node2;
     }
     if (l.kind === "text") return drawText(parent, l, old, ctx, links, tag);
     if (l.kind === "icon") return drawIcon(parent, l, old, ctx, links, tag);
     const shown = (n) => {
-      if (l.bg) n.fills = [paint2(ctx, l.bg, n)];
+      if (l.bg) n.fills = [paint(ctx, l.bg, n)];
       if (l.shownBy) links.push({ node: n, field: "visible", prop: l.shownBy });
       return n;
     };
@@ -6546,12 +6413,20 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     ring.y = -value;
     ring.constraints = { horizontal: "STRETCH", vertical: "STRETCH" };
   }
+  function placeBar(node, parent, b) {
+    node.constraints = { horizontal: "MIN", vertical: "MIN" };
+    node.resize(parent.width * b.share, parent.height);
+    node.x = 0;
+    node.y = 0;
+    node.constraints = { horizontal: "SCALE", vertical: "STRETCH" };
+  }
   function placeArrow(node, parent, a) {
-    const x = a.side === "left" ? 0 : a.side === "right" ? parent.width : parent.width / 2;
-    const y = a.side === "top" ? 0 : a.side === "bottom" ? parent.height : parent.height / 2;
+    const x = a.side === "left" ? a.inset : a.side === "right" ? parent.width - a.inset : parent.width / 2;
+    const y = a.side === "top" ? a.inset : a.side === "bottom" ? parent.height - a.inset : parent.height / 2;
     const turn = Math.SQRT1_2;
     node.constraints = { horizontal: "MIN", vertical: "MIN" };
     node.resize(a.size, a.size);
+    node.cornerRadius = a.radius;
     node.relativeTransform = [[turn, -turn, x], [turn, turn, y - a.size * turn]];
     node.constraints = {
       horizontal: a.side === "left" ? "MIN" : a.side === "right" ? "MAX" : "CENTER",
@@ -6570,11 +6445,12 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
       parent.appendChild(node);
     }
     await node.setTextStyleIdAsync(style.id);
-    node.fills = [paint2(ctx, l.color, node)];
+    node.fills = [paint(ctx, l.color, node)];
     if (l.fill) {
       node.layoutSizingHorizontal = "FILL";
       node.textAutoResize = "HEIGHT";
     }
+    if (l.center) node.textAlignHorizontal = "CENTER";
     if (l.prop) links.push({ node, field: "characters", prop: l.prop });
     if (l.shownBy) links.push({ node, field: "visible", prop: l.shownBy });
     return node;
@@ -6584,15 +6460,15 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
     if (node.parent !== parent) parent.appendChild(node);
     node.resize(l.size, l.size);
     for (const v of node.findAllWithCriteria({ types: ["VECTOR", "BOOLEAN_OPERATION"] })) {
-      if (Array.isArray(v.fills) && v.fills.length) v.fills = [paint2(ctx, l.color, v)];
-      if (v.strokes.length) v.strokes = [paint2(ctx, l.color, v)];
+      if (Array.isArray(v.fills) && v.fills.length) v.fills = [paint(ctx, l.color, v)];
+      if (v.strokes.length) v.strokes = [paint(ctx, l.color, v)];
     }
     setTag(node, "icon", l.icon);
     if (l.swap) links.push({ node, field: "mainComponent", prop: l.swap });
     if (l.shownBy) links.push({ node, field: "visible", prop: l.shownBy });
     return node;
   }
-  function paint2(ctx, name, node) {
+  function paint(ctx, name, node) {
     const variable = ctx.vars.get(name);
     const { r, g, b, a = 1 } = variable.resolveForConsumer(node).value;
     return figma.variables.setBoundVariableForPaint({ type: "SOLID", color: { r, g, b }, opacity: a }, "color", variable);
@@ -6934,9 +6810,6 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
         const textTables = await drawTextTables();
         summary.textTablesPage = textTables.page;
         summary.problems.push(...textTables.problems);
-        const showcase = await drawShowcaseSafely();
-        summary.showcasePage = showcase.page;
-        summary.problems.push(...showcase.problems);
         summary.problems = [...new Set(summary.problems)];
         figma.root.setPluginData(FILE_INPUTS, JSON.stringify(msg.inputs));
       }
@@ -6999,15 +6872,6 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
       return { problems: [`Text style tables were not drawn: ${errorText(e)}`] };
     }
   }
-  async function drawShowcaseSafely() {
-    var _a;
-    try {
-      const drawn2 = await drawShowcase(tokens_default);
-      return { page: (drawn2 == null ? void 0 : drawn2.page) || void 0, problems: (_a = drawn2 == null ? void 0 : drawn2.problems) != null ? _a : [] };
-    } catch (e) {
-      return { problems: [`The components showcase was not drawn: ${errorText(e)}`] };
-    }
-  }
   async function updateTablesOnly() {
     try {
       const source = await readLiveVariables();
@@ -7019,9 +6883,7 @@ Fixed Dim`, x: x + 196, y: 508, w: 196, h: 112 },
       }
       const result = await drawColorTables(buildTables(tokens_default, source), buildColorMaps(source));
       const textTables = await drawTextTables();
-      const showcase = await drawShowcaseSafely();
-      const problems = [.../* @__PURE__ */ new Set([...textTables.problems, ...showcase.problems])];
-      figma.ui.postMessage({ type: "tables-result", page: result.page, tables: result.tables, missing, textTables: textTables.page, showcase: showcase.page, problems });
+      figma.ui.postMessage({ type: "tables-result", page: result.page, tables: result.tables, missing, textTables: textTables.page, problems: textTables.problems });
       figma.notify("Tables updated.");
     } catch (e) {
       sendFailure("tables", e);

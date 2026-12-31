@@ -4,7 +4,7 @@
 // It finds its own components and layers by a plugin tag. Components and layers made by the user are never touched.
 
 import { allLayers, alreadyThere, ANYTHING, buildComponents, clipsContent, componentNames, figmaName, ICONS, propertyOrder, variantName, withWhatIsThere } from "./components.ts";
-import type { Arc, Arrow, ComponentChoices, ComponentSet, Frame, Icon, Layer, Words } from "./components.ts";
+import type { Arc, Arrow, Bar, ComponentChoices, ComponentSet, Frame, Icon, Layer, Words } from "./components.ts";
 import { errorText, loadStyleFonts, shadowEffect } from "./shared-figma.ts";
 import type { Spec } from "./foundations.ts";
 
@@ -648,6 +648,7 @@ async function drawFrame(node: FrameNode | ComponentNode, f: Frame, ctx: Ctx, li
   const ring = f.children.find((c) => c.kind === "ring");
   const arrow = f.children.find((c) => c.kind === "arrow");
   if (arrow?.kind === "arrow") placeArrow(node.children.find((n) => getTag(n, LAYER_TAG) === arrow.name) as RectangleNode, node, arrow);
+  for (const bar of f.children) if (bar.kind === "bar") placeBar(node.children.find((n) => getTag(n, LAYER_TAG) === bar.name) as FrameNode, node, bar);
   if (ring?.kind === "ring") placeRing(node.children.find((n) => getTag(n, LAYER_TAG) === ring.name) as FrameNode, node, ctx.vars.get(ring.gap)!);
 }
 
@@ -666,6 +667,11 @@ async function drawContent(node: FrameNode | ComponentNode, f: Frame, ctx: Ctx, 
       for (const p of parts) slot.appendChild(p);
       if (anything) await drawFrame(slot, c, ctx, links); // its layers are brought up to date one last time
     }
+  }
+  // A copy of a progress bar's Bar, put behind it by hand, is its background: it is used as such, so nothing is there twice.
+  if (f.children.some((c) => c.kind === "bar" && c.name === "Background") && !node.children.some((n) => getTag(n, LAYER_TAG) === "Background")) {
+    const bars = node.children.filter((n) => getTag(n, LAYER_TAG) === "Bar");
+    if (bars.length > 1) { bars[0].name = "Background"; setTag(bars[0], LAYER_TAG, "Background"); }
   }
   // Layers from an earlier run that this version does not have any more go. Layers added by the user stay.
   for (const old of [...node.children]) if (getTag(old, LAYER_TAG) && !wanted.has(getTag(old, LAYER_TAG))) old.remove();
@@ -741,6 +747,16 @@ async function drawLayer(parent: FrameNode | ComponentNode, l: Layer, old: Scene
     node.fills = [paint(ctx, l.color, node)];
     return node; // drawFrame places it, like the ring
   }
+  if (l.kind === "bar") {
+    const node = old?.type === "FRAME" ? old : tag(figma.createFrame());
+    if (node.parent !== parent) parent.appendChild(node);
+    node.layoutPositioning = "ABSOLUTE";
+    node.fills = [paint(ctx, l.color, node)];
+    bind(node, ["topLeftRadius", "topRightRadius", "bottomLeftRadius", "bottomRightRadius"], ctx, l.radius);
+    await node.setEffectStyleIdAsync(l.effect ? ctx.effects.get(l.effect)!.id : "");
+    if (!l.effect) node.effects = [];
+    return node; // drawFrame places it, like the ring
+  }
   if (l.kind === "arc") {
     const node = old?.type === "ELLIPSE" ? old : tag(figma.createEllipse());
     if (node.parent !== parent) parent.appendChild(node);
@@ -804,13 +820,23 @@ function placeRing(ring: FrameNode, parent: FrameNode | ComponentNode, gap: Vari
   ring.constraints = { horizontal: "STRETCH", vertical: "STRETCH" };
 }
 
-// The arrow: its center is on the middle of its side, and stays there when the text gets longer.
+// A part of a progress bar starts at the left and keeps its share when its parent gets wider.
+function placeBar(node: FrameNode, parent: FrameNode | ComponentNode, b: Bar): void {
+  node.constraints = { horizontal: "MIN", vertical: "MIN" };
+  node.resize(parent.width * b.share, parent.height);
+  node.x = 0;
+  node.y = 0;
+  node.constraints = { horizontal: "SCALE", vertical: "STRETCH" };
+}
+
+// The arrow: its center is at the middle of its side, a little inside the edge, and stays there when the text gets longer.
 function placeArrow(node: RectangleNode, parent: FrameNode | ComponentNode, a: Arrow): void {
-  const x = a.side === "left" ? 0 : a.side === "right" ? parent.width : parent.width / 2;
-  const y = a.side === "top" ? 0 : a.side === "bottom" ? parent.height : parent.height / 2;
+  const x = a.side === "left" ? a.inset : a.side === "right" ? parent.width - a.inset : parent.width / 2;
+  const y = a.side === "top" ? a.inset : a.side === "bottom" ? parent.height - a.inset : parent.height / 2;
   const turn = Math.SQRT1_2; // the sine and cosine of 45 degrees
   node.constraints = { horizontal: "MIN", vertical: "MIN" };
   node.resize(a.size, a.size);
+  node.cornerRadius = a.radius;
   node.relativeTransform = [[turn, -turn, x], [turn, turn, y - a.size * turn]];
   node.constraints = {
     horizontal: a.side === "left" ? "MIN" : a.side === "right" ? "MAX" : "CENTER",
@@ -832,6 +858,7 @@ async function drawText(parent: FrameNode | ComponentNode, l: Words, old: SceneN
   await node.setTextStyleIdAsync(style.id);
   node.fills = [paint(ctx, l.color, node)];
   if (l.fill) { node.layoutSizingHorizontal = "FILL"; node.textAutoResize = "HEIGHT"; }
+  if (l.center) node.textAlignHorizontal = "CENTER";
   if (l.prop) links.push({ node, field: "characters", prop: l.prop });
   if (l.shownBy) links.push({ node, field: "visible", prop: l.shownBy });
   return node;

@@ -30,9 +30,9 @@ export function fontPreviewLines(
     };
   };
   const family = fonts.fontFamily.trim();
-  // The words are the samples of the text style tables and of the showcase card.
+  // The title is the sample of the text style tables. The line of text has its own words.
   return [
     line("title", "h4", spec.textStyles.tables.sample, fonts.titleFontFamily?.trim() || family),
-    line("text", "body/medium", spec.showcase.card.body.text, family),
+    line("text", "body/medium", spec.textStyles.tables.previewText, family),
   ];
 }

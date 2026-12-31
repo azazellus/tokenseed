@@ -21,9 +21,7 @@ You pick a few colors and fonts. The plugin builds full color palettes, checks t
 
 **Text style tables**, one each for Android, iOS, and web, drawn on a page called "Text styles". Each row shows a real sample for every theme, with its size, line height, letter spacing, and weight.
 
-**A components showcase**, drawn on a page called "Components showcase": example buttons, a card, form fields, alerts, and tags in every theme and color mode, so you can see your tokens in use.
-
-**Components**, if you want them: buttons, form fields, sliders, chips, messages, badges, spinners, dialogs, tooltips, menus, segmented controls, tabs, cards, avatars, and list items, built with your tokens. Each kind has its own page, such as "❖ Buttons". They follow every theme and color mode.
+**Components**, if you want them: buttons, form fields, sliders, chips, messages, badges, spinners, progress bars, dialogs, tooltips, menus, segmented controls, tabs, breadcrumbs, pagination, accordions, cards, avatars, list items, and tables, built with your tokens. Each kind has its own page, such as "❖ Buttons". They follow every theme and color mode.
 
 **Exports for developers:** Appearance or ColorScheme tokens, as JSON or Kotlin.
 
@@ -76,9 +74,9 @@ Open the Generate tab. It runs every check straight away and writes nothing to y
 
 | Button | What it does |
 |---|---|
-| Generate tokens | Runs every check. If there is no error, it creates the variables and text styles, and draws the color tables, color maps, text style tables, and components showcase. |
-| Update tokens | The same button, in a file that already has tokens. It updates the variables and text styles, and redraws the color tables, color maps, text style tables, and components showcase. |
-| Update tables | Redraws the color tables, color maps, text style tables, and components showcase from what is in the file, including changes made by hand. It appears when the file has tokens. |
+| Generate tokens | Runs every check. If there is no error, it creates the variables and text styles, and draws the color tables, color maps, and text style tables. |
+| Update tokens | The same button, in a file that already has tokens. It updates the variables and text styles, and redraws the color tables, color maps, and text style tables. |
+| Update tables | Redraws the color tables, color maps, and text style tables from what is in the file, including changes made by hand. It appears when the file has tokens. |
 
 The Report card lists every error and warning. Press it to open or close it. A warning does not stop you: for example, one tells you when the brand color is a plain gray, black, or white, as it is before you choose one. If there is an error, the report opens and Generate tokens or Update tokens is hidden until you fix it in the Edit tab. Nothing is written. Update tables stays available, because it reads the file and not the form.
 

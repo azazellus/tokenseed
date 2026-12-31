@@ -19,7 +19,7 @@ Sections 1 to 3 describe what the collections contain. Section 5 describes how t
 | 3.5 | ColorScheme collection (Android) | `colorScheme` |
 | 4 | Accessibility reference | — |
 | 5 | Generation: inputs, canvas and text fill rules, palettes, contrast adjustment, chroma, modes | `inputs`, `appearance.darkCanvas`, `appearance.lightCanvas`, `appearance.textFill`, `primitives` |
-| 6 | Outputs (manifest, report, color tables and maps, developer exports, text styles, showcase, components), checks, failure conditions, implementation steps | `validation`, `textStyles`, `showcase`, `components` |
+| 6 | Outputs (manifest, report, color tables and maps, developer exports, text styles, components), checks, failure conditions, implementation steps | `validation`, `textStyles`, `components` |
 
 ### Terms
 
@@ -1325,7 +1325,7 @@ Contrast is WCAG 2.x contrast on sRGB. Compute it from the rounded HEX values th
 
 ### 6.1 Outputs
 
-The plugin produces eight outputs. The first three come from the check that runs when the Generate tab opens and from Generate tokens, and are shown in the plugin's report; when generation stops, only the validation report is produced (section 6.2). The text styles and the color tables are made after the variables are written. The developer exports and the components are made on request.
+The plugin produces seven outputs. The first three come from the check that runs when the Generate tab opens and from Generate tokens, and are shown in the plugin's report; when generation stops, only the validation report is produced (section 6.2). The text styles and the color tables are made after the variables are written. The developer exports and the components are made on request.
 
 1. **Token manifest (JSON).** One entry per token:
    - `collection` (Primitives, Theme, Appearance, or ColorScheme)
@@ -1379,8 +1379,7 @@ The plugin produces eight outputs. The first three come from the check that runs
 4. **Color tables and ColorScheme color maps** (section 6.1.1), drawn in the Figma file.
 5. **Developer exports** (section 6.1.2): Appearance or ColorScheme tokens, as JSON or Kotlin.
 6. **Text styles and their tables** (section 6.1.3), written in the Figma file.
-7. **Components showcase** (section 6.1.4), drawn in the Figma file.
-8. **Components** (`components-spec.md`), made in the Figma file when the user asks for them.
+7. **Components** (`components-spec.md`), made in the Figma file when the user asks for them.
 
 Do not invent hues, roles, emphasis levels, font weights, or Appearance tokens that this specification does not define.
 
@@ -1571,48 +1570,7 @@ Two warnings cover what this can cause:
 | web/label/small | 12 | 16 | 0 | medium | 0 | semibold |
 | web/caption | 12 | 16 | 0 | regular | 0 | semibold |
 
-#### 6.1.4 Components showcase
-
-The plugin draws example components on a page called "Components showcase", so people can see the tokens working together. The full description is in `tokens.json`, under `showcase`.
-
-- **When.** After the color and text style tables, and when the user presses Update tables. It reads the variables and text styles as they are in the file, and changes none of them.
-- **Page.** The plugin finds the page it made before (it carries a hidden tag, so it is found even if renamed), or a page named "Components showcase". Otherwise it creates one.
-- **Replacing.** As for the color tables (section 6.1.1): the new showcase is drawn first, and the one drawn by an earlier run is removed only once the new one is finished. Nothing else on the page is touched.
-- **Layout.** One row per text style platform (Android, iOS, web) whose text styles the showcase needs are all in the file. One panel per theme and appearance, set to that theme and appearance, on `color/elevation/surface/canvas/default`.
-- **Tokens.** Every color, padding, gap, corner radius, border width, and text is bound to an Appearance or Theme variable or to a text style. Only the shadow sizes, the icon dots, and the widths of the layout are plain values.
-- **Clip content.** A frame with both a stroke and an effect has "Clip content" on, so the effect does not change the stroke. The exception is a frame with a focus ring, because the ring sits outside the frame and would be hidden.
-- **Missing tokens.** A part that needs a token that is not in the file, such as the danger button when danger is turned off, is left out. The other parts do not move.
-
-| Component | What it shows | Main tokens |
-|---|---|---|
-| Buttons | Primary, secondary, and danger in their default, hover, and pressed states, a focused primary button with its ring, then a ghost button in the same states and a disabled button | color/bg/action/{family}/{state}, color/text/inverse, color/border/default, color/border/focus, color/text/brand/default, color/text/brand/strong, color/bg/disabled, color/text/disabled |
-| Card | A raised card with a title, body text, a divider, and a primary button | color/bg/container, color/border/default, color/text/default, color/text/subtle |
-| Form fields | Default, hover, focus, error, and disabled text fields | color/bg/input, color/border/input/{state}, color/border/focus, color/border/danger/strong, color/text/danger/default |
-| Alerts and tags | One alert and one tag per status role in use | color/bg/{role}/softer, color/border/{role}/default, color/icon/{role}, color/text/{role}/strong |
-
-Each part uses one text style per platform:
-
-| Part | Android | iOS | web |
-|---|---|---|---|
-| Card title | title/large | headline | h5 |
-| Body text, field values | body/medium | body | body/medium |
-| Field and alert labels | label/medium | subheadline | label/medium |
-| Button labels | label/large | body-emphasized | label/medium-emphasized |
-| Tags | label/small | caption-emphasized | label/small |
-| Helper text, panel headings | body/small | footnote | caption |
-
-**Shadows.** The shadow colors are the Appearance tokens in `color/elevation/shadow`. Their sizes, in pixels:
-
-| Shadow | Used on | Layers (x, y, blur, spread) |
-|---|---|---|
-| card | Card | Drop shadow color/elevation/shadow/card: 0, 4, 16, 0 |
-| convex | Primary, secondary, and danger buttons | Inner shadow color/elevation/shadow/convex/bottom: 0, -4, 8, 0. Inner shadow color/elevation/shadow/convex/top: 0, 4, 8, 0 |
-| concave | Form fields, except disabled | Inner shadow color/elevation/shadow/concave/bottom: 0, -4, 12, 0. Inner shadow color/elevation/shadow/concave/top: 0, 4, 8, 0 |
-| drop | Components only (`components-spec.md`) | Drop shadow color/elevation/shadow/card: 0, 1, 6, 0 |
-
-> Note: Convex shadows have a light top edge and a darker bottom edge, like a raised button. Concave shadows have a dark top edge and a light bottom edge, like a field pressed into the surface.
-
-#### 6.1.5 Components
+#### 6.1.4 Components
 
 The plugin makes Figma components from the tokens, when the user asks for them in the Components tab. They are specified in `components-spec.md`.
 
@@ -1667,9 +1625,8 @@ Steps are sequential.
 9. Create or update ColorScheme tokens, with aliases pointing to Theme IDs, if ColorScheme is chosen.
 10. Create or update the text styles of the chosen platforms (section 6.1.3).
 11. Redraw the color tables and the ColorScheme color maps (section 6.1.1), and the text style tables (section 6.1.3). A collection that was not chosen is drawn from the file, as the file holds it. The text style tables always show the text styles in the file, so they include platforms that were not chosen.
-12. Redraw the components showcase (section 6.1.4) from the variables and text styles in the file.
-13. Save the form's settings in the file (see "Saved settings" below).
-14. Show the manifest, the report, and a summary of what was created, updated, unchanged, and renamed.
+12. Save the form's settings in the file (see "Saved settings" below).
+13. Show the manifest, the report, and a summary of what was created, updated, unchanged, and renamed.
 
 Variables in the Primitives, Theme, Appearance, and ColorScheme collections that are not in the manifest are reported as `orphan_variable`. Variables in any other collection are not listed. Modes that the inputs do not list are reported as `orphan_mode`. Neither is reported in a collection that was not chosen (section 5.1). The plugin never deletes either.
 

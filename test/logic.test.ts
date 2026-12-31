@@ -12,7 +12,6 @@ import { appearanceRenames, themeRenames, buildPlan, namePalettes, themeModeName
 import type { Inputs, Plan, ThemeInput, Value } from "../src/foundations.ts";
 import { buildTables } from "../src/tables.ts";
 import type { TableSource } from "../src/tables.ts";
-import { buildShowcase, showcaseVariables } from "../src/showcase.ts";
 import { ANYTHING, allLayers, alreadyThere, buildComponents, clipsContent, componentNames, figmaName, ICONS, layerVariables, readChoices, propertyOrder, variantName, withWhatIsThere } from "../src/components.ts";
 import { buildTextStyles, buildTextStyleTables, findOrphanTextStyles, shortNumber, spacingUnit } from "../src/text-styles.ts";
 import { appearancePreviews, brandStar } from "../src/previews.ts";
@@ -1892,59 +1891,12 @@ assert.deepEqual([CHROMA_MULT[800], CHROMA_MULT[850], CHROMA_MULT[900], CHROMA_M
 // "action" is the group of the action backgrounds, so a custom color cannot use it as a role name.
 assert.ok(checksOf({ numberOfThemes: 1, themes: [{ ...themeA, custom: { action: { hex: "#D6336C" } } }], customRoles: ["action"] }).includes("missing_input"));
 
-// Components showcase (section 6.1.4): built only from the variables and text styles the plugin makes.
+// The shadows of the components use Appearance shadow tokens (EFFECT_COLOR).
 {
-  const showcaseOf = (inputs: Inputs, styleFilter: (n: string) => boolean = () => true) => {
-    const plan = buildPlan(spec, inputs);
-    const vars = plan.variables.filter((v) => v.collection === "Theme" || v.collection === "Appearance");
-    const styles = buildTextStyles(spec, plan).styles.map((s) => s.name).filter(styleFilter);
-    return { plan, vars, sc: buildShowcase(spec, { variables: vars.map((v) => v.name), textStyles: styles }), styles };
-  };
-  const { plan, vars, sc, styles } = showcaseOf({ numberOfThemes: 1, themes: [themeA] });
-  assert.equal(sc.page, "Components showcase");
-  assert.deepEqual(sc.platforms.map((p) => p.platform), ["android", "ios", "web"]);
-  assert.deepEqual(sc.problems, []);
-  // Every variable it draws with is a Theme or Appearance variable of the plan, and every text style exists.
-  const names = new Set(vars.map((v) => v.name));
-  for (const n of showcaseVariables(sc)) assert.ok(names.has(n), n);
-  const web = sc.platforms.find((p) => p.platform === "web")!;
-  assert.deepEqual(web.buttonRows.map((r) => [r.name, r.buttons.length]), [["Primary", 4], ["Secondary", 3], ["Danger", 3], ["Ghost and disabled", 4]]);
-  assert.deepEqual(web.buttonRows[0].buttons.map((b) => b.box.bg), ["default", "hover", "pressed", "default"].map((s) => `color/bg/action/brand/${s}`));
-  // Only the focused button has a ring.
-  assert.deepEqual(web.buttonRows.flatMap((r) => r.buttons).filter((b) => b.ring).map((b) => [b.label.text, b.ring!.border]), [["Focus", "color/border/focus"]]);
-  assert.equal(web.buttonRows[0].buttons[0].label.style, "web/label/medium-emphasized");
-  assert.equal(web.buttonRows[1].buttons[0].box.border, "color/border/default"); // the secondary row's border
-  assert.equal(web.buttonRows[3].buttons[0].box.bg, undefined); // ghost: no background
-  assert.equal(web.card?.button?.label.text, "Continue");
-  assert.equal(web.card?.box.shadow[0].color, "color/elevation/shadow/card");
-  assert.deepEqual(web.fields.map((f) => f.label.text), ["Default", "Hover", "Focus", "Error", "Disabled"]);
-  assert.deepEqual(web.fields[4].box.shadow, []); // a disabled field has no shadow
-  assert.equal(web.fields[3].helper?.color, "color/text/danger/default");
-  assert.deepEqual(web.alerts.map((a) => a.box.bg), ["success", "warning", "danger", "info"].map((r) => `color/bg/${r}/softer`));
-  assert.deepEqual(web.tags.map((t) => t.label.text), ["Success", "Warning", "Danger", "Info"]);
-  const allUsedStyles = sc.platforms.flatMap((p) => [p.heading.style, ...p.buttonRows.flatMap((r) => r.buttons.map((b) => b.label.style)), ...p.fields.map((f) => f.value.style)]);
-  for (const n of allUsedStyles) assert.ok(styles.includes(n), n);
-  // Shadow colors are Appearance shadow tokens (EFFECT_COLOR).
-  for (const layers of Object.values(spec.showcase.shadows).filter(Array.isArray) as { color: string }[][]) {
+  const plan = buildPlan(spec, { numberOfThemes: 1, themes: [themeA] });
+  for (const layers of Object.values(spec.components.shadows).filter(Array.isArray) as { color: string }[][]) {
     for (const l of layers) assert.deepEqual(plan.variables.find((v) => v.name === l.color)!.scopes, ["EFFECT_COLOR"], l.color);
   }
-  // Danger turned off: no danger buttons, no error field, and three alerts and tags.
-  const noDanger = showcaseOf({ numberOfThemes: 1, themes: [themeA], statusRoles: ["success", "warning", "info"] }).sc.platforms[0];
-  assert.deepEqual(noDanger.buttonRows.map((r) => r.name), ["Primary", "Secondary", "Ghost and disabled"]);
-  assert.deepEqual(noDanger.fields.map((f) => f.label.text), ["Default", "Hover", "Focus", "Disabled"]);
-  assert.equal(noDanger.alerts.length, 3);
-  assert.equal(noDanger.tags.length, 3);
-  // Only the web text styles: only web is drawn, and nothing is reported.
-  const webOnly = showcaseOf({ numberOfThemes: 1, themes: [themeA] }, (n) => n.startsWith("web/")).sc;
-  assert.deepEqual(webOnly.platforms.map((p) => p.platform), ["web"]);
-  assert.deepEqual(webOnly.problems, []);
-  // A platform with only some of its styles is not drawn, and the missing ones are reported.
-  const partial = showcaseOf({ numberOfThemes: 1, themes: [themeA] }, (n) => n !== "ios/footnote").sc;
-  assert.deepEqual(partial.platforms.map((p) => p.platform), ["android", "web"]);
-  assert.equal(partial.problems.length, 1);
-  assert.ok(partial.problems[0].includes("ios/footnote"));
-  // No text styles at all: nothing to draw.
-  assert.deepEqual(showcaseOf({ numberOfThemes: 1, themes: [themeA] }, () => false).sc.platforms, []);
 }
 
 // Title font (sections 2.2, 5.1 and 6.1.3).
@@ -2212,7 +2164,7 @@ assert.ok(checksOf({ numberOfThemes: 1, themes: [{ ...themeA, custom: { action: 
     for (const strokes of ["thin", "regular"]) {
       const r = make({ platform, effects, strokes });
       assert.deepEqual(r.made.problems, []);
-      assert.deepEqual(r.made.sets.map((s) => s.name).filter((n) => !["Segment", "Tab"].includes(n)), componentNames(spec));
+      assert.deepEqual(r.made.sets.map((s) => s.name).filter((n) => !["Segment", "Tab", "Breadcrumb item", "Page button", "Accordion item", "Table cell", "Table row"].includes(n)), componentNames(spec));
       const effectNames = new Set(r.made.effectStyles.map((e) => e.name));
       assert.equal(effectNames.size, effects === "on" ? 4 : 0);
       for (const s of r.made.sets) {
@@ -2312,7 +2264,7 @@ assert.ok(checksOf({ numberOfThemes: 1, themes: [{ ...themeA, custom: { action: 
   assert.deepEqual(["Button", "Icon button", "Menu item", "Icon/chevron-down"].map(figmaName), ["Button", "IconButton", "MenuItem", "Icon/ChevronDown"]);
   assert.equal(new Set(all.made.sets.map((s) => figmaName(s.name))).size, all.made.sets.length);
   // Every control that can be focused shows it.
-  for (const name of ["Button", "Icon button", "Input field", "Text area", "Select", "Checkbox", "Radio button", "Switch", "Slider", "Chip", "Segment", "Tab", "List item"]) {
+  for (const name of ["Button", "Icon button", "Input field", "Text area", "Select", "Checkbox", "Radio button", "Switch", "Slider", "Chip", "Segment", "Tab", "List item", "Breadcrumb item", "Page button", "Accordion item"]) {
     const focus = set(all, name).variants.filter((v) => v.props.State === "Focus" && v.props.Error !== "On");
     assert.ok(focus.length > 0 && focus.every((v) => layerVariables(v.root).includes("color/border/focus")), name);
   }
@@ -2400,8 +2352,51 @@ assert.ok(checksOf({ numberOfThemes: 1, themes: [{ ...themeA, custom: { action: 
     assert.ok(items.kind === "frame" && rest.length === 0);
     assert.deepEqual([items.name, items.slotFor, items.dir, items.children.map((l) => l.name)], ["Items", part, "HORIZONTAL", [1, 2, 3].map((n) => `${part} ${n}`)]);
   }
+  // Progress bar, Breadcrumb, Pagination, Accordion and Table.
+  assert.deepEqual(["Progress bar", "Breadcrumb item", "Page button", "Accordion item", "Table cell", "Table row"].map((n) => set(all, n).variants.length), [5, 4, 5, 8, 8, 4]);
+  for (const v of set(all, "Progress bar").variants) {
+    const bars = allLayers(v.root).filter((l) => l.kind === "bar") as { name: string; share: number; effect?: string }[];
+    const bar = bars.find((l) => l.name === "Bar");
+    // The bar is raised, in front of a sunken background. A full bar needs no background.
+    assert.deepEqual(bars.map((l) => [l.name, l.effect]), [...(v.props.Value === "100" ? [] : [["Background", "shadow/concave"]]), ...(v.props.Value === "0" ? [] : [["Bar", "shadow/convex"]])]);
+    const number = allLayers(v.root).find((l) => l.name === "Number") as { text: string; prop?: string };
+    assert.deepEqual([(bar?.share ?? 0) * 100, number.text, number.prop], [Number(v.props.Value), `${v.props.Value}%`, undefined]);
+  }
+  assert.deepEqual(["Breadcrumb", "Pagination", "Accordion", "Table", "Table row"].map((n) => propertyOrder(set(all, n))), [["Items"], ["Pages"], ["Items"], ["Rows"], ["Cells"]]);
+  assert.deepEqual(["Progress bar", "Accordion item", "Table cell"].map((n) => propertyOrder(set(all, n))), [["Show label", "Label", "Show value"], ["Title", "Content"], ["Text"]]);
+  // Only the selected page is raised, and every number is in the middle of its button.
+  for (const v of set(all, "Page button").variants) {
+    const number = v.root.children[0] as { fill?: boolean; center?: boolean };
+    assert.deepEqual([v.root.effect, number.fill, number.center], [v.props.State === "Selected" ? "shadow/convex" : undefined, true, true]);
+  }
+  // Only the current page of a breadcrumb has no arrow, and only an open accordion item has content.
+  for (const v of set(all, "Breadcrumb item").variants) assert.equal(v.root.children.length, v.props.State === "Current" ? 1 : 2);
+  for (const v of set(all, "Accordion item").variants) assert.equal(v.root.children.length, v.props.Open === "On" ? 2 : 1);
+  // Every row of a table has the same number of cells, with the numbers under their header. A selected row has selected cells.
+  for (const v of set(all, "Table row").variants) {
+    const cells = (v.root.children[0] as Group).children as { variant: Record<string, string> }[];
+    assert.deepEqual([cells.length, /number$/i.test(cells[3].variant.Type)], [4, true]);
+    assert.ok(cells.every((x) => x.variant.Selected === (v.props.State === "Selected" ? "On" : "Off")));
+  }
+  // Without Icon button and Tag they are still made: no arrows, and an empty cell.
+  {
+    const has = (name: string) => !["Icon button", "Tag"].includes(name);
+    assert.deepEqual(["Pagination", "Table cell", "Table row", "Table"].map((n) => withWhatIsThere(set(all, n), has).missing), [[], [], [], []]);
+    assert.equal(withWhatIsThere(set(all, "Table cell"), has).set.variants.length, 8);
+  }
   // The tooltip's arrow is on the side opposite to its position.
   assert.deepEqual(set(all, "Tooltip").variants.map((v) => v.root.children.flatMap((l) => (l.kind === "arrow" ? [l.side] : [])).join()), ["", "bottom", "top", "right", "left"]);
+  // Its tip is a little rounded, and it sits a little inside the edge.
+  for (const v of set(all, "Tooltip").variants) for (const l of v.root.children) if (l.kind === "arrow") assert.deepEqual([l.size, l.radius, l.inset], [8, 1, 1]);
+  // The corner radiuses of the fields, the slider's track and the checkbox, whose focus ring is one step rounder.
+  const layer = (component: string, name: string) => set(all, component).variants.flatMap((v) => allLayers(v.root)).filter((l) => l.name === name) as { radius?: string }[];
+  for (const [component, name, radius] of [["Input field", "Field", "md"], ["Text area", "Field", "md"], ["Select", "Field", "md"], ["Slider", "Track", "md"], ["Checkbox", "Checkbox", "xs"], ["Checkbox", "Focus ring", "sm"]]) {
+    const found = layer(component, name);
+    assert.ok(found.length > 0, `${component} has a ${name}`);
+    for (const l of found) assert.equal(l.radius, `size/border-radius/${radius}`, `${component}, ${name}`);
+  }
+  // The number of a badge is in the middle of it.
+  for (const l of layer("Badge", "Number") as { fill?: boolean; center?: boolean }[]) assert.deepEqual([l.fill, l.center], [true, true]);
   // With nothing else in the file, a list item has no Switch and no Tag, and a dialog has no row of buttons.
   {
     const alone = withWhatIsThere(set(all, "List item"), () => false);
